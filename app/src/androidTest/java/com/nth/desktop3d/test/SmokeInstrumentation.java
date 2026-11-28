@@ -47,7 +47,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 new com.nth.desktop3d.Backup077Smoke(this,activity,outputDirectory).run();
                 passed(s,"Drawer controls and the native export, preview, cancellation and restore flows passed.");return;
             }
-            if(phase.equals("folders")){new com.nth.desktop3d.PhysicalFolders090Smoke(this,activity).run();passed(s,"Fresh defaults, Look & feel placement, native folder controls, reverse close, interruption and reduced motion checks passed.");return;}
+            if(phase.equals("folders")){com.nth.desktop3d.FolderBatchChecks.run(getTargetContext());new com.nth.desktop3d.PhysicalFolders090Smoke(this,activity).run();passed(s,"Fresh defaults, Look & feel placement, native folder controls, reverse close, interruption and reduced motion checks passed.");return;}
             if(phase.equals("nota_clarify")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).clarification();passed(s,"Clarification checks passed.");return;}
             if(phase.equals("nota")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).run();passed(s,"Conversation persistence, bounded history, local/cloud isolation, source links, keyboard, rotation and opt-out cancellation passed.");return;}
             if(phase.equals("live")){new com.nth.desktop3d.LiveQuestions095Smoke(this,activity,outputDirectory).run();passed(s,"Opt-in live schedules, exact source quotes, ambiguity/staleness/refusal, source links and in-flight cancellation checks passed.");return;}

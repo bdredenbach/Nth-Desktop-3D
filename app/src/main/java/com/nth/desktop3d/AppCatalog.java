@@ -31,7 +31,7 @@ public final class AppCatalog {
     public AppCatalog(Context context) { this.context = context; launcher = context.getSystemService(LauncherApps.class); }
     public synchronized List<Entry> load() {
         List<Entry> next = new ArrayList<>();
-        for (String[] b : new String[][]{{"cards", "Crystal cards"}, {"nota", "Nth Nota AI"}, {"notes", "Nth Notes"}, {"calculator", "Calculator"}, {"calendar", "Calendar"}, {"settings", "3D settings"}, {"modes", "Scene studio"}})
+        for (String[] b : new String[][]{{"cards", "Crystal cards"}, {"nota", IconLabel.NOTA_AI}, {"notes", "Nth Notes"}, {"calculator", "Calculator"}, {"calendar", "Calendar"}, {"settings", "3D settings"}, {"modes", "Scene studio"}})
             next.add(new Entry("builtin:" + b[0], b[1], null, Process.myUserHandle(), null));
         UserManager users = context.getSystemService(UserManager.class);
         for (UserHandle user : launcher.getProfiles()) {
@@ -51,7 +51,7 @@ public final class AppCatalog {
     }
     public void apply(List<Entry> next) { entries.clear(); entries.addAll(next); byKey.clear(); for (Entry e : next) byKey.put(e.key, e); }
     PinnedShortcuts shortcuts;
-    Drawable icon(LauncherStore.Item item){if(item.folder())return new FolderPreviewDrawable(item,this,context.getSharedPreferences("desktop3d",Context.MODE_PRIVATE).getInt("folder_shape",VisualDefaults.FOLDER_SHAPE));if(PinnedShortcuts.isShortcut(item))return shortcuts==null?null:shortcuts.icon(item);Entry entry=find(item.key);return entry==null?null:entry.icon;}
+    Drawable icon(LauncherStore.Item item){if(item.folder()){android.content.SharedPreferences prefs=context.getSharedPreferences("desktop3d",Context.MODE_PRIVATE);return new FolderPreviewDrawable(FolderOrder.items(item,prefs),this,prefs.getInt("folder_shape",VisualDefaults.FOLDER_SHAPE));}if(PinnedShortcuts.isShortcut(item))return shortcuts==null?null:shortcuts.icon(item);Entry entry=find(item.key);return entry==null?null:entry.icon;}
     public Entry find(String key) { return byKey.get(key); }
     public List<Entry> filter(String text, boolean builtins) {
         String q = text.toLowerCase(java.util.Locale.ROOT).trim(); List<Entry> out = new ArrayList<>();

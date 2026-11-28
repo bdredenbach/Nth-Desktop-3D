@@ -42,7 +42,10 @@ final class DesktopBackup {
         final int page,home;final String note,origin;final byte[] photo;final LayeredScene.Document scene;int folders,shortcuts,cards;
         Prepared(JSONObject input,SettingsModel model)throws Exception {
             if(!FORMAT.equals(input.optString("format"))||(input.optInt("version")!=2&&input.optInt("version")!=3&&input.optInt("version")!=4))throw new JSONException("Not a supported desktop backup");
-            settings=PaddingSettings.normalize(input.getJSONObject("settings"));validateSettings(settings,model);
+            settings=PaddingSettings.normalize(input.getJSONObject("settings"));
+            JSONObject values=settings.getJSONObject("values");
+            if(!values.has("folder_sort"))values.put("folder_sort",0);
+            validateSettings(settings,model);
             pageData=input.getJSONArray("pages");if(pageData.length()<1||pageData.length()>LauncherStore.MAX_PAGES)throw new JSONException("Invalid desktop count");
             page=integer(input,"page",0,pageData.length()-1);home=integer(input,"home",0,pageData.length()-1);origin=text(input,"install",200);note=text(input,"note",1024*1024);
             Set<String> ids=new HashSet<>();int[] total={0};
@@ -100,6 +103,7 @@ final class DesktopBackup {
     private static void validateItem(JSONObject item,int depth,Set<String> ids,int[] total)throws JSONException {
         if(++total[0]>20000||depth>2)throw new JSONException("Too many nested shortcuts");String id=text(item,"id",200);if(id.isEmpty()||id.startsWith("card:")||id.startsWith("widget:")||!ids.add(id))throw new JSONException("Duplicate shortcut identity");String key=text(item,"key",2048);if(key.isEmpty())throw new JSONException("Empty shortcut");if(key.startsWith("card:")){if(CardLayout.type(key)==null||depth!=0||item.has("shortcutPackage"))throw new JSONException("Invalid desktop card");integer(item,"cardWidth",2,12);integer(item,"cardHeight",2,12);}if(item.has("resizable")){if(!(item.get("resizable") instanceof Boolean)||depth!=0||key.equals("folder")||key.startsWith("card:"))throw new JSONException("Invalid resizable app tile");if(item.getBoolean("resizable")){integer(item,"appWidth",1,12);integer(item,"appHeight",1,12);}}text(item,"label",512);integer(item,"cellX",-1,11);integer(item,"cellY",-1,119);
         for(String name:new String[]{"x","y"}){Object value=item.get(name);if(!(value instanceof Number)||!Double.isFinite(((Number)value).doubleValue())||((Number)value).doubleValue()< -1||((Number)value).doubleValue()>1)throw new JSONException("Invalid shortcut position");}
+        if(item.has("folderSort")){if(!key.equals("folder"))throw new JSONException("Sort order belongs to a folder");integer(item,"folderSort",0,FolderOrder.NAMES.length-1);}
         if(!(item.get("fixed") instanceof Boolean))throw new JSONException("Invalid shortcut state");JSONArray children=item.getJSONArray("children");if(children.length()>1000||children.length()>0&&!key.equals("folder"))throw new JSONException("Invalid folder contents");for(int i=0;i<children.length();i++)validateItem(children.getJSONObject(i),depth+1,ids,total);
         if(item.has("shortcutPackage")){text(item,"shortcutPackage",300);text(item,"shortcutId",1000);if(!(item.get("shortcutUser") instanceof Number))throw new JSONException("Invalid shortcut profile");}
     }

@@ -99,6 +99,9 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private int panelKind; // 1 apps, 2 other; allows package callbacks to refresh app results.
     private boolean flyoutPanel;
     private EditText appSearch;
+    private LauncherStore.Item openFolder;
+    private BatchAppsView batchApps;
+    private BatchUninstall batchUninstall;
     private AppsAdapter appsAdapter;
     private LinearLayout drawerSearchResults;private ScrollView drawerSearchScroll;private SwipeDismissGrid drawerGrid;
     private String drawerResultQuery;private final List<Runnable> drawerLocalTargets=new ArrayList<>();private int drawerLocalCount;
@@ -135,6 +138,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        batchUninstall=new BatchUninstall(this,state);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(0xE60A1428);
         DesktopArchive.cleanPreviousProcess(this);
@@ -180,7 +184,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(setupPending())handler.post(this::welcome);
         else {
             if(!shortcutHandled&&!store.preferences.getBoolean("welcomed",false))handler.postDelayed(this::welcome,450);
-            if(state!=null&&state.getBoolean("scene_creator",false))handler.post(this::showSceneCreator);
+            if(state!=null&&state.getBundle("batchApps")!=null&&!shortcutHandled)handler.post(()->restoreBatchApps(state.getBundle("batchApps")));
+            else if(state!=null&&state.getBoolean("scene_creator",false))handler.post(this::showSceneCreator);
             else if(state!=null&&state.containsKey("setup_step"))handler.post(()->showSetup(state.getInt("setup_step")));
             else if(state!=null&&state.getBoolean("desktop_manager",false))handler.post(this::showDesktopManager);
             else if(state!=null&&state.getString("settings_page")!=null&&!LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT.equals(getIntent().getAction()))handler.post(()->showSettings(state.getString("settings_page")));
@@ -292,8 +297,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override protected void onPostResume(){super.onPostResume();if(setupPending())queueSetupReturn();}
     private void restoreDesktopMotion(){if(!resumed||destroyed||scene==null||motion==null)return;motion.pause();applySettings(false);scene.onResume();sceneDirty=true;scene.requestRender();Choreographer.getInstance().removeFrameCallback(frames);Choreographer.getInstance().postFrameCallback(frames);}
 
-    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(drawerDrags!=null)drawerDrags.cancel();int setup=setupGuide==null?-1:setupGuide.step();String page=settingsStudio==null?null:settingsStudio.page();boolean cards=cardsView!=null,managing=desktopManager!=null,composing=sceneComposer!=null;Bundle feedState=nativeFeed==null?null:nativeFeed.state();closePanel();if(discover!=null)discover.configurationChanged();motion.recenter();clock.setTextSize(compact()?30:54);desktop.rebuild();root.requestApplyInsets();if(composing)handler.post(this::showSceneCreator);else if(setup>=0)handler.post(()->showSetup(setup));else if(managing)handler.post(this::showDesktopManager);else if(page!=null)handler.post(()->showSettings(page));else if(cards)handler.post(()->showCards(cardsQuery));else if(feedState!=null)handler.post(()->{showNativeFeed();nativeFeed.restore(feedState);});}
-    @Override protected void onSaveInstanceState(Bundle state){if(sceneComposer!=null){sceneComposer.persistNow();state.putBoolean("scene_creator",true);}if(setupGuide!=null)state.putInt("setup_step",setupGuide.step());if(desktopManager!=null)state.putBoolean("desktop_manager",true);if(settingsStudio!=null)state.putString("settings_page",settingsStudio.page());if(nativeFeed!=null)state.putBundle("native_feed",nativeFeed.state());super.onSaveInstanceState(state);}
+    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);Bundle batch=batchApps==null?null:batchApps.state();if(drawerDrags!=null)drawerDrags.cancel();int setup=setupGuide==null?-1:setupGuide.step();String page=settingsStudio==null?null:settingsStudio.page();boolean cards=cardsView!=null,managing=desktopManager!=null,composing=sceneComposer!=null;Bundle feedState=nativeFeed==null?null:nativeFeed.state();closePanel();if(discover!=null)discover.configurationChanged();motion.recenter();clock.setTextSize(compact()?30:54);desktop.rebuild();root.requestApplyInsets();if(batch!=null)handler.post(()->restoreBatchApps(batch));else if(composing)handler.post(this::showSceneCreator);else if(setup>=0)handler.post(()->showSetup(setup));else if(managing)handler.post(this::showDesktopManager);else if(page!=null)handler.post(()->showSettings(page));else if(cards)handler.post(()->showCards(cardsQuery));else if(feedState!=null)handler.post(()->{showNativeFeed();nativeFeed.restore(feedState);});}
+    @Override protected void onSaveInstanceState(Bundle state){batchUninstall.save(state);if(batchApps!=null)state.putBundle("batchApps",batchApps.state());if(sceneComposer!=null){sceneComposer.persistNow();state.putBoolean("scene_creator",true);}if(setupGuide!=null)state.putInt("setup_step",setupGuide.step());if(desktopManager!=null)state.putBoolean("desktop_manager",true);if(settingsStudio!=null)state.putString("settings_page",settingsStudio.page());if(nativeFeed!=null)state.putBundle("native_feed",nativeFeed.state());super.onSaveInstanceState(state);}
     @Override public void onBackPressed(){if(inSetupHelp()){returnToSetup();return;}if(setupGuide!=null){setupGuide.back();return;}if(sceneComposer!=null&&sceneComposer.step()>0){sceneComposer.step(sceneComposer.step()-1);return;}if(desktopManager!=null&&desktopManager.cancelDrag())return;if(drawerDrags!=null&&drawerDrags.active()){drawerDrags.cancel();return;}if(discover!=null&&discover.close())return;if(settingsStudio!=null&&settingsStudio.back())return;if(nativeFeed!=null&&nativeFeed.back())return;if(overlay!=null)requestClosePanel();else if(store.page!=store.homePage()){store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}
     @Override public int displayRotation(){return getWindowManager().getDefaultDisplay().getRotation();}
     @Override public void onTilt(float x,float y){if(Math.abs(x-currentX)>.002f||Math.abs(y-currentY)>.002f)sceneDirty=true;currentX=x;currentY=y;if(scene!=null)scene.tilt(x,y);if(wallpaper!=null)wallpaper.tilt(x,y);if(layeredWallpaper!=null&&layeredWallpaper.getVisibility()==View.VISIBLE)layeredWallpaper.tilt(x,y);if(sceneComposer!=null)sceneComposer.tilt(x,y);if(desktop!=null)desktop.tilt(x,y);if(settingsStudio!=null)settingsStudio.tilt(x,y);if(desktopManager!=null)desktopManager.tilt(x,y);if(cardsView!=null)cardsView.tilt(x,y);if(nativeFeed!=null)nativeFeed.tilt(x,y);}
@@ -375,7 +380,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             List<AppCatalog.Entry> next;
             try{next=catalog.load();}catch(RuntimeException e){next=new ArrayList<>();}
             final List<AppCatalog.Entry> result=next;
-            handler.post(()->{loading=false;if(destroyed)return;catalog.apply(result);loaded=true;
+            handler.post(()->{loading=false;if(destroyed)return;catalog.apply(result);loaded=true;if(batchApps!=null)batchApps.refresh();
                 if(!store.preferences.getBoolean("appsSeeded",false)){
                     int added=0;for(AppCatalog.Entry e:result)if(e.component!=null&&added<5){store.add(0,e.key,e.label);added++;}
                     if(added>0)store.preferences.edit().putBoolean("appsSeeded",true).apply();
@@ -406,6 +411,13 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private boolean folderMotionAllowed(){return !store.reducedMotion&&!systemReduced&&!powerSave&&android.animation.ValueAnimator.areAnimatorsEnabled();}
     private void stopFolderMotion(){if(folderMotion!=null){FolderMotion previous=folderMotion;folderMotion=null;physicalFolderId=null;previous.dispose();}}
     private void requestClosePanel(){
+        if(batchApps!=null){
+            LauncherStore.Item source=batchApps.source;
+            String query=batchApps.drawerQuery;
+            if(source==null){showStart();if(!query.isEmpty())appSearch.setText(query);}
+            else showFolder(source);
+            return;
+        }
         if(inSetupHelp()){returnToSetup();return;}
         if(folderMotion!=null&&folderMotionAllowed()){FolderMotion current=folderMotion;current.close(findFolderTile(root,physicalFolderId),()->{if(folderMotion==current)closePanel();});return;}closePanel();
     }
@@ -416,6 +428,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void closePanel(){
         shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;if(randomizerDialog!=null){randomizerDialog.dismiss();randomizerDialog=null;}
         stopFolderMotion();
+        batchApps=null;openFolder=null;
         savePanel();if(sceneComposer!=null){sceneComposer.dispose();sceneComposer=null;}if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}setupGuide=null;areaButton=null;setPanelArea(null);if(desktopManager!=null){desktopManager.dispose();desktopManager=null;}if(nativeFeed!=null){nativeFeed.dispose();nativeFeed=null;}if(discover!=null)discover.close();if(cardsView!=null){cardsView.dispose();cardsView=null;}if(settingsStudio!=null){settingsStudio.dispose();settingsStudio=null;}menuGlass=null;lastGlassUpdate=0;onPanelClose=null;panelKind=0;appsAdapter=null;appSearch=null;drawerSearchResults=null;drawerSearchScroll=null;drawerGrid=null;drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
         if(overlay!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(overlay.getWindowToken(),0);root.removeView(overlay);overlay=null;panel=null;}
         desktop.setModal(false);desktop.setAlpha(1);startButton.setSelected(false);restoreDesktopMotion();scene.requestRender();
@@ -705,12 +718,17 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public void menu(LauncherStore.Item item){
         if(item.card()){desktop.showCardMenu(item);return;}
         if(!item.folder()){appMenu(catalog.find(item.key),item);return;}
-        LinearLayout body=scrollBody(openPanel(item.label,true));setPanelArea("folders");action(body,"Open folder",()->showFolder(item));action(body,"Rename folder",()->rename(item));
+        LinearLayout body=scrollBody(openPanel(item.label,true));openFolder=item;setPanelArea("folders");action(body,"Open folder",()->showFolder(item));action(body,"Rename folder",()->rename(item));
         action(body,"Move to another desktop",()->move(item));action(body,"Remove folder",()->confirmRemove(item));
     }
     private void appMenu(AppCatalog.Entry entry,LauncherStore.Item shortcut){
+        LauncherStore.Item selectionFolder=shortcut==null?null:store.folderContaining(shortcut);
+        boolean selectFromDrawer=shortcut==null&&panelKind==1;
+        String query=selectFromDrawer&&appSearch!=null?appSearch.getText().toString():"";
         String label=shortcut!=null?shortcut.label:entry.label;String key=shortcut!=null?shortcut.key:entry.key;
         LinearLayout body=scrollBody(openPanel(label,true));setPanelArea("drawer");action(body,"Open",()->{if(shortcut==null)launch(key);else open(shortcut);});
+        if(selectFromDrawer||selectionFolder!=null)
+            action(body,"Select apps",()->startBatchApps(selectionFolder,query,shortcut==null?key:shortcut.id));
         if(shortcut==null)action(body,"Add to this desktop",()->{boolean added=store.add(store.page,key,label);desktop.rebuild();pageChanged();toast(added?"Shortcut added to Desktop "+(store.page+1):"That shortcut is already here, or this desktop is full.");closePanel();if(added)desktop.revealItem(store.pages.get(store.page).get(store.pages.get(store.page).size()-1).id);});
         else{
             action(body,"Rename shortcut",()->rename(shortcut));
@@ -750,13 +768,12 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void showFolder(LauncherStore.Item folder){
         int animation=store.preferences.getInt("folder_animation",VisualDefaults.FOLDER_ANIMATION);FolderMotion.Origin origin=animation==PanelAnimations.PHYSICAL&&folderMotionAllowed()?FolderMotion.capture(root,findFolderTile(root,folder.id),catalog.icon(folder)):null;
-        LinearLayout folderPanel=openPanel(store.preferences.getBoolean("folder_title",true)?folder.label:"Folder",false,animation);folderPanel.setTag("folder");setPanelArea("folders");applyCrystalAppearance();
+        LinearLayout folderPanel=openPanel(store.preferences.getBoolean("folder_title",true)?folder.label:"Folder",false,animation);openFolder=folder;folderPanel.setTag("folder");setPanelArea("folders");applyCrystalAppearance();
         LinearLayout body=scrollBody(folderPanel);
         if(folder.children.isEmpty())paragraph(body,"Hold an app in Start and choose Add to folder to put it here.");
         android.widget.GridLayout shelf=new android.widget.GridLayout(this);
         int folderColumns=Math.max(2,Math.min(6,store.preferences.getInt("folder_columns",3)));shelf.setColumnCount(folderColumns);shelf.setClipChildren(false);
-        for(LauncherStore.Item item:folder.children){
-            AppCatalog.Entry entry=catalog.find(item.key);
+        for(LauncherStore.Item item:FolderOrder.items(folder,store.preferences)){
             IconTile tile=new IconTile(this,item.label,catalog.icon(item),item.key);tile.setTag("shortcut:"+item.id);tile.appearance(store.preferences,"folder");tile.fitCell(Math.max(dp(30),(folderPanel.getLayoutParams().width-dp(56))/folderColumns),dp(132));
             tile.setOnClickListener(v->open(item));
             tile.setOnLongClickListener(v->{menu(item);return true;});
@@ -767,6 +784,40 @@ public final class MainActivity extends Activity implements MotionController.Lis
         body.addView(shelf,new LinearLayout.LayoutParams(-1,-2));
         if(origin!=null){physicalFolderId=folder.id;FolderMotion current=new FolderMotion(root,folderPanel,shelf,folderColumns,origin);folderMotion=current;folderPanel.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){public boolean onPreDraw(){folderPanel.getViewTreeObserver().removeOnPreDrawListener(this);if(folderMotion==current&&panel==folderPanel)current.open();return true;}});}
     }
+    private void startBatchApps(LauncherStore.Item folder,String query,String initial){
+        Bundle state=new Bundle();
+        state.putString("source",folder==null?null:folder.id);
+        state.putString("drawerQuery",query);
+        if(initial!=null)state.putStringArrayList("selected",new ArrayList<>(java.util.Collections.singletonList(initial)));
+        restoreBatchApps(state);
+    }
+
+    private void restoreBatchApps(Bundle state){
+        String id=state.getString("source");
+        LauncherStore.Item source=null;
+        if(id!=null){
+            for(LauncherStore.Item folder:store.folders())if(id.equals(folder.id)){source=folder;break;}
+            if(source==null){toast("This folder is no longer available.");return;}
+        }
+        LinearLayout body=openPanel("Select apps");
+        setPanelArea(null);
+        batchApps=new BatchAppsView(this,store,catalog,source,state.getString("drawerQuery",""),state,new BatchAppsView.Host(){
+            public void layoutChanged(){shortcuts.syncRemoved();desktop.rebuild();pageChanged();}
+            public void uninstall(ArrayList<String> keys){batchUninstall.start(keys);}
+        });
+        body.addView(batchApps,new LinearLayout.LayoutParams(-1,0,1));
+    }
+
+    private void sortFolder(LauncherStore.Item folder){
+        String[] choices=new String[FolderOrder.NAMES.length+1];
+        choices[0]="Use default ("+FolderOrder.NAMES[FolderOrder.defaultOrder(store.preferences)]+")";
+        System.arraycopy(FolderOrder.NAMES,0,choices,1,FolderOrder.NAMES.length);
+        Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Sort apps in "+folder.label)
+                .setSingleChoiceItems(choices,folder.folderSort+1,(dialog,index)->{
+                    dialog.dismiss();folder.folderSort=index-1;store.save();desktop.rebuild();pageChanged();showFolder(folder);
+                }).setNegativeButton("Cancel",null).create());
+    }
+
     private void showDesktopOverview(){
         LinearLayout body=scrollBody(openPanel("Desktop shortcuts"));
         for(int i=0;i<store.pageCount();i++){section(body,"Desktop "+(i+1));if(store.pages.get(i).isEmpty())paragraph(body,"No shortcuts yet.");for(LauncherStore.Item item:store.pages.get(i)){Button b=Ui.button(this,item.label,()->open(item));b.setOnLongClickListener(v->{menu(item);return true;});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(48));p.bottomMargin=dp(6);body.addView(b,p);}}
@@ -923,6 +974,12 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==BatchUninstall.REQUEST){
+            batchUninstall.result(result,store);
+            shortcuts.syncRemoved();desktop.rebuild();pageChanged();
+            if(batchApps!=null)batchApps.refresh();
+            reloadApps();return;
+        }
         if(request==101||request==3083){if(setupPending())queueSetupReturn();return;}
         if(request==3073){cardsPhotosResult(result,data);return;}
         if(request==3080||request==3081){sceneImageResult(request,result,data);return;}
@@ -1197,7 +1254,9 @@ public final class MainActivity extends Activity implements MotionController.Lis
             areaButton.setContentDescription(AreaSettingsMenu.title(area) + " settings menu");
         }
     }
-    private void showAreaSettings(){if(panelArea==null)return;areaMenu=new AreaSettingsMenu(this,settingsModel(),panelArea,new AreaSettingsMenu.Host(){public void page(String id){showSettings(id);}public void setting(String id){SettingsModel.Spec spec=settingsModel().specs.get(id);if(spec!=null){showSettings(spec.page);settingsStudio.focusSetting(id);}}public void setup(){showSetup(0);}public void action(String id){switch(id){case "scene":showSceneCreator();break;case "remove_scene":removeScene();break;case "dock":showDockSpaces();break;default:if(sceneComposer!=null)sceneComposer.focus(id);else{sceneFocus=id;showSceneCreator();}}}}).show();}
+    private void showAreaSettings(){if(panelArea==null)return;areaMenu=new AreaSettingsMenu(this,settingsModel(),panelArea,new AreaSettingsMenu.Host(){public void page(String id){showSettings(id);}public void setting(String id){SettingsModel.Spec spec=settingsModel().specs.get(id);if(spec!=null){showSettings(spec.page);settingsStudio.focusSetting(id);}}public void setup(){showSetup(0);}public boolean canSelectApps(){return openFolder!=null||panelKind==1;}
+            public String folderOrder(){return openFolder==null?null:openFolder.folderSort<0?"Use default ("+FolderOrder.NAMES[FolderOrder.defaultOrder(store.preferences)]+")":FolderOrder.NAMES[openFolder.folderSort];}
+            public void action(String id){switch(id){case "select_apps":startBatchApps(openFolder,appSearch==null?"":appSearch.getText().toString(),null);break;case "sort_folder":if(openFolder!=null)sortFolder(openFolder);break;case "scene":showSceneCreator();break;case "remove_scene":removeScene();break;case "dock":showDockSpaces();break;default:if(sceneComposer!=null)sceneComposer.focus(id);else{sceneFocus=id;showSceneCreator();}}}}).show();}
     private void requestHome(){
         if(Build.VERSION.SDK_INT>=29){RoleManager roles=getSystemService(RoleManager.class);if(roles.isRoleAvailable(RoleManager.ROLE_HOME)){if(roles.isRoleHeld(RoleManager.ROLE_HOME)){toast("Nth Desktop 3D is already your Home app.");return;}try{startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME),101);return;}catch(RuntimeException ignored){}}}
         openSystem(Settings.ACTION_HOME_SETTINGS);
