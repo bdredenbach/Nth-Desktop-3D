@@ -98,7 +98,7 @@ final class SettingsStudio extends LinearLayout {
         if(id.equals("cards"))row("Place card on desktop","Add a movable, resizable Crystal Card",host::placeCards);
         if(id.equals("cards"))row("Open crystal cards","Try your enabled cards",host::cards);
         if(id.equals("feed")){paragraph(host.feedStatus());paragraph("Nth Feed includes native news, interests, saved headlines and a publisher reader. It works without a companion app. Google Discover is the default and requires the Google app.");row("Open Nth Feed","News, sources and saved stories",host::feed);row("Open Google Discover","Connect the overlay inside Nth Desktop",host::reconnectFeed);row("Discover connection details","Connection stage, build mode and a copyable report",host::feedDetails);row("Open Google app","Open Google separately",host::googleApp);row("Open crystal cards","Media, calendar, weather, photos and reading",host::cards);}
-        if(id.equals("gestures"))paragraph("Swipe on desktop space, apps or folders before holding. Widgets, desktop scrolling and Android navigation keep their own gestures.");
+        if(id.equals("gestures"))paragraph("Swipe on desktop space, apps or folders before holding. Widgets and Android navigation keep their own gestures.");
     }
     private void renderSearch(String value){
         String q=value.trim().toLowerCase(Locale.ROOT);if(q.isEmpty()){showPage(current.startsWith("choice:")?parent:current);return;}

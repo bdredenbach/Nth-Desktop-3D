@@ -64,7 +64,7 @@ public class DesktopGridTest {
         List<DesktopGrid.Cell> after=DesktopGrid.move(before,widget("weather",0,0,3,2),4,4);
         valid(after,4,4);assertEquals(3,DesktopGrid.find(after,"weather").w);assertEquals(3,after.size());
     }
-    @Test public void scrollableResizeMakesRoomForDisplacedShortcutsOnAFullDesktop(){
+    @Test public void resizeMakesRoomForDisplacedShortcutsOnAFullDesktop(){
         List<DesktopGrid.Cell> full=new ArrayList<>();
         full.add(widget("weather",0,0,2,2));full.add(widget("fixed",2,2,2,2));
         for(int y=0;y<4;y++)for(int x=0;x<4;x++){
@@ -79,6 +79,28 @@ public class DesktopGridTest {
         assertTrue(plan.stream().anyMatch(cell->cell.y==4));valid(full,4,4);
         assertNull(DesktopGrid.move(full,resized.at(1,1),4,4,true,120));
         assertNull(DesktopGrid.move(full,resized.at(0,4),4,4,true,120));
+    }
+    @Test public void allGridSizesBringOldPositionsIntoThePage(){
+        for(int columns=3;columns<=12;columns++)for(int rows=1;rows<=12;rows++){
+            for(boolean subgrid:new boolean[]{false,true}){
+                DesktopGrid.Cell last=icon("offscreen",0,119);
+                DesktopGrid.Cell folder=icon("folder",0,rows-1);
+                DesktopGrid.Cell app=icon("app",1,0);
+                List<DesktopGrid.Cell> fitted=DesktopGrid.fitPage(Arrays.asList(last,folder,app),columns,rows,subgrid);
+                valid(fitted,columns,rows);
+                assertEquals(3,fitted.size());assertEquals(rows,DesktopGrid.occupiedRows(fitted,rows));
+                assertEquals(0,DesktopGrid.find(fitted,"folder").x);assertEquals(rows-1,DesktopGrid.find(fitted,"folder").y);
+            }
+        }
+    }
+    @Test public void crowdedPageKeepsWidgetSpansAndHalfSteps(){
+        DesktopGrid.Cell clock=widget("clock",0,0,2,2).snap(.5f,.5f,true);
+        List<DesktopGrid.Cell> crowded=new ArrayList<>();crowded.add(clock);
+        for(int i=0;i<21;i++)crowded.add(icon("app"+i,i%3,i/3));
+        List<DesktopGrid.Cell> plan=DesktopGrid.fitPage(crowded,3,1,true);
+        int rows=DesktopGrid.occupiedRows(plan,1);valid(plan,3,rows);
+        assertEquals(crowded.size(),plan.size());assertEquals(2,DesktopGrid.find(plan,"clock").h);
+        assertEquals(.5f,DesktopGrid.find(plan,"clock").top(),0);assertTrue(rows<13);
     }
     @Test public void geometryChangesAndRepeatedRestoreAreStable(){
         List<DesktopGrid.Cell> legacy=Arrays.asList(widget("wide",6,5,4,3),icon("a",6,5),icon("folder",6,5));

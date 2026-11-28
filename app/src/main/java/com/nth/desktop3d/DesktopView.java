@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
-import android.widget.ScrollView;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,22 +30,21 @@ final class DesktopView extends FrameLayout {
     void refreshCards(){for(DesktopCardView card:liveCards.values())card.refresh();}
     void disposeCards(){for(DesktopCardView card:liveCards.values())card.dispose();liveCards.clear();}
     boolean idleForShuffle(){return !touching&&!animating&&dragId==null&&(workspace==null||!workspace.resizing())&&android.os.SystemClock.uptimeMillis()-lastInteraction>5000;}
-    private ScrollView scroller;
     private WorkspaceFrame workspace;
     private final java.util.Map<String,View> cellViews=new java.util.LinkedHashMap<>();
     private final java.util.Map<Integer,android.appwidget.AppWidgetProviderInfo> providers=new java.util.HashMap<>();
     private java.util.List<DesktopGrid.Cell> cells=new ArrayList<>(),originalPlan,previewPlan;
     private DesktopGrid.Cell dragStart;
-    private String dragId,pendingRevealItem;
+    private String dragId;
     private long lastBackgroundTap;
-    private int columns,rows,visibleRows,cw,ch,originRow;
-    private int renderedPage=-1,pendingRevealId=-1;
+    private int columns,rows,visibleRows,cw,ch,preferredRows,preferredPitch;
+    private int pendingRevealId=-1;
     private java.util.List<DesktopGrid.Cell> obstaclePlan;
     private float[][] widgetObstacles=new float[0][];
 
     private boolean gravity(){return store.mode==1&&!reduced&&!folderPattern()&&!AutoGrid.active(store,store.page);}
     private String widgetKey(int id){return "widget:"+id;}
-    private int top(){return Ui.dp(getContext(),24);}
+    private int gridTop(){return Ui.dp(getContext(),24);}
 
     private float downX,downY,tiltX,tiltY;
     private final float gestureSlop;
@@ -76,17 +74,12 @@ final class DesktopView extends FrameLayout {
     void tilt(float x,float y){tiltX=x;tiltY=y;for(DesktopCardView card:liveCards.values())card.tilt(x,y,reduced||powerSave);for(Body b:bodies)b.tile.light(reduced||powerSave?0:x,reduced||powerSave?0:y);}
     void setModal(boolean v){modal=v;foreground(foreground);if(v){clearSelection();touching=false;removeCallbacks(backgroundHold);}}
     void rebuild(){
-        if(renderedPage!=store.page)pendingRevealItem=null;
-        int previousScroll=renderedPage==store.page&&scroller!=null?scroller.getScrollY():0;renderedPage=store.page;
         clearSelection();if(animator!=null)animator.cancel();animating=false;stage.animate().cancel();resetTransform();
         disposeCards();stage.removeAllViews();bodies.clear();appTiles.clear();cellViews.clear();providers.clear();cells=new ArrayList<>();
         widgetHost.releaseViews();
         workspace=new WorkspaceFrame(getContext());
-        workspace.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{if(pendingRevealId>=0||pendingRevealItem!=null)post(this::revealPendingWidget);});
-        if(!gravity()){
-            scroller=new ScrollView(getContext());scroller.setFillViewport(true);scroller.setClipToPadding(false);scroller.setVerticalScrollBarEnabled(false);
-            scroller.addView(workspace,new ScrollView.LayoutParams(-1,-2));stage.addView(scroller,new LayoutParams(-1,-1));
-        }else{scroller=null;stage.addView(workspace,new LayoutParams(-1,-1));}
+        workspace.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{if(pendingRevealId>=0)post(this::revealPendingWidget);});
+        stage.addView(workspace,new LayoutParams(-1,-1));
         int visible=0;
         for(LauncherStore.Item item:store.pages.get(store.page)){
             if(item.sized())continue;
@@ -126,7 +119,7 @@ final class DesktopView extends FrameLayout {
         for(LauncherStore.Item item:store.pages.get(store.page))if(item.appTile()){
             HoldDragFrame surface=new HoldDragFrame(getContext(),(v,x,y)->host.startSizedDrag(v,item,x,y),()->host.menu(item));surface.setTag("app-tile:"+item.id);surface.setContentDescription(item.label+" resizable app tile. Hold to move or resize.");surface.setCameraDistance(Ui.dp(getContext(),2400));IconTile icon=new IconTile(getContext(),item.label,catalog.icon(item),item.key);icon.appearance(store.preferences,"desktop");icon.setOnClickListener(v->host.open(item));icon.setLongClickable(false);surface.addView(icon,new LayoutParams(-1,-1));appTiles.put(item.id,item);cellViews.put(item.id,surface);workspace.addView(surface,new LayoutParams(1,1));
         }
-        updateLayout();post(()->{updateLayout();if(scroller!=null&&pendingRevealId<0&&pendingRevealItem==null)scroller.scrollTo(0,previousScroll);revealPendingWidget();});
+        updateLayout();post(()->{updateLayout();revealPendingWidget();});
     }
     private java.util.List<Integer> widgetIds(){
         java.util.List<Integer> result=new ArrayList<>();
@@ -144,11 +137,11 @@ final class DesktopView extends FrameLayout {
     private int cellHeight(){
         if(AutoGrid.active(store,store.page))return Ui.dp(getContext(),AutoGrid.value(store,"grid_row_dp",112));
         // Icon size changes its drawing, never the grid's row pitch or saved coordinates.
-        if(folderPattern())return Math.max(Ui.dp(getContext(),100),(Math.max(height,getHeight())-top()-Ui.dp(getContext(),12))/10);
-        if(manualRows()>0)return Math.max(1,(height-top()-Ui.dp(getContext(),12))/manualRows());
+        if(folderPattern())return Math.max(1,usableHeight()/10);
+        if(manualRows()>0)return Math.max(1,usableHeight()/manualRows());
         return Ui.dp(getContext(),AutoGrid.value(store,"grid_row_dp",112));
     }
-    private int gridTop(){return top()-originRow*ch;}
+    private int usableHeight(){return Math.max(1,height-gridTop()-Ui.dp(getContext(),12));}
     private android.graphics.RectF rectangle(DesktopGrid.Cell cell){
         return new android.graphics.RectF(cell.left()*width/columns,gridTop()+cell.top()*ch,(cell.left()+cell.w)*width/columns,gridTop()+(cell.top()+cell.h)*ch);
     }
@@ -156,7 +149,7 @@ final class DesktopView extends FrameLayout {
     int[] widgetSpan(android.appwidget.AppWidgetProviderInfo info){
         android.graphics.Rect padding=android.appwidget.AppWidgetHostView.getDefaultPaddingForWidget(getContext(),info.provider,null);
         int w=span(info.minWidth+padding.left+padding.right,Math.max(1,(width>0?width:getResources().getDisplayMetrics().widthPixels)/gridColumns()));
-        int h=span(info.minHeight+padding.top+padding.bottom,cellHeight());
+        int h=span(info.minHeight+padding.top+padding.bottom,ch>0?ch:cellHeight());
         if(android.os.Build.VERSION.SDK_INT>=31){if(info.targetCellWidth>0)w=info.targetCellWidth;if(info.targetCellHeight>0)h=info.targetCellHeight;}
         return new int[]{Math.max(1,Math.min(gridColumns(),w)),Math.max(1,Math.min(12,h))};
     }
@@ -167,8 +160,11 @@ final class DesktopView extends FrameLayout {
         if(AutoGrid.active(store,store.page)&&(!widgetIds().isEmpty()||hasCards()))freezeAutoGrid();
         boolean automatic=AutoGrid.active(store,store.page);
         if(automatic){FittedGrid fit=sortedLayout(bodies.size());AutoGrid.metrics(store,fit.columns,Math.round(fit.pitch/getResources().getDisplayMetrics().density));}
-        columns=gridColumns();cw=Math.max(1,width/columns);ch=cellHeight();visibleRows=countedGrid()?manualRows():Math.max(1,(height-top()-Ui.dp(getContext(),12))/ch);
-        java.util.List<DesktopGrid.Cell> desired=new ArrayList<>();int area=0,maxSavedRow=visibleRows,index=0;
+        columns=gridColumns();cw=Math.max(1,width/columns);
+        preferredPitch=cellHeight();
+        preferredRows=countedGrid()?manualRows():folderPattern()?10:Math.max(1,usableHeight()/preferredPitch);
+        ch=preferredPitch;
+        java.util.List<DesktopGrid.Cell> desired=new ArrayList<>();int index=0;
         java.util.Set<String> unplaced=new java.util.HashSet<>();
         for(int id:widgetIds()){
             android.appwidget.AppWidgetProviderInfo info=providers.get(id);
@@ -180,55 +176,49 @@ final class DesktopView extends FrameLayout {
             int h=store.preferences.getInt("widget_span_y_"+id,store.preferences.contains("widget_height_"+id)?span(store.preferences.getInt("widget_height_"+id,0),ch):defaultH);
             w=Math.max(1,Math.min(columns,w));h=Math.max(1,Math.min(12,h));
             int x=store.preferences.getInt("widget_cell_x_"+id,Math.round(store.preferences.getInt("widget_left_"+id,0)/(float)cw));
-            int y=store.preferences.getInt("widget_cell_y_"+id,Math.round((store.preferences.getInt("widget_top_"+id,top())-top())/(float)ch));
+            int y=store.preferences.getInt("widget_cell_y_"+id,Math.round((store.preferences.getInt("widget_top_"+id,gridTop())-gridTop())/(float)ch));
             x=Math.max(0,Math.min(columns-w,x));y=Math.max(0,Math.min(120-h,y));
-            desired.add(new DesktopGrid.Cell(widgetKey(id),true,x,y,w,h,subgrid()?store.preferences.getInt("widget_half_x_"+id,0):0,subgrid()?store.preferences.getInt("widget_half_y_"+id,0):0));area+=w*h;maxSavedRow=Math.max(maxSavedRow,y+h);
+            desired.add(new DesktopGrid.Cell(widgetKey(id),true,x,y,w,h,subgrid()?store.preferences.getInt("widget_half_x_"+id,0):0,subgrid()?store.preferences.getInt("widget_half_y_"+id,0):0));
             if(!store.preferences.contains("widget_cell_x_"+id)&&!store.preferences.contains("widget_left_"+id))unplaced.add(widgetKey(id));
         }
         for(LauncherStore.Item item:store.pages.get(store.page))if(item.card()){
-            int w=Math.max(2,Math.min(columns,item.cardWidth)),h=Math.max(2,Math.min(12,item.cardHeight)),x=Math.max(0,Math.min(columns-w,item.cellX)),y=Math.max(0,Math.min(120-h,item.cellY));String key=cardKey(item.id);desired.add(new DesktopGrid.Cell(key,true,x,y,w,h,subgrid()&&item.cellX>=0?item.halfX:0,subgrid()&&item.cellY>=0?item.halfY:0));area+=w*h;maxSavedRow=Math.max(maxSavedRow,y+h);if(item.cellX<0)unplaced.add(key);
+            int w=Math.max(2,Math.min(columns,item.cardWidth)),h=Math.max(2,Math.min(12,item.cardHeight)),x=Math.max(0,Math.min(columns-w,item.cellX)),y=Math.max(0,Math.min(120-h,item.cellY));String key=cardKey(item.id);desired.add(new DesktopGrid.Cell(key,true,x,y,w,h,subgrid()&&item.cellX>=0?item.halfX:0,subgrid()&&item.cellY>=0?item.halfY:0));if(item.cellX<0)unplaced.add(key);
         }
         for(LauncherStore.Item item:appTiles.values()){
-            int w=Math.max(1,Math.min(columns,item.appWidth)),h=Math.max(1,Math.min(12,item.appHeight)),x=Math.max(0,Math.min(columns-w,item.cellX)),y=Math.max(0,Math.min(120-h,item.cellY));desired.add(new DesktopGrid.Cell(item.id,true,x,y,w,h,subgrid()&&item.cellX>=0?item.halfX:0,subgrid()&&item.cellY>=0?item.halfY:0));area+=w*h;maxSavedRow=Math.max(maxSavedRow,y+h);if(item.cellX<0)unplaced.add(item.id);
+            int w=Math.max(1,Math.min(columns,item.appWidth)),h=Math.max(1,Math.min(12,item.appHeight)),x=Math.max(0,Math.min(columns-w,item.cellX)),y=Math.max(0,Math.min(120-h,item.cellY));desired.add(new DesktopGrid.Cell(item.id,true,x,y,w,h,subgrid()&&item.cellX>=0?item.halfX:0,subgrid()&&item.cellY>=0?item.halfY:0));if(item.cellX<0)unplaced.add(item.id);
         }
         for(Body body:bodies){
             LauncherStore.Item item=body.item;
             int x=automatic?index%columns:item.cellX>=0?item.cellX:item.x<0?index%columns:Math.round(item.x*Math.max(0,width-Ui.dp(getContext(),84))/cw);
-            int y=automatic?index/columns:item.cellY>=0?item.cellY:item.y<0?index/columns:Math.round((item.y*Math.max(0,height-Ui.dp(getContext(),112))-top())/ch);
+            int y=automatic?index/columns:item.cellY>=0?item.cellY:item.y<0?index/columns:Math.round((item.y*Math.max(0,height-Ui.dp(getContext(),112))-gridTop())/ch);
             x=Math.max(0,Math.min(columns-1,x));y=Math.max(0,Math.min(119,y));
-            desired.add(new DesktopGrid.Cell(item.id,false,x,y,1,1,subgrid()&&!automatic&&item.cellX>=0?item.halfX:0,subgrid()&&!automatic&&item.cellY>=0?item.halfY:0));area++;maxSavedRow=Math.max(maxSavedRow,y+1);index++;
+            desired.add(new DesktopGrid.Cell(item.id,false,x,y,1,1,subgrid()&&!automatic&&item.cellX>=0?item.halfX:0,subgrid()&&!automatic&&item.cellY>=0?item.halfY:0));index++;
         }
-        for(DesktopGrid.Cell cell:desired)maxSavedRow=Math.max(maxSavedRow,(int)Math.ceil(cell.top())+cell.h);
+        // Row-height based layouts keep their saved anchors when rotating into a shorter viewport.
+        if(!automatic&&!countedGrid()&&!folderPattern()){
+            preferredRows=Math.max(preferredRows,Math.min(12,DesktopGrid.occupiedRows(desired,1)));
+        }
         // Prefer a genuinely vacant visible rectangle before moving any existing shortcuts.
         for(int i=0;i<desired.size();i++)if(unplaced.contains(desired.get(i).id)){
             java.util.List<DesktopGrid.Cell> occupied=new ArrayList<>(desired);DesktopGrid.Cell fresh=occupied.remove(i);
-            DesktopGrid.Cell vacant=DesktopGrid.nearest(fresh,occupied,columns,visibleRows,subgrid());
+            DesktopGrid.Cell vacant=DesktopGrid.nearest(fresh,occupied,columns,preferredRows,subgrid());
             if(vacant!=null)desired.set(i,vacant);
         }
-        rows=Math.max(maxSavedRow,Math.max(visibleRows,(area+columns-1)/columns));
-        cells=DesktopGrid.restore(desired,columns,rows,subgrid());
-        // Legacy dense layouts may need additional scrollable rows; never stack or discard items.
-        while(cells==null&&rows<120)cells=DesktopGrid.restore(desired,columns,++rows,subgrid());
-        if(cells==null)throw new IllegalStateException("Desktop layout exceeds safe capacity");
-        // The decorative empty rows of the initial pattern need not consume a short landscape screen.
-        originRow=0;if(folderPattern()&&getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE&&!cells.isEmpty()){originRow=60;for(DesktopGrid.Cell cell:cells)originRow=Math.min(originRow,cell.y);}
-        if(automatic)AutoGrid.metrics(store,columns,Math.round(ch/getResources().getDisplayMetrics().density));
-        workspace.metrics(columns,ch,gridTop(),subgrid());
-        updateWorkspaceHeight();
+        cells=DesktopGrid.fitPage(desired,columns,preferredRows,subgrid());
+        if(automatic)fitRows(cells);
         positionCells(cells,!automatic);
     }
-    private void updateWorkspaceHeight(){
-        if(scroller!=null){
-            // ScrollView measures its child with an unspecified height; translated cells
-            // do not increase FrameLayout's desired size. Report the complete grid.
-            int contentHeight=Math.max(height,gridTop()+rows*ch+Ui.dp(getContext(),12)+(AutoGrid.active(store,store.page)||countedGrid()?0:Math.max(0,(IconTile.desktopRowHeight(getContext(),store.preferences)-ch+1)/2)));workspace.setMinimumHeight(contentHeight);
-            android.view.ViewGroup.LayoutParams lp=workspace.getLayoutParams();if(lp.height!=contentHeight){lp.height=contentHeight;workspace.setLayoutParams(lp);}
-        }
+    private void fitRows(java.util.List<DesktopGrid.Cell> plan){
+        rows=DesktopGrid.occupiedRows(plan,preferredRows);
+        visibleRows=rows;
+        ch=Math.max(1,Math.min(preferredPitch,usableHeight()/rows));
+        workspace.metrics(columns,ch,gridTop(),subgrid());
     }
     private java.util.List<DesktopGrid.Cell> planMove(java.util.List<DesktopGrid.Cell> before,DesktopGrid.Cell target){
-        return DesktopGrid.move(before,target,columns,rows,subgrid(),scroller==null?rows:120);
+        return DesktopGrid.move(before,target,columns,rows,subgrid(),gravity()?rows:120);
     }
     private void positionCells(java.util.List<DesktopGrid.Cell> plan,boolean save){
+        if(save)fitRows(plan);
         android.content.SharedPreferences.Editor editor=save?store.preferences.edit():null;
         for(DesktopGrid.Cell cell:plan){
             View view=cellViews.get(cell.id);if(view==null)continue;
@@ -242,22 +232,17 @@ final class DesktopView extends FrameLayout {
                 else if(save){int id=Integer.parseInt(cell.id.substring(7));editor.putInt("widget_cell_x_"+id,cell.x).putInt("widget_cell_y_"+id,cell.y).putInt("widget_half_x_"+id,cell.halfX).putInt("widget_half_y_"+id,cell.halfY).putInt("widget_span_x_"+id,cell.w).putInt("widget_span_y_"+id,cell.h).putInt("widget_left_"+id,Math.round(bounds.left)).putInt("widget_top_"+id,Math.round(bounds.top)).putInt("widget_width_"+id,w).putInt("widget_height_"+id,h);}
             }else{
                 if(!gravity()){
-                    LayoutParams lp=(LayoutParams)view.getLayoutParams();int w=Math.min(Ui.dp(getContext(),84),Math.round(bounds.width())),h=countedGrid()?ch:Math.max(ch,IconTile.desktopRowHeight(getContext(),store.preferences));
+                    LayoutParams lp=(LayoutParams)view.getLayoutParams();int w=Math.min(Ui.dp(getContext(),84),Math.round(bounds.width())),h=ch;
                     if(lp.width!=w||lp.height!=h){lp.width=w;lp.height=h;view.setLayoutParams(lp);}
-                    ((IconTile)view).fitCell(w,h,countedGrid());
-                    float x=bounds.left+(bounds.width()-w)/2,y=bounds.top+(ch-h)/2f;
+                    ((IconTile)view).fitCell(w,h,true);
+                    float x=bounds.left+(bounds.width()-w)/2,y=bounds.top;
                     view.setTranslationX(x);view.setTranslationY(y);
                     for(Body body:bodies)if(body.item.id.equals(cell.id)){body.x=x;body.y=y;break;}
                 }
                 if(save)for(Body body:bodies)if(body.item.id.equals(cell.id)){body.item.place(cell);break;}
             }
         }
-        if(save){
-            int previousRows=rows;
-            for(DesktopGrid.Cell cell:plan)rows=Math.max(rows,(int)Math.ceil(cell.top()+cell.h));
-            if(rows>previousRows)updateWorkspaceHeight();
-            editor.apply();store.save();
-        }
+        if(save){editor.apply();store.save();}
     }
     private void startDrag(String id){
         if(cells.isEmpty()||store.preferences.getBoolean("lock_layout",false))return;
@@ -291,9 +276,9 @@ final class DesktopView extends FrameLayout {
     boolean dragPoint(float x,float y){return x>=0&&x<width&&y>=0&&y<height;}
     private DesktopGrid.Cell externalTarget(LauncherStore.Item item,float x,float y){
         if(workspace==null||columns<=0||(!item.sized()&&!dragPoint(x,y)))return null;
-        float scroll=scroller==null?0:scroller.getScrollY();int w=item.sized()?Math.min(columns,item.spanX()):1,h=item.sized()?Math.min(visibleRows,item.spanY()):1,minimum=item.card()?2:1;if(w<minimum||h<minimum)return null;
+        int w=item.sized()?Math.min(columns,item.spanX()):1,h=item.sized()?Math.min(visibleRows,item.spanY()):1,minimum=item.card()?2:1;if(w<minimum||h<minimum)return null;
         float left=x*columns/width-(item.sized()?0:.5f);
-        float top=(y+scroll-gridTop())/ch-(item.sized()?0:.5f);
+        float top=(y-gridTop())/ch-(item.sized()?0:.5f);
         int limit=item.sized()?visibleRows:Math.max(rows,visibleRows);
         String id=item.card()?cardKey(item.id):item.id;
         DesktopGrid.Cell desired=new DesktopGrid.Cell(id,item.sized(),0,0,w,h).snap(
@@ -313,8 +298,8 @@ final class DesktopView extends FrameLayout {
         if(!item.sized()||store.preferences.getBoolean("lock_layout",false)||visibleRows<(item.card()?2:1))return false;
         boolean duplicate=false;if(item.card())for(LauncherStore.Item existing:store.pages.get(store.page))if(existing!=item&&existing.key.equals(item.key))duplicate=true;
         DesktopGrid.Cell target=duplicate||store.pages.get(store.page).size()>=60&&!store.pages.get(store.page).contains(item)?null:externalTarget(item,x,y);int previous=store.page,created=-1;
-        if(target==null){created=store.appendPage();if(created<0)return false;store.page=created;rebuild();target=externalTarget(item,0,top());if(target==null){store.page=previous;store.removeEmptyPage(created);rebuild();return false;}}
-        freezeAutoGrid();for(java.util.List<LauncherStore.Item> page:store.pages)page.remove(item);store.pages.get(store.page).add(item);item.place(target);item.spans(target.w,target.h);item.x=item.y=-1;store.save();rebuild();host.pageChanged();revealItem(item.card()?cardKey(item.id):item.id);if(created>=0)android.widget.Toast.makeText(getContext(),"Created Desktop "+(created+1)+" for "+item.label,android.widget.Toast.LENGTH_SHORT).show();return true;
+        if(target==null){created=store.appendPage();if(created<0)return false;store.page=created;rebuild();target=externalTarget(item,0,gridTop());if(target==null){store.page=previous;store.removeEmptyPage(created);rebuild();return false;}}
+        freezeAutoGrid();for(java.util.List<LauncherStore.Item> page:store.pages)page.remove(item);store.pages.get(store.page).add(item);item.place(target);item.spans(target.w,target.h);item.x=item.y=-1;store.save();rebuild();host.pageChanged();if(created>=0)android.widget.Toast.makeText(getContext(),"Created Desktop "+(created+1)+" for "+item.label,android.widget.Toast.LENGTH_SHORT).show();return true;
     }
     boolean dropExternal(LauncherStore.Item item,float x,float y){
         if(item.sized())return placeSized(item,x,y);
@@ -331,14 +316,13 @@ final class DesktopView extends FrameLayout {
     }
     private LauncherStore.Item dropFolder(LauncherStore.Item item,float x,float y){
         if(item.sized()||item.folder()||!dragPoint(x,y))return null;
-        float contentY=y+(scroller==null?0:scroller.getScrollY());
         for(LauncherStore.Item folder:store.pages.get(store.page))if(folder.folder()){
             DesktopGrid.Cell cell=DesktopGrid.find(cells,folder.id);
             if(cell==null)continue;
             android.graphics.RectF bounds=rectangle(cell);
             // Leave the half-step beside a folder available as a placement target.
             if(subgrid())bounds.inset(bounds.width()*.22f,bounds.height()*.22f);
-            if(bounds.contains(x,contentY))return folder;
+            if(bounds.contains(x,y))return folder;
         }
         return null;
     }
@@ -346,13 +330,11 @@ final class DesktopView extends FrameLayout {
         View view=cellViews.get(widgetKey(id));if(!(view instanceof LauncherWidgetView))return false;
         pendingRevealId=id;post(this::revealPendingWidget);return true;
     }
-    void revealItem(String id){pendingRevealItem=id;post(this::revealPendingWidget);}
     private void revealPendingWidget(){
-        if(pendingRevealItem!=null){View item=cellViews.get(pendingRevealItem);if(item!=null&&item.getWidth()>0&&item.getHeight()>0&&DesktopGrid.find(cells,pendingRevealItem)!=null){if(scroller!=null)scroller.scrollTo(0,Math.max(0,Math.round(item.getTranslationY())-top()));pendingRevealItem=null;}}
         if(pendingRevealId<0)return;View view=cellViews.get(widgetKey(pendingRevealId));
         if(view==null||view.getWidth()<=0||view.getHeight()<=0||DesktopGrid.find(cells,widgetKey(pendingRevealId))==null)return;
         int id=pendingRevealId;pendingRevealId=-1;
-        if(scroller!=null)scroller.scrollTo(0,Math.max(0,Math.round(view.getTranslationY())-top()));beginResize(id);
+        beginResize(id);
     }
     private void showWidgetMenu(View widget,int id,android.appwidget.AppWidgetProviderInfo info){
         java.util.List<String> actions=new ArrayList<>();
@@ -504,8 +486,8 @@ final class DesktopView extends FrameLayout {
     }
     void arrange(){freezeAutoGrid();for(LauncherStore.Item i:store.pages.get(store.page)){i.x=i.y=-1;i.clearCell();}rebuild();store.save();}
     LauncherStore.Item addCard(String type){
-        if(store.preferences.getBoolean("lock_layout",false))return null;String key=CardLayout.key(type);for(LauncherStore.Item item:store.pages.get(store.page))if(item.key.equals(key)){revealItem(cardKey(item.id));return item;}
-        String label=type;for(String[] card:CrystalCards.TYPES)if(card[0].equals(type))label=card[1];LauncherStore.Item item=new LauncherStore.Item(key,label);item.cardHeight=CardLayout.height(type);return placeSized(item,0,top())?item:null;
+        if(store.preferences.getBoolean("lock_layout",false))return null;String key=CardLayout.key(type);for(LauncherStore.Item item:store.pages.get(store.page))if(item.key.equals(key))return item;
+        String label=type;for(String[] card:CrystalCards.TYPES)if(card[0].equals(type))label=card[1];LauncherStore.Item item=new LauncherStore.Item(key,label);item.cardHeight=CardLayout.height(type);return placeSized(item,0,gridTop())?item:null;
     }
     void resizeApp(LauncherStore.Item item){if(item.folder()||item.card()||!store.pages.get(store.page).contains(item)||store.preferences.getBoolean("lock_layout",false))return;freezeAutoGrid();item.resizable=true;store.save();rebuild();post(()->beginSurfaceResize(item));}
     void showCardMenu(LauncherStore.Item item){
@@ -558,22 +540,20 @@ final class DesktopView extends FrameLayout {
     }
     private boolean itemAt(float x,float y){
         if(workspace==null)return false;
-        float scroll=scroller==null?0:scroller.getScrollY();
         for(View child:cellViews.values()){
             if(child.getVisibility()!=View.VISIBLE)continue;
-            float left=child.getLeft()+child.getTranslationX(),top=child.getTop()+child.getTranslationY()-scroll;
+            float left=child.getLeft()+child.getTranslationX(),top=child.getTop()+child.getTranslationY();
             if(x>=left&&x<left+child.getWidth()&&y>=top&&y<top+child.getHeight())return true;
         }return false;
     }
-    private boolean widgetAt(float x,float y){float scroll=scroller==null?0:scroller.getScrollY();for(java.util.Map.Entry<String,View> entry:cellViews.entrySet())if(entry.getKey().startsWith("widget:")||entry.getKey().startsWith("card:")||appTiles.containsKey(entry.getKey())){View v=entry.getValue();if(x>=v.getTranslationX()&&x<v.getTranslationX()+v.getWidth()&&y>=v.getTranslationY()-scroll&&y<v.getTranslationY()-scroll+v.getHeight())return true;}return false;}
+    private boolean widgetAt(float x,float y){for(java.util.Map.Entry<String,View> entry:cellViews.entrySet())if(entry.getKey().startsWith("widget:")||entry.getKey().startsWith("card:")||appTiles.containsKey(entry.getKey())){View v=entry.getValue();if(x>=v.getTranslationX()&&x<v.getTranslationX()+v.getWidth()&&y>=v.getTranslationY()&&y<v.getTranslationY()+v.getHeight())return true;}return false;}
     @Override public boolean onInterceptTouchEvent(MotionEvent e){
         if(animating)return true;
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();swiping=false;verticalGesture=false;startedOnItem=itemAt(downX,downY);}
-        if(startedOnItem&&dragId==null&&e.getActionMasked()==MotionEvent.ACTION_MOVE&&!gravity()&&!widgetAt(downX,downY)){float dx=e.getX()-downX,dy=e.getY()-downY;int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();if(Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.4f){startedOnItem=false;swiping=true;removeCallbacks(backgroundHold);return true;}if(Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx)*1.4f&&(scroller==null||!scroller.canScrollVertically(dy<0?1:-1))){startedOnItem=false;verticalGesture=true;removeCallbacks(backgroundHold);return true;}}
+        if(startedOnItem&&dragId==null&&e.getActionMasked()==MotionEvent.ACTION_MOVE&&!gravity()&&!widgetAt(downX,downY)){float dx=e.getX()-downX,dy=e.getY()-downY;int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();if(Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.4f){startedOnItem=false;swiping=true;removeCallbacks(backgroundHold);return true;}if(Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx)*1.4f){startedOnItem=false;verticalGesture=true;removeCallbacks(backgroundHold);return true;}}
         if(startedOnItem||dragId!=null||(workspace!=null&&workspace.resizing()))return false;
         if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&!gravity()&&!held){float dx=e.getX()-downX,dy=e.getY()-downY;
             int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
-            if(Math.abs(dy)>Math.abs(dx)&&scroller!=null&&scroller.canScrollVertically(dy<0?1:-1))return false;
             if(!swiping&&Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx)*1.4f){verticalGesture=true;removeCallbacks(backgroundHold);return true;}
             if(!swiping&&Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx))verticalGesture=true;
             if(!verticalGesture&&Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.4f){swiping=true;return true;}}

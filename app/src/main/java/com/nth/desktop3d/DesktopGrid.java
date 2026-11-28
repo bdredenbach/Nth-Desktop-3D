@@ -65,6 +65,32 @@ public final class DesktopGrid {
         }
         return result;
     }
+    /** Reflow stale coordinates into the requested page before allocating denser rows. */
+    static List<Cell> fitPage(List<Cell> desired,int columns,int requestedRows,boolean subgrid){
+        int rows=requestedRows,area=0;
+        for(Cell cell:desired){
+            rows=Math.max(rows,cell.h);
+            area+=Math.min(columns,cell.w)*cell.h;
+        }
+        rows=Math.max(rows,(area+columns-1)/columns);
+        while(rows<=120){
+            // Reserve in-bounds positions first so an old off-screen item cannot take a neighbor's slot.
+            List<Cell> ordered=new ArrayList<>(desired.size());
+            for(Cell cell:desired)if(fits(cell,columns,rows))ordered.add(cell);
+            for(Cell cell:desired)if(!fits(cell,columns,rows))ordered.add(cell);
+            List<Cell> fitted=restore(ordered,columns,rows,subgrid);
+            if(fitted!=null)return fitted;
+            rows++;
+        }
+        throw new IllegalStateException("Desktop layout exceeds safe capacity");
+    }
+
+    static int occupiedRows(List<Cell> plan,int minimum){
+        int rows=minimum;
+        for(Cell cell:plan)rows=Math.max(rows,(int)Math.ceil(cell.top()+cell.h));
+        return rows;
+    }
+
     /** Keeps other widgets fixed; displaced apps/folders move to the nearest vacant cells. */
     public static List<Cell> move(List<Cell> current,Cell target,int columns,int rows){
         return move(current,target,columns,rows,false);
@@ -72,7 +98,7 @@ public final class DesktopGrid {
     static List<Cell> move(List<Cell> current,Cell target,int columns,int rows,boolean subgrid){
         return move(current,target,columns,rows,subgrid,rows);
     }
-    /** Keep the target in bounds. Only displaced shortcuts may use additional scrollable rows. */
+    /** Keep the target in bounds. Only displaced shortcuts may use additional rows on the same page. */
     static List<Cell> move(List<Cell> current,Cell target,int columns,int rows,boolean subgrid,int maxRows){
         if(!fits(target,columns,rows))return null;
         List<Cell> result=new ArrayList<>(),displaced=new ArrayList<>();

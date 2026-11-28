@@ -25,9 +25,6 @@ public final class Anchors082Smoke {
                 setIcon(70);Map<String,PointF> small=centers();int width=iconWidth();setIcon(130);Map<String,PointF> large=centers();
                 check(iconWidth()>width+Ui.dp(activity,10),"Icon size changed spacing without growing icons");
                 for(String id:small.keySet()){PointF a=small.get(id),b=large.get(id);check(Math.abs(a.x-b.x)<=2&&Math.abs(a.y-b.y)<=2,"Icon center shifted on resize in "+orientation+" pattern="+pattern+": "+a+" -> "+b);}
-                main(()->{ScrollView sc=scroller();sc.scrollTo(0,0);});idle(150);
-                // Scroll by native gestures, starting over a folder where possible.
-                for(int i=0;i<12&&!visible(last);i++)scrollUp();
                 check(visible(last),"Bottom folder cannot be reached in "+orientation+" pattern="+pattern);tap(last);check(field("overlay")!=null,"Bottom folder no longer opens on tap");invoke("closePanel",new Class[]{});
                 capture("082-icon-anchors-"+orientation+"-"+pattern);
             }
@@ -38,9 +35,7 @@ public final class Anchors082Smoke {
     @SuppressWarnings("unchecked") private Map<String,View> tiles(){return (Map<String,View>)member(desktop(),"cellViews");}
     private Map<String,PointF> centers(){AtomicReference<Map<String,PointF>> out=new AtomicReference<>();main(()->{Map<String,PointF> p=new LinkedHashMap<>();for(Map.Entry<String,View> e:tiles().entrySet()){View icon=((IconTile)e.getValue()).getChildAt(0);int[] at=new int[2];icon.getLocationOnScreen(at);p.put(e.getKey(),new PointF(at[0]+icon.getWidth()/2f,at[1]+icon.getHeight()/2f));}out.set(p);});return out.get();}
     private int iconWidth(){AtomicReference<Integer> w=new AtomicReference<>(0);main(()->w.set(((IconTile)tiles().values().iterator().next()).getChildAt(0).getWidth()));return w.get();}
-    private ScrollView scroller(){return (ScrollView)member(desktop(),"scroller");}
     private boolean visible(LauncherStore.Item item){AtomicReference<Boolean> r=new AtomicReference<>(false);main(()->{View v=tiles().get(item.id);Rect rect=new Rect(),bounds=new Rect();if(v!=null&&v.getGlobalVisibleRect(rect)&&desktop().getGlobalVisibleRect(bounds)){int[] p=new int[2];v.getLocationOnScreen(p);r.set(rect.contains(p[0]+v.getWidth()/2,p[1]+v.getHeight()/2)&&bounds.contains(p[0]+v.getWidth()/2,p[1]+v.getHeight()/2));}});return r.get();}
-    private void scrollUp(){AtomicReference<int[]> pos=new AtomicReference<>();main(()->{int[] p=new int[2];desktop().getLocationOnScreen(p);pos.set(new int[]{p[0]+desktop().getWidth()/2,p[1]+desktop().getHeight()*4/5,p[1]+desktop().getHeight()/5});});int[] p=pos.get();long now=SystemClock.uptimeMillis();touch(now,now,0,p[0],p[1]);for(int i=1;i<=8;i++)touch(now,now+i*25,2,p[0],p[1]+(p[2]-p[1])*i/8f);touch(now,now+225,1,p[0],p[2]);idle(350);}
     private void tap(LauncherStore.Item item){AtomicReference<int[]> p=new AtomicReference<>();main(()->{View v=tiles().get(item.id);int[] at=new int[2];v.getLocationOnScreen(at);p.set(new int[]{at[0]+v.getWidth()/2,at[1]+v.getHeight()/2});});long t=SystemClock.uptimeMillis();touch(t,t,0,p.get()[0],p.get()[1]);touch(t,t+40,1,p.get()[0],p.get()[1]);idle(300);}
     private void touch(long down,long at,int action,float x,float y){MotionEvent e=MotionEvent.obtain(down,at,action,x,y,0);e.setSource(InputDevice.SOURCE_TOUCHSCREEN);test.getUiAutomation().injectInputEvent(e,true);e.recycle();}
     private void lights()throws Exception {
