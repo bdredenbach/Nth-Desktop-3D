@@ -1,7 +1,12 @@
 package com.nth.desktop3d;
 
 import android.app.Instrumentation;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.*;
 import android.view.*;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -27,7 +32,9 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
             await(()->grid()!=null&&grid().getChildCount()>0&&grid().pageCount()>1,"Horizontal drawer has no pages");
             await(()->activity.getWindow().getDecorView().hasWindowFocus()&&!(Boolean)field(activity,"loading"),"Drawer window or app catalog not ready for input");
             SystemClock.sleep(750);test.waitForIdleSync();
-            SwipeDismissGrid grid=grid();int capacity=grid.getAdapter().getCount();
+            SwipeDismissGrid grid=grid();
+            check(!grid.isVerticalFadingEdgeEnabled(),"Horizontal pages dim the first row");
+            int capacity=grid.getAdapter().getCount();
             Rect r=rect(grid);long start=SystemClock.uptimeMillis();float y=r.centerY();
             pointer(start,MotionEvent.ACTION_DOWN,r.right-r.width()*.2f,y);
             move(start,r.right-r.width()*.2f,y,r.left+r.width()*.2f,y);
@@ -62,6 +69,7 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
                 call(activity,"closePanel");store.preferences.edit().putInt("drawer_scroll",0).apply();call(activity,"showStart");
             });
             await(()->grid()!=null&&grid().getChildCount()>0,"Vertical drawer missing");
+            main(()->checkSearchFade(grid()));
             main(()->check(!grid().performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,null),"Vertical drawer retained horizontal paging"));
             main(()->{call(activity,"closePanel");client.disable();});
             mode("stale_binding");
@@ -80,6 +88,40 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
         }finally{
             main(()->{client.disable();set(client,"targetOverride",null);set(client,"componentOverride",null);prefs.setFeedProvider(provider);prefs.setFeedEnabled(feed);});
             mode("normal");restore();
+        }
+    }
+    // Sample a column through a real tile and the fixed search bar above it.
+    // A white tile foreground gives icons and text the same reference color.
+    private static void checkSearchFade(SwipeDismissGrid grid){
+        ViewGroup panel=(ViewGroup)grid.getParent();
+        View tile=grid.getChildAt(0);
+        Drawable foreground=tile.getForeground();
+        int fadeLength=grid.getVerticalFadingEdgeLength();
+        check(fadeLength>0,"Vertical drawer has no search-edge fade");
+        int x=grid.getLeft()+tile.getLeft()+tile.getWidth()/2;
+        int headerY=grid.getTop()-3;
+        Bitmap strip=Bitmap.createBitmap(1,grid.getHeight()+3,Bitmap.Config.ARGB_8888);
+        try{
+            tile.setForeground(new ColorDrawable(Color.WHITE));
+            Canvas canvas=new Canvas(strip);
+            canvas.translate(-x,-headerY);
+            strip.eraseColor(Color.BLACK);
+            panel.draw(canvas);
+            int header=strip.getPixel(0,0);
+            check(Color.red(strip.getPixel(0,tile.getTop()+4))>245,"First app is dim at rest");
+            grid.scrollListBy(tile.getTop()+fadeLength+3);
+            check(grid.getChildAt(0)==tile && tile.getTop()<0,"First row did not cross the search boundary");
+            strip.eraseColor(Color.BLACK);
+            panel.draw(canvas);
+            check(strip.getPixel(0,0)==header,"The app row painted over search");
+            int edge=Color.red(strip.getPixel(0,4));
+            int middle=Color.red(strip.getPixel(0,3+fadeLength/2));
+            int below=Color.red(strip.getPixel(0,4+fadeLength));
+            check(edge+15<middle && middle+15<below && below>245,"App opacity did not rise smoothly below search");
+        }finally{
+            grid.scrollListBy(-grid.getHeight());
+            tile.setForeground(foreground);
+            strip.recycle();
         }
     }
     private SwipeDismissGrid grid(){return (SwipeDismissGrid)find(v->v instanceof SwipeDismissGrid);}

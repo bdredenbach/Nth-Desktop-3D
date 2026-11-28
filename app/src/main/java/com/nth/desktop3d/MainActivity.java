@@ -613,6 +613,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         search.setBackground(Ui.surface(0xFF0B172B,14,this));
         search.setPadding(dp(10),0,dp(8),0);
         LinearLayout p=openPanel("App drawer",false,crystal.menuAnimation(),search);
+        // Each scrolling pane stops at its own edge, directly below the fixed search header.
+        p.setClipChildren(true);
         panelKind=1;
         appSearch=search;
         SwipeDismissGrid grid=new SwipeDismissGrid(this,this::closePanel,store.preferences.getInt("drawer_scroll",0)==1);

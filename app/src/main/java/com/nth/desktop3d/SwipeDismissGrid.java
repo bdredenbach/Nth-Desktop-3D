@@ -3,6 +3,7 @@ package com.nth.desktop3d;
 import android.content.Context;
 import android.database.DataSetObserver;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.Bundle;
 import android.view.*;
@@ -24,8 +25,13 @@ final class SwipeDismissGrid extends GridView {
     SwipeDismissGrid(Context c,Runnable close){this(c,close,false);}
     SwipeDismissGrid(Context c,Runnable close,boolean horizontal){
         super(c);this.close=close;this.horizontal=horizontal;rowHeight=Ui.dp(c,132);
+        setCacheColorHint(Color.TRANSPARENT);
+        setVerticalFadingEdgeEnabled(!horizontal);
+        if(!horizontal)setFadingEdgeLength(Ui.dp(c,32));
         if(horizontal){setVerticalScrollBarEnabled(false);setOverScrollMode(OVER_SCROLL_NEVER);}
     }
+    @Override protected float getBottomFadingEdgeStrength(){return 0f;}
+
     void firstPage(){if(horizontal){page=0;refresh();}}
     int page(){return page;}
     int pageCount(){return DrawerPaging.pages(source==null?0:source.getCount(),capacity);}
