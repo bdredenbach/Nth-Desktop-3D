@@ -9,7 +9,7 @@ import android.widget.ScrollView;
 
 /** Contextual shortcuts into the shared settings registry; labels always wrap. */
 final class AreaSettingsMenu {
-    interface Host {void page(String id);void setting(String id);void setup();default void action(String id){}}
+    interface Host {void page(String id);void setting(String id);void setup();default void action(String id){}default boolean canSelectApps(){return false;}default String folderOrder(){return null;}}
     private final Context context;private final SettingsModel model;private final String area;private final Host host;
     AreaSettingsMenu(Context context,SettingsModel model,String area,Host host){this.context=context;this.model=model;this.area=area;this.host=host;}
     static String area(String title){
@@ -65,7 +65,12 @@ final class AreaSettingsMenu {
         surface.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(area.equals("root"))for(String[] page:SettingsStudio.PAGES)add(list,dialog,page[1],page[2],()->host.page(page[0]));
         else{
-            for(SettingsModel.Spec spec:model.specs.values())if(includes(spec))add(list,dialog,spec.title,spec.value(),()->host.setting(spec.id));
+            if(host.canSelectApps())add(list,dialog,"Select apps","Choose multiple apps",()->host.action("select_apps"));
+            for(SettingsModel.Spec spec:model.specs.values())if(includes(spec)){
+                if(spec.id.equals("folder_sort")&&host.folderOrder()!=null)
+                    add(list,dialog,spec.title,host.folderOrder(),()->host.action("sort_folder"));
+                else add(list,dialog,spec.title,spec.value(),()->host.setting(spec.id));
+            }
             if(area.equals("creator")){add(list,dialog,"Object transparency","Choose an object, then adjust its transparency",()->host.action("opacity"));add(list,dialog,"Caustic lighting","Intensity, speed and parallax depth",()->host.action("caustics"));add(list,dialog,"Dancing light shafts","Top-left, top-right or both corners",()->host.action("shafts"));}
             if(area.equals("motion")||area.equals("wallpaper")){add(list,dialog,"Create or edit a scene","Background, objects, transparency and caustics",()->host.action("scene"));if(LayeredScene.file(context,false).exists())add(list,dialog,"Remove my scene","Remove your saved custom scene",()->host.action("remove_scene"));}
             if(area.equals("dock"))add(list,dialog,"Manage dock spaces","Choose apps, folders and widgets for each space",()->host.action("dock"));

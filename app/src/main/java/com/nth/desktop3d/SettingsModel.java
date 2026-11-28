@@ -43,6 +43,7 @@ final class SettingsModel {
         pref("dock_padding","dock","Dock padding","Zero keeps standard spacing. Negative expands the contents; positive adds space inside the dock.",-50,50,1,0,false);
         pref("dock_radius","dock","Dock corner radius","Round the dock surface in dp.",0,36,2,24,false);
         enumeration("folder_animation","look","Folder opening animation","Independent of menu opening animation. Tap the preview to replay.",PanelAnimations.FOLDERS,VisualDefaults.FOLDER_ANIMATION,false);
+        enumeration("folder_sort","folders","Sort apps","Default order inside folders. Individual folders can choose their own order.",FolderOrder.NAMES,0,true);
         pref("folder_columns","folders","Folder columns","Number of icon columns inside folders.",2,6,1,3,false);
         pref("folder_icon_size","folders","Folder icon size","Icon size inside a folder, as a percentage.",70,130,5,100,false);
         bool("folder_labels","folders","Folder labels","Show shortcut names inside folders.",true,false);

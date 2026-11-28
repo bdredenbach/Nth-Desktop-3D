@@ -28,9 +28,10 @@ public final class LauncherStore {
         public float x = -1, y = -1;
         public int cellX=-1,cellY=-1,cardWidth=2,cardHeight=2,appWidth=1,appHeight=1;
         public boolean fixed,resizable;
+        int folderSort=-1;
         public final List<Item> children = new ArrayList<>();
-        public Item(String key, String label) { this.key = key; this.label = label; }
-        public Item copy(){Item item=new Item(key,label);item.cardWidth=cardWidth;item.cardHeight=cardHeight;item.resizable=resizable;item.appWidth=appWidth;item.appHeight=appHeight;item.shortcutPackage=shortcutPackage;item.shortcutId=shortcutId;item.shortcutUser=shortcutUser;return item;}
+        public Item(String key, String label) { this.key = key; this.label = IconLabel.shortcutName(key,label); }
+        public Item copy(){Item item=new Item(key,label);item.folderSort=folderSort;item.cardWidth=cardWidth;item.cardHeight=cardHeight;item.resizable=resizable;item.appWidth=appWidth;item.appHeight=appHeight;item.shortcutPackage=shortcutPackage;item.shortcutId=shortcutId;item.shortcutUser=shortcutUser;return item;}
         public boolean card(){return CardLayout.type(key)!=null;}
         public boolean appTile(){return resizable&&!card()&&!folder();}
         public boolean sized(){return card()||appTile();}
@@ -41,6 +42,7 @@ public final class LauncherStore {
         public boolean folder() { return "folder".equals(key); }
         JSONObject json() throws JSONException {
             JSONObject j = new JSONObject().put("id", id).put("key", key).put("label", label).put("x", x).put("y", y).put("cellX",cellX).put("cellY",cellY).put("fixed", fixed);
+            if(folder()&&folderSort>=0)j.put("folderSort",folderSort);
             if(shortcutPackage!=null&&shortcutId!=null)j.put("shortcutPackage",shortcutPackage).put("shortcutId",shortcutId).put("shortcutUser",shortcutUser);
             if(appTile())j.put("resizable",true).put("appWidth",appWidth).put("appHeight",appHeight);
             if(card())j.put("cardWidth",cardWidth).put("cardHeight",cardHeight);
@@ -48,6 +50,7 @@ public final class LauncherStore {
         }
         static Item read(JSONObject j, int depth) throws JSONException {
             Item i = new Item(j.getString("key"), j.optString("label", "Shortcut"));
+            if(i.folder())i.folderSort=Math.max(-1,Math.min(FolderOrder.NAMES.length-1,j.optInt("folderSort",-1)));
             i.resizable=j.optBoolean("resizable",false)&&depth==0&&!i.folder()&&!i.card();i.appWidth=Math.max(1,Math.min(12,j.optInt("appWidth",1)));i.appHeight=Math.max(1,Math.min(12,j.optInt("appHeight",1)));
             i.id = j.optString("id", i.id); i.x = (float) j.optDouble("x", -1); i.y = (float) j.optDouble("y", -1); i.fixed = j.optBoolean("fixed");
             i.cellX=j.optInt("cellX",-1);i.cellY=j.optInt("cellY",-1);i.cardWidth=Math.max(2,Math.min(12,j.optInt("cardWidth",2)));i.cardHeight=Math.max(2,Math.min(12,j.optInt("cardHeight",CardLayout.height(CardLayout.type(i.key)==null?"notes":CardLayout.type(i.key)))));
@@ -137,11 +140,11 @@ public final class LauncherStore {
         owner.remove(source);if(!duplicate){source.normalShortcut();source.x=source.y=-1;source.cellX=source.cellY=-1;destination.children.add(source);}save();return true;
     }
     public void save() {
-        dock.save();
+        String dockSlots;
         JSONArray all = new JSONArray();
-        try { for (List<Item> p : pages) { JSONArray a = new JSONArray(); for (Item i : p) a.put(i.json()); all.put(a); } }
+        try { dockSlots=dock.json().toString(); for (List<Item> p : pages) { JSONArray a = new JSONArray(); for (Item i : p) a.put(i.json()); all.put(a); } }
         catch (JSONException e) { throw new IllegalStateException("Cannot serialize desktop", e); }
-        preferences.edit().putString("layout", all.toString()).putInt("mode", mode).putInt("transition", transition)
+        preferences.edit().putString("dock_slots",dockSlots).putString("layout", all.toString()).putInt("mode", mode).putInt("transition", transition)
             .putInt("page_count", pages.size()).putInt("menuStyle", menuStyle).putInt("page", page).putInt("fishCount", fishCount).putFloat("strength", strength)
             .putFloat("fishSpeed", fishSpeed).putBoolean("tilt", tilt).putBoolean("reducedMotion", reducedMotion)
             .putBoolean("shadows", shadows).putBoolean("ripples", ripples).putBoolean("ambient", ambient).apply();
