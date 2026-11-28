@@ -14,15 +14,15 @@ final class SettingsModel {
     static final int[] TEXT_COLORS={Ui.TEXT,0xFFFFFFFF,0xFFFFE7B1,0xFFACF3E5};
     interface Changed {void apply(boolean rebuild);}
     static final class Spec {
-        final String id,page,title,help;final int min,max,step;final String[] options;final boolean toggle,rebuild;final IntSupplier get;final IntConsumer put;
-        Spec(String id,String page,String title,String help,int min,int max,int step,String[] options,boolean toggle,boolean rebuild,IntSupplier get,IntConsumer put){this.id=id;this.page=page;this.title=title;this.help=help;this.min=min;this.max=max;this.step=step;this.options=options;this.toggle=toggle;this.rebuild=rebuild;this.get=get;this.put=put;}
+        final String id,page,title,help,normalizedTitle;final int min,max,step;final String[] options;final boolean toggle,rebuild;final IntSupplier get;final IntConsumer put;
+        Spec(String id,String page,String title,String help,int min,int max,int step,String[] options,boolean toggle,boolean rebuild,IntSupplier get,IntConsumer put){this.id=id;this.page=page;this.title=title;this.normalizedTitle=LiveQuestionPolicy.words(title);this.help=help;this.min=min;this.max=max;this.step=step;this.options=options;this.toggle=toggle;this.rebuild=rebuild;this.get=get;this.put=put;}
         String value(){int v=get.getAsInt();if(id.equals("shuffle_scenes"))return Integer.bitCount(v)+" scenes";return toggle?(v==1?"On":"Off"):options!=null?options[Math.max(0,Math.min(options.length-1,v))]:String.valueOf(v);}
     }
     final LauncherStore store;final CrystalPreferences crystal;final Map<String,Spec> specs=new LinkedHashMap<>();
     private final Changed changed;private Runnable undo,gestureUndo;private boolean gesture,pendingRebuild;String lastChange="";
     SettingsModel(LauncherStore s,CrystalPreferences c,Changed changed){store=s;crystal=c;this.changed=changed;
         pref("grid_columns","home","Desktop grid columns","Apps, folders and widgets share this grid. Auto-sort fits its own page until you change this setting.",3,12,1,4,true);
-        pref("grid_row_dp","home","Grid row height","Vertical cell spacing in dp. Dense layouts remain scrollable. Changing this setting makes the sorted page manual.",88,240,4,112,true);
+        pref("grid_row_dp","home","Grid row height","Vertical cell spacing in dp. Rows fit inside the visible desktop. Changing this setting makes the sorted page manual.",88,240,4,112,true);
         pref("grid_rows","home","Desktop grid rows","Number of visible rows. Zero uses the saved row height.",0,12,1,0,true);
         bool("grid_subgrid","home","Subgrid positioning","Snap apps, folders and widgets halfway between rows and columns.",true,true);
         pref("icon_size","home","Desktop icon size","Resize icons in place. The desktop grid controls their spacing.",70,130,5,100,true);

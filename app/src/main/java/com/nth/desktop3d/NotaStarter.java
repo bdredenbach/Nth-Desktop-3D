@@ -30,6 +30,17 @@ enum NotaStarter {
         return null;
     }
 
+    LiveAnswer complete(LiveAnswer generated, SettingsModel settings) {
+        if (generated.searchFallback) return builtIn(settings);
+        if (this==DAY_PLAN) {
+            String q=LiveQuestionPolicy.words(generated.text);
+            boolean asksForDetails=q.matches(".*\\b(?:please provide|please share|what tasks|what would you like to|what time do you|what time would|could you share|list your tasks)\\b.*");
+            boolean offersPlan=q.matches(".*\\b(?:morning|afternoon|evening|take a break|minutes|start with|first step)\\b.*");
+            if (asksForDetails && !offersPlan) return builtIn(settings);
+        }
+        return generated;
+    }
+
     LiveAnswer builtIn(SettingsModel settings) {
         String text = answer;
         if (this == DESKTOP && settings.value("reduced_motion") == 1) {

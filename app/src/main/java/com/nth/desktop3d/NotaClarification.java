@@ -8,6 +8,7 @@ enum NotaClarification {
     OPEN("Which app would you like to open? Type its name."),
     ENABLE("Which launcher setting would you like to turn on?", "Tilt", "Desktop labels", "Dock"),
     DISABLE("Which launcher setting would you like to turn off?", "Tilt", "Desktop labels", "Dock"),
+    NEWS("Which headlines would you like: world news, U.S. news, or news for a particular place or topic?", "World news", "U.S. news", "Technology news"),
     SUMMARIZE("What would you like me to summarize? Paste the text here."),
     REWRITE("What would you like me to rewrite? Paste the text here."),
     SHORTEN("What would you like me to shorten? Paste the text here.");
@@ -32,6 +33,7 @@ enum NotaClarification {
         if (words.matches("(?:open|launch)(?: (?:it|this|that|the app|an app|that app))?")) return OPEN;
         if (words.matches("(?:(?:turn|switch)(?: (?:it|this|that))?(?: back)? on(?: again)?|enable(?: (?:it|this|that))?)")) return ENABLE;
         if (words.matches("(?:(?:turn|switch)(?: (?:it|this|that))?(?: back)? off(?: again)?|disable(?: (?:it|this|that))?)")) return DISABLE;
+        if (LiveQuestionPolicy.words(words).matches("(?:what (?:are|s)|what s|show me|give me|tell me|read me)?\\s*(?:the )?(?:today s |current |latest |top |news )*(?:headlines|news)(?: today| right now)?")) return NEWS;
         if (hasPreviousCloudReply) return null;
         if (words.matches("summari[sz]e(?: (?:it|this|that))?")) return SUMMARIZE;
         if (words.matches("rewrite(?: (?:it|this|that))?")) return REWRITE;

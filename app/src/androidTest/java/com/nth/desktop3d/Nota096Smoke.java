@@ -90,6 +90,62 @@ public final class Nota096Smoke extends Trial093Support {
         }
         main(() -> call(activity, "closePanel"));
     }
+    /** Replays the same questions through the native composer with consent off and on. */
+    public void offlineBarrage() throws Exception {
+        snapshot();
+        SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
+        String previous=saved.getString("document",null);
+        SharedPreferences prefs=store.preferences;
+        boolean consent=prefs.getBoolean("cloud_ai",false);
+        String draft=prefs.getString("nota_draft","");
+        try {
+            main(()->call(activity,"showSettings","nota"));
+            Fake fake=new Fake();
+            inject((SettingsStudio)field(activity,"settingsStudio"),fake);
+            String fixture="Light bends and reflects in water droplets.";
+            for(boolean on:new boolean[]{false,true}) {
+                main(()->{model.set("cloud_ai",on?1:0);chat().syncCloud();});
+                try(java.io.BufferedReader rows=new java.io.BufferedReader(new java.io.InputStreamReader(
+                        test.getContext().getAssets().open("nota-regression.tsv"),java.nio.charset.StandardCharsets.UTF_8))){
+                    String row;
+                    while((row=rows.readLine())!=null){
+                        if(row.startsWith("#")||row.isEmpty())continue;
+                        String[] fields=row.split("\\|",3);
+                        String question=fields[1];
+                        boolean remote=on && !fields[0].equals("local");
+                        int before=fake.gets;
+                        main(()->chat().newChat());
+                        send(question);
+                        await(()->chat()!=null&&!chat().busy(),"Chat did not answer "+question);
+                        NotaConversation.Chat current=new NotaConversation(saved.getString("document","")).current();
+                        check(current.turns.size()==1,"Unexpected history for "+question);
+                        LiveAnswer answer=current.turns.get(0).answer;
+                        boolean matched=remote ? (LiveQuestionPolicy.measuredBatteryReview(question)
+                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : answer.text.equals(fixture))
+                            : java.util.regex.Pattern.compile(fields[2],java.util.regex.Pattern.CASE_INSENSITIVE|java.util.regex.Pattern.DOTALL)
+                                .matcher(answer.text).find();
+                        check(matched && (fake.gets>before)==remote,"Wrong route or answer (cloud "+on+") for "+question+": "+answer.text);
+                    }
+                }
+            }
+            main(()->{model.set("cloud_ai",0);chat().newChat();});
+            send("Summarize this");send("Avery will bring the maps. We meet on Friday. Lunch is at noon.");
+            check(chat().answer.getText().toString().contains("Avery"),"Offline pasted text was not summarized");
+            send("Make it shorter");
+            check(chat().clarification()==null && chat().context().length()==0,"Offline follow-up lost context or entered cloud history");
+            main(()->chat().newChat());send("Today's top headlines");send("World news");
+            check(chat().clarification()==null && chat().answer.getText().toString().contains("Cloud questions"),"Offline news scope got stuck");
+            main(()->{model.set("cloud_ai",1);chat().newChat();});
+            send("Today's top headlines");send("World news");
+            await(()->!chat().busy(),"Scoped news did not finish");
+            check(new JSONObject(fake.payload).getString("question").contains("World news"),"News scope was dropped");
+        } finally {
+            main(()->{call(activity,"closePanel");saved.edit().putString("document",previous).apply();
+                prefs.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();});
+            restore();
+        }
+    }
+
     public void clarification()throws Exception{
         SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
         String original=saved.getString("document",null);

@@ -40,13 +40,19 @@ final class NotaChatView extends LinearLayout {
     JSONArray context(){return conversations.current().context();}
     NotaClarification clarification(){return conversations.current().clarification;}
     String lastToggle(){return conversations.current().lastToggle;}
+    String lastOfflineAnswer() {
+        java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
+        if(turns.isEmpty())return null;
+        LiveAnswer reply=turns.get(turns.size()-1).answer;
+        return "Offline answer".equals(reply.kind)||"Built-in answer".equals(reply.kind)?reply.text:null;
+    }
     boolean followsCloudReply(){
         java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
         return !turns.isEmpty() && turns.get(turns.size()-1).cloud;
     }
     boolean alwaysSearch(){return search;}
     boolean busy(){return busy;}
-    private void status(){status.setText(busy?"Working on your reply · Stop at any time":cloud.isChecked()?"Cloud on · Check important details against sources":"Cloud off · Starters and launcher commands work here");updateWeb();}
+    private void status(){status.setText(busy?"Working on your reply · Stop at any time":cloud.isChecked()?"Cloud on · Check important details against sources":"Cloud off · Offline help and launcher commands available");updateWeb();}
     private void updateWeb(){web.setText(search?"Web · Always":"Web · Auto");web.setContentDescription(search?"Web search always; tap for automatic":"Web search automatic; tap for always");web.setTextColor(search?NotaDesign.ACCENT:NotaDesign.MUTED);}
     private void updateSend(){boolean ready=busy||!question.getText().toString().trim().isEmpty();send.setEnabled(ready);send.setAlpha(ready?1:.45f);send.setText(busy?"■":"↑");send.setTextSize(busy?17:24);send.setContentDescription(busy?"Stop reply":"Send to Nth Nota AI");send.setBackground(Ui.touch(getContext(),NotaDesign.surface(getContext(),NotaDesign.ACCENT,16),16));}
     void syncCloud(){syncingCloud=true;cloud.setChecked(draft.getBoolean("cloud_ai",false));syncingCloud=false;status();}
