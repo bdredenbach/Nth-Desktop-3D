@@ -20,14 +20,14 @@ final class LiveQuestionHttp implements LiveQuestions.Transport {
     @Override public String post(String url,String json)throws Exception{return request(url,json);}
     private String request(String url,String payload)throws Exception{
         check();URI uri=new URI(url);
-        if(!LiveAnswer.safeLink(url)||!Arrays.asList("en.wikipedia.org","site.api.espn.com","api.open-meteo.com","geocoding-api.open-meteo.com","nth-nota-free-ai.bdredenbach.workers.dev").contains(uri.getHost()))throw new IOException("Unsupported provider");
+        if(!LiveAnswer.safeLink(url)||!Arrays.asList("en.wikipedia.org","feeds.bbci.co.uk","site.api.espn.com","api.open-meteo.com","geocoding-api.open-meteo.com","nth-nota-free-ai.bdredenbach.workers.dev").contains(uri.getHost()))throw new IOException("Unsupported provider");
         boolean post=payload!=null;long deadline=post?System.nanoTime()+60_000_000_000L:lookupDeadline;
         int remaining=(int)Math.min(55000,Math.max(0,(deadline-System.nanoTime())/1_000_000L));if(remaining<=0)throw new SocketTimeoutException();
         HttpURLConnection current=(HttpURLConnection)new URL(url).openConnection();connection=current;
         try{
             check();current.setInstanceFollowRedirects(false);current.setUseCaches(false);
             current.setConnectTimeout(Math.min(8000,remaining));current.setReadTimeout(Math.min(post?55000:5000,remaining));
-            current.setRequestProperty("User-Agent","NthDesktop3D/0.9.6 (https://github.com/bdredenbach/Nth-Desktop-3D)");current.setRequestProperty("Accept","application/json");
+            current.setRequestProperty("User-Agent","NthDesktop3D/0.9.6 (https://github.com/bdredenbach/Nth-Desktop-3D)");current.setRequestProperty("Accept","feeds.bbci.co.uk".equals(uri.getHost())?"application/rss+xml, application/xml":"application/json");
             if(post){
                 if(!url.equals(LiveQuestions.GATEWAY)&&!url.equals(LiveQuestions.CHAT))throw new IOException("Unsupported cloud endpoint");
                 byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);current.setRequestMethod("POST");current.setDoOutput(true);

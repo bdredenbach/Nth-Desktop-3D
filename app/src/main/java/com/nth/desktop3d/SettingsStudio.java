@@ -146,10 +146,9 @@ final class SettingsStudio extends LinearLayout {
     }
     private void syncChat(){if(chat==null)return;chat.syncCloud();question=chat.question;send=chat.send;answer=chat.answer;suggestions=chat.suggestions;}
     private void reply(String text){if(chat!=null){chat.finish(LiveAnswer.plain(text,"On this device"),false);syncChat();}}
+    private void offlineReply(String text){chat.finish(LiveAnswer.plain(text,"Offline answer"),false);syncChat();}
     private void clarify(NotaClarification prompt){
         String message=prompt.question;
-        if(prompt.writing() && model.value("cloud_ai")==0)
-            message+=" Turn on Cloud questions before sending the text.";
         chat.finish(LiveAnswer.plain(message,"On this device"),false,prompt);
         syncChat();
     }
@@ -195,6 +194,13 @@ final class SettingsStudio extends LinearLayout {
         return null;
     }
 
+    private void offlineHeadlines(String query) {
+        NotaHeadlines topic=NotaHeadlines.match(query);
+        LiveAnswer saved=topic==null?null:topic.read(new FeedRepository(getContext()).visible(false,""),java.time.Clock.systemDefaultZone(),true);
+        if(saved==null)reply(NotaOfflineHelp.offlineLimit("news"));
+        else{chat.finish(saved,false);syncChat();}
+    }
+
     private void ask(String input){
         String text=input.trim();if(text.isEmpty()||chat==null||chat.busy())return;
         org.json.JSONArray history=chat.context();boolean searchAlways=chat.alwaysSearch();cloud.cancel();chat.begin(text);syncChat();
@@ -206,13 +212,30 @@ final class SettingsStudio extends LinearLayout {
         }
         NotaClarification pending=newTopic?null:chat.clarification();
         if(pending!=null && NotaClarification.cancel(words)){reply("Canceled.");return;}
+        if(pending==NotaClarification.NEWS && words.matches("[\\p{L}][\\p{L} .,'’&-]{0,60}")
+                && !words.matches("^(?:what|how|when|where|why|who|can|could|please|make|set|open|turn|explain|tell|write|summarize)\\b.*")){
+            if (NotaClarification.stillUnclear(words)){clarify(pending);return;}
+            String request="What are today’s headlines for "+text+"?";
+            if (model.value("cloud_ai")==0){offlineHeadlines(request);return;}
+            askCloud(request,history,true);
+            return;
+        }
         if(pending!=null && pending.writing()){
-            if(model.value("cloud_ai")==0){clarify(pending);return;}
+            if(model.value("cloud_ai")==0){
+                if(pending==NotaClarification.REWRITE) offlineReply(NotaOfflineTasks.lightEdit(text));
+                else offlineReply(NotaOfflineTasks.excerpt(text,pending==NotaClarification.SHORTEN));
+                return;
+            }
             askCloud(pending.writingRequest(text),history,false);
             return;
         }
         NotaClarification prompt=NotaClarification.request(words,chat.followsCloudReply() && history.length()>0);
         if(prompt!=null){
+            String last=chat.lastOfflineAnswer();
+            if(last!=null && !newTopic && (prompt==NotaClarification.SHORTEN || prompt==NotaClarification.SUMMARIZE)){
+                String body=last.replaceFirst("^(?:Short excerpt|Light edit|Your text is already brief):\\s*", "");
+                offlineReply(NotaOfflineTasks.excerpt(body,prompt==NotaClarification.SHORTEN));return;
+            }
             String previous=chat.lastToggle();
             SettingsModel.Spec spec=previous==null?null:model.specs.get(previous);
             if(!newTopic && (prompt==NotaClarification.ENABLE || prompt==NotaClarification.DISABLE)
@@ -243,14 +266,31 @@ final class SettingsStudio extends LinearLayout {
             }
             return;
         }
+        if(words.matches("(?s)^(?:don['’]?t|do not|never|please don['’]?t) (?:set|change|switch|make|turn|enable|disable|hide|show|delete|remove|open)\\b.*")){
+            reply("Understood. I kept your settings unchanged.");return;
+        }
+        if(words.matches("(?s)^(?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+ (?:and|then|or) (?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+")){
+            reply("Please give me one action at a time so I can confirm each change.");return;
+        }
+        String local=NotaOfflineHelp.answer(text,model,getContext());
+        if(local!=null){offlineReply(local);return;}
+        String excerpt=NotaOfflineTasks.excerpt(text);
+        if(excerpt!=null){offlineReply(excerpt);return;}
         SettingsCommands.Command command=explicitCommand(text);if(command==null)command=SettingsCommands.parse(text);
-        if(command!=null){if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);setChatSetting(command.id,value);}preview.refresh();return;}
-        if(text.toLowerCase(Locale.ROOT).startsWith("open ")&&host.openApp(text.substring(5).trim())){reply("Opened "+text.substring(5).trim()+".");return;}
-        if(text.matches("(?i)(help|help me|settings|change settings|change something|what can you do|i need help)[.!?]*")){reply("I can explain things, help you write or plan, and work with your launcher. Try a question, or a direct command such as “turn off tilt”. Enable Cloud questions for conversations; local commands work on this device.");return;}
+        if(command!=null){if("cloud_ai".equals(command.id)){reply("Use the Cloud questions switch below to choose whether Nota can go online.");return;}if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);setChatSetting(command.id,value);}preview.refresh();return;}
+        if(words.startsWith("open ") || words.startsWith("launch ")){
+            String name=words.substring(words.indexOf(' ')+1).trim();
+            List<AppCatalog.Entry> matches=catalog.filter(name,false);
+            if(matches.isEmpty()){reply("I couldn’t find an installed app named “"+name+"”. Check its name in the app drawer.");return;}
+            reply(matches.size()==1?"Opening "+matches.get(0).label+".":"Choose the app from the matching results.");
+            host.openApp(name);return;
+        }
         if(model.value("cloud_ai")==0){
             NotaStarter starter=NotaStarter.find(text);
             if(starter!=null){chat.finish(starter.builtIn(model),false);syncChat();return;}
-            for(SettingsModel.Spec spec:model.specs.values())if(text.toLowerCase(Locale.ROOT).contains(spec.title.toLowerCase(Locale.ROOT))){reply(spec.title+": "+spec.value()+". "+spec.help);return;}reply("Cloud questions are off. Turn on the switch below to chat with Nth Nota AI. You can still open apps and change launcher settings with local commands.");return;}
+            if(NotaHeadlines.match(text)!=null){offlineHeadlines(text);return;}
+            reply(NotaOfflineHelp.offlineLimit(text));return;
+        }
         String weatherCity=CurrentWeather.cityInQuestion(text);
         if(weatherCity!=null) {
             weather=new NotaWeather((android.app.Activity)getContext(),model.store.preferences,chat,cloud,answer->{
@@ -270,10 +310,8 @@ final class SettingsStudio extends LinearLayout {
         chat.progress("Thinking about your question");
         cloud.ask(text,context,history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{
             if(chat==null)return;
-            if(starter!=null && result.searchFallback)
-                chat.finish(starter.builtIn(model),false);
-            else
-                chat.finish(result,!result.searchFallback);
+            LiveAnswer answer=starter==null?result:starter.complete(result,model);
+            chat.finish(answer,answer==result && !result.searchFallback);
             syncChat();
         });
     }

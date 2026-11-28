@@ -40,7 +40,7 @@ public final class Nota096Smoke extends Trial093Support {
     }
     private static final class Fake implements LiveQuestions.Transport {
         int gets,posts;boolean legacy,block,rateLimited;String payload="",endpoint="";final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
-        public String get(String url)throws Exception{gets++;if(legacy)throw new java.io.IOException("Old gateway");return "{\"chatVersion\":1,\"webSearch\":true}";}
+        public String get(String url)throws Exception{gets++;if(url.equals(NotaHeadlines.WORLD.url))return "<rss><channel><item><title>Fixture story</title><link>https://example.org/story</link><pubDate>2026-11-17T02:00:00Z</pubDate></item></channel></rss>";if(legacy)throw new java.io.IOException("Old gateway");return "{\"chatVersion\":1,\"webSearch\":true}";}
         public String post(String url,String json)throws Exception{posts++;payload=json;endpoint=url;if(rateLimited)throw new java.io.IOException("HTTP 429");if(block){entered.countDown();released.await(8,TimeUnit.SECONDS);}return legacy?"{\"text\":\"A simpler explanation.\"}":"{\"text\":\"Light bends and reflects in water droplets.\",\"searched\":true,\"sources\":[{\"title\":\"Rainbow science\",\"url\":\"https://science.example/rainbow\",\"detail\":\"Retrieved source\"},{\"title\":\"Unsafe\",\"url\":\"javascript:alert(1)\"}]}";}
         public void cancel(){released.countDown();}
     }
@@ -90,6 +90,62 @@ public final class Nota096Smoke extends Trial093Support {
         }
         main(() -> call(activity, "closePanel"));
     }
+    /** Replays the same questions through the native composer with consent off and on. */
+    public void offlineBarrage() throws Exception {
+        snapshot();
+        SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
+        String previous=saved.getString("document",null);
+        SharedPreferences prefs=store.preferences;
+        boolean consent=prefs.getBoolean("cloud_ai",false);
+        String draft=prefs.getString("nota_draft","");
+        try {
+            main(()->call(activity,"showSettings","nota"));
+            Fake fake=new Fake();
+            inject((SettingsStudio)field(activity,"settingsStudio"),fake);
+            String fixture="Light bends and reflects in water droplets.";
+            for(boolean on:new boolean[]{false,true}) {
+                main(()->{model.set("cloud_ai",on?1:0);chat().syncCloud();});
+                try(java.io.BufferedReader rows=new java.io.BufferedReader(new java.io.InputStreamReader(
+                        test.getContext().getAssets().open("nota-regression.tsv"),java.nio.charset.StandardCharsets.UTF_8))){
+                    String row;
+                    while((row=rows.readLine())!=null){
+                        if(row.startsWith("#")||row.isEmpty())continue;
+                        String[] fields=row.split("\\|",3);
+                        String question=fields[1];
+                        boolean remote=on && !fields[0].equals("local");
+                        int before=fake.gets;
+                        main(()->chat().newChat());
+                        send(question);
+                        await(()->chat()!=null&&!chat().busy(),"Chat did not answer "+question);
+                        NotaConversation.Chat current=new NotaConversation(saved.getString("document","")).current();
+                        check(current.turns.size()==1,"Unexpected history for "+question);
+                        LiveAnswer answer=current.turns.get(0).answer;
+                        boolean matched=remote ? (LiveQuestionPolicy.measuredBatteryReview(question)
+                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : answer.text.equals(fixture))
+                            : java.util.regex.Pattern.compile(fields[2],java.util.regex.Pattern.CASE_INSENSITIVE|java.util.regex.Pattern.DOTALL)
+                                .matcher(answer.text).find();
+                        check(matched && (fake.gets>before)==remote,"Wrong route or answer (cloud "+on+") for "+question+": "+answer.text);
+                    }
+                }
+            }
+            main(()->{model.set("cloud_ai",0);chat().newChat();});
+            send("Summarize this");send("Avery will bring the maps. We meet on Friday. Lunch is at noon.");
+            check(chat().answer.getText().toString().contains("Avery"),"Offline pasted text was not summarized");
+            send("Make it shorter");
+            check(chat().clarification()==null && chat().context().length()==0 && chat().answer.getText().toString().contains("Avery"),"Offline follow-up lost context or entered cloud history");
+            main(()->chat().newChat());send("Today's top headlines");send("World news");
+            check(chat().clarification()==null && chat().answer.getText().toString().contains("Cloud questions"),"Offline news scope got stuck");
+            main(()->{model.set("cloud_ai",1);chat().newChat();});
+            send("Today's top headlines");send("World news");
+            await(()->!chat().busy(),"Scoped news did not finish");
+            check(chat().answer.getText().toString().contains("BBC News") && new NotaConversation(saved.getString("document","")).current().turns.get(1).answer.sources.size()==1,"News scope or article link was dropped");
+        } finally {
+            main(()->{call(activity,"closePanel");saved.edit().putString("document",previous).apply();
+                prefs.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();});
+            restore();
+        }
+    }
+
     public void clarification()throws Exception{
         SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
         String original=saved.getString("document",null);
@@ -153,9 +209,9 @@ public final class Nota096Smoke extends Trial093Support {
             await(()->!chat().busy(),"Follow-up to an existing cloud reply did not finish");
             check(new JSONObject(online.payload).getJSONArray("messages").length()==2,"Existing cloud reply did not supply writing context");
             send("Make default");
-            send("Explain rainbows.");
+            send("Explain double rainbows.");
             await(()->!chat().busy(),"New question was stuck in clarification");
-            check(chat().clarification()==null && new JSONObject(online.payload).getString("question").equals("Explain rainbows."),"Topic change did not reach normal routing");
+            check(chat().clarification()==null && new JSONObject(online.payload).getString("question").equals("Explain double rainbows."),"Topic change did not reach normal routing");
         }finally{
             main(()->{
                 call(activity,"closePanel");
@@ -171,8 +227,8 @@ public final class Nota096Smoke extends Trial093Support {
         SettingsStudio studio=(SettingsStudio)field(activity,"settingsStudio");Fake fake=new Fake();inject(studio,fake);
         await(()->((android.view.View)field(activity,"panel")).isLaidOut()&&((android.view.View)field(activity,"panel")).getAlpha()>.99f,"Chat panel did not become visible");check(find(v->v instanceof SettingsPreview)==null,"Settings preview consumes the chat screen");check(button("Conversation menu")!=null&&button("Close Nth Nota AI")!=null,"Chat navigation is missing");sceneBackgrounds();capture("097-nota-welcome");
         click("Explore an idea  ↗");check(fake.gets==0&&fake.posts==0&&!chat().question.getText().toString().isEmpty(),"A suggested prompt sent itself");
-        send("Explain rainbows.");check(fake.gets==0&&fake.posts==0,"Cloud-off send used the network");send("turn off tilt");check(!store.tilt,"Local launcher command stopped working");
-        main(()->{model.set("cloud_ai",1);chat().syncCloud();});send("Explain rainbows.");await(()->!chat().busy(),"Cloud reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==0,"Local exchanges became cloud history");
+        send("Explain double rainbows.");check(fake.gets==0&&fake.posts==0,"Cloud-off send used the network");send("turn off tilt");check(!store.tilt,"Local launcher command stopped working");
+        main(()->{model.set("cloud_ai",1);chat().syncCloud();});send("Explain double rainbows.");await(()->!chat().busy(),"Cloud reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==0,"Local exchanges became cloud history");
         send("Explain that simply.");await(()->!chat().busy(),"Follow-up reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==2,"Follow-up did not include the previous cloud exchange");capture("097-nota-conversation");
         AtomicReference<Intent> opened=new AtomicReference<>();Instrumentation.ActivityMonitor monitor=new Instrumentation.ActivityMonitor(){@Override public Instrumentation.ActivityResult onStartActivity(Intent intent){if(Intent.ACTION_VIEW.equals(intent.getAction())){opened.set(intent);return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null);}return null;}};test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source link did not open");check(opened.get().getDataString().equals("https://science.example/rainbow"),"Source link opened a fabricated URL");}finally{test.removeMonitor(monitor);}
         main(()->{call(activity,"closePanel");check(desktop.isShown(),"Closing chat left the desktop hidden");call(activity,"showSettings","nota");});check(chat().context().length()==4,"Reopening lost the conversation");

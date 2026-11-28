@@ -14,6 +14,12 @@ public final class SettingsCommands {
     private static Command page(String page){return new Command(null,null,page);}
     public static Command parse(String input){
         String s=input.toLowerCase(Locale.ROOT).trim().replaceAll("\\s+"," ").replaceAll("[.!?]+$","");
+        s=s.replaceFirst("^(?:(?:can|could|would) you )?(?:please )?", "");
+        // Questions, quoted examples, conditions and negations must never mutate a setting.
+        if(!s.matches("(?:undo|revert|add|create|new|remove|delete|set|change|switch|make|turn|enable|disable|hide|show|increase|decrease|reduce|find|open|go to|transition animations)\\b.*")
+                || s.matches(".*\\b(?:not|never|unless|if|instead of|except|whether)\\b.*")
+                || s.matches(".*\\b(?:and|then|or) (?:set|change|turn|enable|disable|remove|open|hide|show)\\b.*")) return null;
+        if(s.matches("(?:show me (?:how|why|what|a|an)|make (?:a|an) |make me (?:a|an) ).*"))return null;
         String[] words={"zero","one","two","three","four","five","six","seven","eight","nine","ten"};for(int i=0;i<words.length;i++)s=s.replaceAll("\\b"+words[i]+"\\b",String.valueOf(i));
         if(s.matches("(please )?(undo|undo that|undo last change|revert last change)"))return new Command("undo",null,null);
         if(s.matches("^(how|why|what|who|when|explain|compare|summarize|write|draft|compose|rewrite|proofread|brainstorm|tell me|can you explain|could you explain|do you think|help me (write|plan|understand)|make (a|an|me) (story|poem|plan|list|explanation))\\b.*"))return null;

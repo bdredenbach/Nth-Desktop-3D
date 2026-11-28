@@ -12,8 +12,19 @@ final class LiveQuestionPolicy {
     }
     static boolean nextGame(String question) {
         String q = words(question);
+        if(q.matches(".*\\b(should i|should we|video game|console|android game)\\b.*"))return false;
         return q.matches(".*\\b(next|upcoming|again)\\b.*")
             && q.matches(".*\\b(play|plays|playing|game|games|match|opponent|schedule)\\b.*");
+    }
+    static boolean measuredBatteryReview(String question) {
+        String q=words(question);
+        return !q.matches("^(?:write|draft|summari[sz]e|rewrite|explain how to improve|how (?:can|do) i improve)\\b.*")
+            && q.matches(".*\\b(?:review|test|benchmark)s?\\b.*")
+            && q.matches(".*\\b(?:battery life|battery lasted|battery last|battery runtime)\\b.*");
+    }
+    static boolean hasBatteryDuration(String reply) {
+        return reply.toLowerCase(Locale.ROOT).matches("(?s).*\\b(?:[0-9]+(?:[.,][0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|half a|a full)\\s*[-– ]?\\s*(?:hours?|hrs?|h|minutes?|mins?|days?)\\b.*")
+            || reply.matches("(?s).*\\b[0-9]{1,2}:[0-5][0-9]\\b.*");
     }
     static boolean creative(String question) {
         String q = words(question);
