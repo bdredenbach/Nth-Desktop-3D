@@ -45,18 +45,19 @@ final class SettingsPreview extends View {
         boolean folder=page.equals("folders")||page.equals("folder_animation"),folderIcons=page.equals("folder_shape"),drawer=page.equals("drawer"),demo=(page.equals("motion")||page.equals("transition"));int columns=folderIcons?4:folder?model.value("folder_columns"):drawer?Math.min(8,model.value("drawer_columns")+(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?2:0)):model.value("grid_columns");
         List<LauncherStore.Item> items=new ArrayList<>();if(folder&&!model.store.folders().isEmpty())items.addAll(FolderOrder.items(model.store.folders().get(0),model.store.preferences));else if(drawer){for(AppCatalog.Entry entry:catalog.entries){items.add(new LauncherStore.Item(entry.key,entry.label));if(items.size()>=columns*2)break;}}else items.addAll(model.store.pages.get((model.store.page+(transitionRunning&&transitionProgress>=.5f?1:0))%model.store.pageCount()));
         if(folderIcons){items.clear();items.addAll(model.store.folders());if(items.isEmpty()){LauncherStore.Item example=new LauncherStore.Item("folder","Folder");for(AppCatalog.Entry e:catalog.entries){example.children.add(new LauncherStore.Item(e.key,e.label));if(example.children.size()==4)break;}items.add(example);}}
-        boolean sample=items.isEmpty()||(!folder&&!drawer&&!folderIcons&&items.stream().allMatch(item->item.cellY>=2));
-        if(items.isEmpty())for(AppCatalog.Entry entry:catalog.entries){items.add(new LauncherStore.Item(entry.key,entry.label));if(items.size()>=columns*2)break;}
+        boolean counted=page.equals("home")&&model.value("grid_rows")>0&&!AutoGrid.active(model.store,model.store.page)
+                &&!model.store.preferences.getBoolean("folder_pattern_page_"+model.store.page,false);
+        int previewRows=counted?model.value("grid_rows"):2;
+        boolean hasWidgets=!model.store.preferences.getString("widget_ids_page_"+model.store.page,"").isEmpty();
+        boolean sample=counted?items.isEmpty()&&!hasWidgets:items.isEmpty()||(!folder&&!drawer&&!folderIcons&&items.stream().allMatch(item->item.cellY>=2));
+        if(sample&&items.isEmpty())for(AppCatalog.Entry entry:catalog.entries){items.add(new LauncherStore.Item(entry.key,entry.label));if(items.size()>=columns*2)break;}
         float top=20*d,padding=Math.max(0,12*d+model.value("desktop_padding")*d*.25f);
         if(sample)text(c,"Sample preview",w/2,11*d,8*d,Ui.MUTED);
         if(folder&&model.value("folder_title")==1){text(c,model.store.folders().isEmpty()?"Folder":model.store.folders().get(0).label,w/2,16*d,11*d,Ui.TEXT);top=32*d;}
         if(folder&&!items.isEmpty())columns=Math.min(columns,items.size());
         boolean controls=model.value("show_dock")==1,spaces=model.value("dock_content")==1;
         float contentHeight=spaces?model.value("dock_space_height")*.32f*d:0,dockHeight=controls?20*d*(48+PaddingSettings.inset(7,model.value("dock_padding"))*2)/62f:0,bottom=(controls||spaces)&&!folder&&!drawer?dockHeight+contentHeight+8*d:6*d;
-        int previewRows=2;
-        if(page.equals("home")&&model.value("grid_rows")>0&&!AutoGrid.active(model.store,model.store.page)
-                &&!model.store.preferences.getBoolean("folder_pattern_page_"+model.store.page,false))previewRows=model.value("grid_rows");
-        float cw=(w-2*padding)/columns,ch=(h-top-bottom)/previewRows;
+        float cw=(w-2*padding)/columns,ch=Math.max(1,h-top-bottom)/previewRows;
         boolean labels=model.value(folder?"folder_labels":drawer?"drawer_labels":"desktop_labels")==1;int percent=model.value(folder?"folder_icon_size":drawer?"drawer_icon_size":"icon_size");
         List<DesktopGrid.Cell> plan=new ArrayList<>();
         if(!folder&&!drawer){
@@ -67,7 +68,7 @@ final class SettingsPreview extends View {
         }
         for(int n=0;n<items.size();n++){
             LauncherStore.Item item=items.get(n);if(item.card())continue;DesktopGrid.Cell cell=folder||drawer?null:DesktopGrid.find(plan,item.id);float column=cell==null?n%columns:cell.left(),row=cell==null?n/columns:cell.top();if(row>=previewRows)continue;float slotW=cw*(item.appTile()?Math.min(columns,item.appWidth):1),slotH=ch*(item.appTile()?item.appHeight:1),x=padding+column*cw+slotW/2,y=top+row*ch;
-            float size=Math.max(12*d,Math.min(slotW*.62f,slotH*(labels?.55f:.75f))*percent/100f);float font=Math.min(10*d,cw/7)*model.value("label_size")/12f;size=Math.min(size,Math.min(slotW-6*d,slotH-(labels?font+4*d:4*d)));
+            float size=Math.max(12*d,Math.min(slotW*.62f,slotH*(labels?.55f:.75f))*percent/100f);float font=Math.min(slotH*.26f,Math.min(10*d,cw/7)*model.value("label_size")/12f);size=Math.max(1,Math.min(size,Math.min(slotW-6*d,slotH-(labels?font+4*d:4*d))));
             int itemSave=c.save();if(physical){FolderPose.Item pose=FolderPose.item(openingProgress,n,columns);c.saveLayerAlpha(0,0,w,h,Math.round(255*pose.alpha));float cy=y+size/2;c.translate((w/2-x)*(1-pose.progress)*.65f,(h*.82f-cy)*(1-pose.progress)*.75f);c.scale(pose.scale,pose.scale,x,cy);c.rotate(pose.rotation,x,cy);folderCamera.save();folderCamera.rotateX(pose.tilt);folderCamera.getMatrix(folderMatrix);folderCamera.restore();folderMatrix.preTranslate(-x,-cy);folderMatrix.postTranslate(x,cy);c.concat(folderMatrix);}
             RectF tile=new RectF(x-size/2,y,x+size/2,y+size);if(model.crystal.shadows()&&Ui.iconShell(getContext(),item.folder())){paint.setColor(0x55233951);paint.setShadowLayer(3*d,0,2*d,0x80000000);c.drawRoundRect(tile,8*d,8*d,paint);paint.clearShadowLayer();}if(folderMaterial==null){refreshMaterials();}Drawable surface=item.folder()?folderMaterial:material;surface.setBounds(Math.round(tile.left),Math.round(tile.top),Math.round(tile.right),Math.round(tile.bottom));surface.draw(c);
             Drawable icon=catalog.icon(item);if(icon==null)icon=new IconTile.BuiltinIcon(item.key);android.graphics.Rect old=icon.copyBounds();int inset=Ui.iconShell(getContext(),item.folder())?Math.round(size*.12f):0;icon.setBounds(Math.round(tile.left)+inset,Math.round(tile.top)+inset,Math.round(tile.right)-inset,Math.round(tile.bottom)-inset);icon.draw(c);icon.setBounds(old);if(surface instanceof IconShellDrawable)((IconShellDrawable)surface).drawCover(c);
