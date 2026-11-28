@@ -130,6 +130,27 @@ public final class LauncherStore {
     public void remove(Item item) { for (List<Item> p : pages) { p.remove(item); for (Item i : p) i.children.remove(item); } for(DockStore.Slot slot:dock.slots){if(slot.item==item)slot.item=null;else if(slot.item!=null)slot.item.children.remove(item);} save(); }
     public List<Item> folders() { List<Item> out = new ArrayList<>(); for (List<Item> p : pages) for (Item i : p) if (i.folder()) out.add(i); for(Item i:dock.items())if(i.folder())out.add(i); return out; }
     public Item folderContaining(Item source){for(Item folder:folders())if(folder.children.contains(source))return folder;return null;}
+    boolean availableDockSpace(int index) {
+        if (!preferences.getBoolean("dock_content", false) || index < 0 ||
+                index >= Math.min(DockStore.MAX, preferences.getInt("dock_space_count", 3)) ||
+                index == preferences.getInt("pending_widget_dock", -1)) return false;
+        DockStore.Slot slot = dock.slots.get(index);
+        return slot.item == null && !slot.widget();
+    }
+
+    boolean moveFolderToDock(Item folder, int index) {
+        if (!folder.folder() || preferences.getBoolean("lock_layout", false) || !availableDockSpace(index)) return false;
+        for (List<Item> desktop : pages) {
+            if (!desktop.remove(folder)) continue;
+            DockStore.Slot slot = new DockStore.Slot();
+            slot.item = folder;
+            dock.slots.set(index, slot);
+            save();
+            return true;
+        }
+        return false;
+    }
+
     public boolean moveToFolder(Item source,Item destination){
         if(source==null||source.folder()||source.card()||destination==null||!destination.folder()||!folders().contains(destination))return false;
         List<Item> owner=null;for(List<Item> p:pages){if(p.contains(source))owner=p;for(Item folder:p)if(folder.folder()&&folder.children.contains(source))owner=folder.children;}
