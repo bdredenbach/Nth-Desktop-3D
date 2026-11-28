@@ -214,13 +214,19 @@ final class DesktopView extends FrameLayout {
         originRow=0;if(folderPattern()&&getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE&&!cells.isEmpty()){originRow=60;for(DesktopGrid.Cell cell:cells)originRow=Math.min(originRow,cell.y);}
         if(automatic)AutoGrid.metrics(store,columns,Math.round(ch/getResources().getDisplayMetrics().density));
         workspace.metrics(columns,ch,gridTop(),subgrid());
+        updateWorkspaceHeight();
+        positionCells(cells,!automatic);
+    }
+    private void updateWorkspaceHeight(){
         if(scroller!=null){
             // ScrollView measures its child with an unspecified height; translated cells
             // do not increase FrameLayout's desired size. Report the complete grid.
-            int contentHeight=Math.max(height,gridTop()+rows*ch+Ui.dp(getContext(),12)+(automatic||countedGrid()?0:Math.max(0,(IconTile.desktopRowHeight(getContext(),store.preferences)-ch+1)/2)));workspace.setMinimumHeight(contentHeight);
+            int contentHeight=Math.max(height,gridTop()+rows*ch+Ui.dp(getContext(),12)+(AutoGrid.active(store,store.page)||countedGrid()?0:Math.max(0,(IconTile.desktopRowHeight(getContext(),store.preferences)-ch+1)/2)));workspace.setMinimumHeight(contentHeight);
             android.view.ViewGroup.LayoutParams lp=workspace.getLayoutParams();if(lp.height!=contentHeight){lp.height=contentHeight;workspace.setLayoutParams(lp);}
         }
-        positionCells(cells,!automatic);
+    }
+    private java.util.List<DesktopGrid.Cell> planMove(java.util.List<DesktopGrid.Cell> before,DesktopGrid.Cell target){
+        return DesktopGrid.move(before,target,columns,rows,subgrid(),scroller==null?rows:120);
     }
     private void positionCells(java.util.List<DesktopGrid.Cell> plan,boolean save){
         android.content.SharedPreferences.Editor editor=save?store.preferences.edit():null;
@@ -246,7 +252,12 @@ final class DesktopView extends FrameLayout {
                 if(save)for(Body body:bodies)if(body.item.id.equals(cell.id)){body.item.place(cell);break;}
             }
         }
-        if(save){editor.apply();store.save();}
+        if(save){
+            int previousRows=rows;
+            for(DesktopGrid.Cell cell:plan)rows=Math.max(rows,(int)Math.ceil(cell.top()+cell.h));
+            if(rows>previousRows)updateWorkspaceHeight();
+            editor.apply();store.save();
+        }
     }
     private void startDrag(String id){
         if(cells.isEmpty()||store.preferences.getBoolean("lock_layout",false))return;
@@ -257,11 +268,11 @@ final class DesktopView extends FrameLayout {
     private void previewDrag(float dx,float dy){
         if(dragStart==null)return;
         DesktopGrid.Cell target=dragStart.snap(dragStart.left()+dx*columns/width,dragStart.top()+dy/ch,subgrid());
-        previewPlan=DesktopGrid.move(originalPlan,target,columns,rows,subgrid());
+        previewPlan=planMove(originalPlan,target);
         if(previewPlan==null&&!dragStart.widget){
             java.util.List<DesktopGrid.Cell> others=new ArrayList<>();for(DesktopGrid.Cell cell:originalPlan)if(!cell.id.equals(dragId))others.add(cell);
             DesktopGrid.Cell nearest=DesktopGrid.nearest(target,others,columns,rows,subgrid());
-            if(nearest!=null){target=nearest;previewPlan=DesktopGrid.move(originalPlan,target,columns,rows,subgrid());}
+            if(nearest!=null){target=nearest;previewPlan=planMove(originalPlan,target);}
         }
         positionCells(previewPlan==null?originalPlan:previewPlan,false);workspace.preview(rectangle(target),previewPlan!=null);
         View view=cellViews.get(dragId);android.graphics.RectF original=rectangle(dragStart);
@@ -384,7 +395,7 @@ final class DesktopView extends FrameLayout {
                 if((edge&4)!=0){h=Math.max(minH,Math.min(maxH,initial.h-deltaY));y=initial.y+initial.h-h;}
                 if((edge&8)!=0)h=Math.max(minH,Math.min(maxH,initial.h+deltaY));
                 if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}w=Math.min(w,columns-x);h=Math.min(h,rows-y);
-                DesktopGrid.Cell target=new DesktopGrid.Cell(widgetKey(id),true,x,y,w,h,initial.halfX,initial.halfY);java.util.List<DesktopGrid.Cell> candidate=DesktopGrid.move(before,target,columns,rows,subgrid());
+                DesktopGrid.Cell target=new DesktopGrid.Cell(widgetKey(id),true,x,y,w,h,initial.halfX,initial.halfY);java.util.List<DesktopGrid.Cell> candidate=planMove(before,target);
                 if(candidate!=null&&w>=minW&&h>=minH){plan=candidate;positionCells(plan,false);workspace.select(rectangle(target),this);}workspace.preview(rectangle(target),candidate!=null);
             }
             public void end(boolean cancel){cells=!cancel&&plan!=null?plan:before;positionCells(cells,!cancel&&plan!=null);workspace.preview(null,true);workspace.select(rectangle(DesktopGrid.find(cells,widgetKey(id))),this);}
@@ -505,7 +516,7 @@ final class DesktopView extends FrameLayout {
         if(store.preferences.getBoolean("lock_layout",false))return;String key=item.card()?cardKey(item.id):item.id;int minimum=item.card()?2:1;workspace.axes(3);DesktopGrid.Cell selected=DesktopGrid.find(cells,key);if(selected==null)return;
         workspace.select(rectangle(selected),new WorkspaceFrame.Resize(){int edge;DesktopGrid.Cell initial;java.util.List<DesktopGrid.Cell> before,plan;
             public void start(int edge){this.edge=edge;initial=DesktopGrid.find(cells,key);before=new ArrayList<>(cells);plan=before;}
-            public void move(float dx,float dy){int dw=Math.round(dx/cw),dh=Math.round(dy/ch),x=initial.x,y=initial.y,w=initial.w,h=initial.h,maxH=Math.min(12,Math.max(minimum,visibleRows));if((edge&1)!=0){w=Math.max(minimum,Math.min(columns,initial.w-dw));x=initial.x+initial.w-w;}if((edge&2)!=0)w=Math.max(minimum,Math.min(columns,initial.w+dw));if((edge&4)!=0){h=Math.max(minimum,Math.min(maxH,initial.h-dh));y=initial.y+initial.h-h;}if((edge&8)!=0)h=Math.max(minimum,Math.min(maxH,initial.h+dh));DesktopGrid.Cell target=new DesktopGrid.Cell(key,true,x,y,w,h,initial.halfX,initial.halfY);java.util.List<DesktopGrid.Cell> candidate=DesktopGrid.move(before,target,columns,rows,subgrid());if(candidate!=null){plan=candidate;positionCells(plan,false);workspace.select(rectangle(target),this);}workspace.preview(rectangle(target),candidate!=null);}
+            public void move(float dx,float dy){int dw=Math.round(dx/cw),dh=Math.round(dy/ch),x=initial.x,y=initial.y,w=initial.w,h=initial.h,maxH=Math.min(12,Math.max(minimum,visibleRows));if((edge&1)!=0){w=Math.max(minimum,Math.min(columns,initial.w-dw));x=initial.x+initial.w-w;}if((edge&2)!=0)w=Math.max(minimum,Math.min(columns,initial.w+dw));if((edge&4)!=0){h=Math.max(minimum,Math.min(maxH,initial.h-dh));y=initial.y+initial.h-h;}if((edge&8)!=0)h=Math.max(minimum,Math.min(maxH,initial.h+dh));DesktopGrid.Cell target=new DesktopGrid.Cell(key,true,x,y,w,h,initial.halfX,initial.halfY);java.util.List<DesktopGrid.Cell> candidate=planMove(before,target);if(candidate!=null){plan=candidate;positionCells(plan,false);workspace.select(rectangle(target),this);}workspace.preview(rectangle(target),candidate!=null);}
             public void end(boolean cancel){cells=cancel?before:plan;positionCells(cells,!cancel);workspace.preview(null,true);workspace.select(rectangle(DesktopGrid.find(cells,key)),this);}
         });
     }

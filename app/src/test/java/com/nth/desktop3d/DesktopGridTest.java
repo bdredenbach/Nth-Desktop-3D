@@ -64,6 +64,22 @@ public class DesktopGridTest {
         List<DesktopGrid.Cell> after=DesktopGrid.move(before,widget("weather",0,0,3,2),4,4);
         valid(after,4,4);assertEquals(3,DesktopGrid.find(after,"weather").w);assertEquals(3,after.size());
     }
+    @Test public void scrollableResizeMakesRoomForDisplacedShortcutsOnAFullDesktop(){
+        List<DesktopGrid.Cell> full=new ArrayList<>();
+        full.add(widget("weather",0,0,2,2));full.add(widget("fixed",2,2,2,2));
+        for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+            DesktopGrid.Cell app=icon(x+":"+y,x,y);
+            if(!app.overlaps(full.get(0))&&!app.overlaps(full.get(1)))full.add(app);
+        }
+        DesktopGrid.Cell resized=widget("weather",0,0,3,2).snap(.5f,0,true);
+        assertNull(DesktopGrid.move(full,resized,4,4,true));
+        List<DesktopGrid.Cell> plan=DesktopGrid.move(full,resized,4,4,true,120);
+        valid(plan,4,5);assertEquals(full.size(),plan.size());
+        assertEquals(.5f,DesktopGrid.find(plan,"weather").left(),0);
+        assertTrue(plan.stream().anyMatch(cell->cell.y==4));valid(full,4,4);
+        assertNull(DesktopGrid.move(full,resized.at(1,1),4,4,true,120));
+        assertNull(DesktopGrid.move(full,resized.at(0,4),4,4,true,120));
+    }
     @Test public void geometryChangesAndRepeatedRestoreAreStable(){
         List<DesktopGrid.Cell> legacy=Arrays.asList(widget("wide",6,5,4,3),icon("a",6,5),icon("folder",6,5));
         List<DesktopGrid.Cell> first=DesktopGrid.restore(legacy,3,8),second=DesktopGrid.restore(first,3,8);

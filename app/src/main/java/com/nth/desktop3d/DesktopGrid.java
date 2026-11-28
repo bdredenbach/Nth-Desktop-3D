@@ -70,6 +70,10 @@ public final class DesktopGrid {
         return move(current,target,columns,rows,false);
     }
     static List<Cell> move(List<Cell> current,Cell target,int columns,int rows,boolean subgrid){
+        return move(current,target,columns,rows,subgrid,rows);
+    }
+    /** Keep the target in bounds. Only displaced shortcuts may use additional scrollable rows. */
+    static List<Cell> move(List<Cell> current,Cell target,int columns,int rows,boolean subgrid,int maxRows){
         if(!fits(target,columns,rows))return null;
         List<Cell> result=new ArrayList<>(),displaced=new ArrayList<>();
         for(Cell cell:current)if(!cell.id.equals(target.id)&&cell.widget){
@@ -82,6 +86,8 @@ public final class DesktopGrid {
         }
         for(Cell cell:displaced){
             Cell position=nearest(cell,result,columns,rows,subgrid);
+            while(position==null && rows<maxRows)
+                position=nearest(cell,result,columns,++rows,subgrid);
             if(position==null)return null;
             result.add(position);
         }
