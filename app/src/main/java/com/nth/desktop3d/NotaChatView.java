@@ -36,6 +36,12 @@ final class NotaChatView extends LinearLayout {
     private Button icon(String glyph,String description,Runnable run){Button b=Ui.icon(getContext(),glyph,description,run);b.setTag("nota-"+glyph);return b;}
     private void persist(){storage.edit().putString("document",conversations.save()).apply();}
     JSONArray context(){return conversations.current().context();}
+    NotaClarification clarification(){return conversations.current().clarification;}
+    String lastToggle(){return conversations.current().lastToggle;}
+    boolean followsCloudReply(){
+        java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
+        return !turns.isEmpty() && turns.get(turns.size()-1).cloud;
+    }
     boolean alwaysSearch(){return search;}
     boolean busy(){return busy;}
     private void status(){status.setText(busy?"Working on your reply · Stop at any time":cloud.isChecked()?"Cloud on · Check important details against sources":"Cloud off · Launcher commands work on this device");updateWeb();}
@@ -45,7 +51,9 @@ final class NotaChatView extends LinearLayout {
     void draft(String text){question.setText(text);question.setSelection(question.length());question.requestFocus();}
     void begin(String text){pending=text;busy=true;question.setText("");render(true);status();}
     void progress(String text){if(busy&&answer!=null){boolean follow=nearBottom();answer.setText(text);if(follow)bottom();}}
-    void finish(LiveAnswer reply,boolean context){if(pending==null)return;boolean follow=nearBottom();conversations.append(pending,reply,context);pending=null;busy=false;persist();render(follow);status();}
+    void finish(LiveAnswer reply,boolean context){finish(reply,context,null);}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification){finish(reply,context,clarification,null);}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){if(pending==null)return;boolean follow=nearBottom();conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;pending=null;busy=false;persist();render(follow);status();}
     void stop(){if(pending!=null)finish(LiveAnswer.plain("Reply stopped. You can send another message whenever you’re ready.","Stopped"),false);}
     void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(false);scroll.scrollTo(0,0);status();}
     void recent(){host.stop();Context c=getContext();LinearLayout sheet=Ui.column(c);sheet.setPadding(Ui.dp(c,12),Ui.dp(c,8),Ui.dp(c,12),0);TextView local=label("Saved only on this device",12,NotaDesign.MUTED);local.setPadding(Ui.dp(c,10),0,0,Ui.dp(c,10));sheet.addView(local);ScrollView list=new ScrollView(c);LinearLayout rows=Ui.column(c);list.addView(rows);sheet.addView(list,new LayoutParams(-1,Ui.dp(c,Math.min(340,conversations.chats.size()*64))));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Recent conversations").setView(sheet).setNegativeButton("Close",null).create();
@@ -57,8 +65,16 @@ final class NotaChatView extends LinearLayout {
         int previous=scroll.getScrollY();answer=null;suggestions=null;transcript.removeAllViews();chatTitle.setText(conversations.current().title());
         if(conversations.current().turns.isEmpty()&&pending==null)welcome();
         for(NotaConversation.Turn t:conversations.current().turns){user(t.question);assistant(t.answer,t.question,false);}
+        if(pending==null && suggestions!=null && clarification()!=null){
+            for(String choice:clarification().choices) addChoice(choice);
+            addChoice("Never mind");
+        }
         if(pending!=null){user(pending);assistant(LiveAnswer.plain("Thinking about your question", "Nth Nota AI"),pending,true);}
         updateSend();scroll.post(()->{if(follow&&pending==null)latestReply();else scroll.scrollTo(0,follow?Math.max(0,transcript.getHeight()-scroll.getHeight()):previous);updateJump();});
+    }
+    private void addChoice(String label){
+        Button choice=NotaDesign.action(getContext(),label,()->host.send(label));
+        suggestions.addView(choice,new LayoutParams(-1,-2));
     }
     private void welcome(){
         Context c=getContext();LinearLayout welcome=Ui.column(c);welcome.setGravity(Gravity.CENTER);welcome.setPadding(Ui.dp(c,4),Ui.dp(c,14),Ui.dp(c,4),Ui.dp(c,14));welcome.addView(new NotaDesign.Mark(c),new LayoutParams(Ui.dp(c,62),Ui.dp(c,62)));
