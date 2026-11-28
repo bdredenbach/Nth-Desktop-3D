@@ -16,6 +16,8 @@ final class NotaChatView extends LinearLayout {
     private final Host host; private final SharedPreferences draft,storage; private final NotaConversation conversations;
     private final ScrollView scroll; private final LinearLayout transcript; private final TextView status,chatTitle; private final Switch cloud;
     private final Button web,jump; private final LinearLayout composer,breadcrumb;
+    private enum Anchor { TOP, LATEST_REPLY, BOTTOM }
+    private Anchor anchorAfterLayout;
     private String pending; private boolean busy,search,syncingCloud;
     NotaChatView(Context c,SharedPreferences draft,Host host){
         super(c);this.host=host;this.draft=draft;storage=c.getSharedPreferences("nota_conversations",Context.MODE_PRIVATE);conversations=new NotaConversation(storage.getString("document",""));setOrientation(VERTICAL);search=draft.getBoolean("nota_web_always",false);setTag("nota-ai-studio");
@@ -31,7 +33,7 @@ final class NotaChatView extends LinearLayout {
         LinearLayout modes=Ui.row(c);cloud=new Switch(c);cloud.setText("Cloud questions");cloud.setContentDescription("Cloud questions for Nth Nota AI");cloud.setTextColor(NotaDesign.MUTED);cloud.setTextSize(12);cloud.setMinHeight(Ui.dp(c,44));cloud.setThumbTintList(android.content.res.ColorStateList.valueOf(NotaDesign.ACCENT));cloud.setChecked(draft.getBoolean("cloud_ai",false));modes.addView(cloud,new LayoutParams(0,-2,1));web=NotaDesign.action(c,search?"Web · Always":"Web · Auto",()->{search=!search;draft.edit().putBoolean("nota_web_always",search).apply();updateWeb();});web.setTag("nota-search-mode");modes.addView(web,new LayoutParams(-2,Ui.dp(c,44)));composer.addView(modes);addView(composer,new LayoutParams(-1,-2));
         cloud.setOnCheckedChangeListener((button,enabled)->{if(syncingCloud)return;if(enabled&&!draft.getBoolean("nota_chat_consent",false)){cloud.setChecked(false);android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Allow Nth Nota AI cloud questions?").setMessage("Your message and recent cloud conversation turns are sent to Nth Nota AI's service. Search providers may receive relevant search terms, and page readers may receive links you ask the AI to read. Launcher questions can include current setting values. Current weather uses Open-Meteo with a city or your permitted approximate location. Weather lookups stay out of AI chat context. Notes, cards and your app list are not attached. Conversations are saved locally and included when you export a full desktop backup. You can switch cloud questions off at any time.").setNegativeButton("Keep off",null).setPositiveButton("Enable cloud",(d,w)->{draft.edit().putBoolean("nota_chat_consent",true).apply();cloud.setChecked(true);}).create();Ui.themeDialog(dialog);return;}host.changedCloud(enabled);status();});
         status=label("",10,NotaDesign.MUTED);status.setGravity(Gravity.CENTER);status.setPadding(0,Ui.dp(c,8),0,0);status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);addView(status,new LayoutParams(-1,-2));
-        question.setText(draft.getString("nota_draft",""));question.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void afterTextChanged(Editable e){draft.edit().putString("nota_draft",e.toString()).apply();updateSend();}public void onTextChanged(CharSequence s,int st,int before,int count){}});question.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND&&!busy){host.send(question.getText().toString());return true;}return false;});render(false);status();updateWeb();if(!conversations.current().turns.isEmpty())scroll.post(this::latestReply);
+        question.setText(draft.getString("nota_draft",""));question.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void afterTextChanged(Editable e){draft.edit().putString("nota_draft",e.toString()).apply();updateSend();}public void onTextChanged(CharSequence s,int st,int before,int count){}});question.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND&&!busy){host.send(question.getText().toString());return true;}return false;});renderSavedChat();status();updateWeb();
     }
     private Button icon(String glyph,String description,Runnable run){Button b=Ui.icon(getContext(),glyph,description,run);b.setTag("nota-"+glyph);return b;}
     private void persist(){storage.edit().putString("document",conversations.save()).apply();}
@@ -49,20 +51,31 @@ final class NotaChatView extends LinearLayout {
     private void updateSend(){boolean ready=busy||!question.getText().toString().trim().isEmpty();send.setEnabled(ready);send.setAlpha(ready?1:.45f);send.setText(busy?"■":"↑");send.setTextSize(busy?17:24);send.setContentDescription(busy?"Stop reply":"Send to Nth Nota AI");send.setBackground(Ui.touch(getContext(),NotaDesign.surface(getContext(),NotaDesign.ACCENT,16),16));}
     void syncCloud(){syncingCloud=true;cloud.setChecked(draft.getBoolean("cloud_ai",false));syncingCloud=false;status();}
     void draft(String text){question.setText(text);question.setSelection(question.length());question.requestFocus();}
-    void begin(String text){pending=text;busy=true;question.setText("");render(true);status();}
-    void progress(String text){if(busy&&answer!=null){boolean follow=nearBottom();answer.setText(text);if(follow)bottom();}}
+    void begin(String text){pending=text;busy=true;question.setText("");render(Anchor.BOTTOM);status();}
+    void progress(String text){
+        if(!busy || answer==null)return;
+        if(nearBottom()){
+            anchorAfterLayout=Anchor.BOTTOM;
+            requestLayout();
+        }
+        answer.setText(text);
+    }
     void finish(LiveAnswer reply,boolean context){finish(reply,context,null);}
     void finish(LiveAnswer reply,boolean context,NotaClarification clarification){finish(reply,context,clarification,null);}
-    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){if(pending==null)return;boolean follow=nearBottom();conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;pending=null;busy=false;persist();render(follow);status();}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
     void stop(){if(pending!=null)finish(LiveAnswer.plain("Reply stopped. You can send another message whenever you’re ready.","Stopped"),false);}
-    void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(false);scroll.scrollTo(0,0);status();}
+    void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(Anchor.TOP);status();}
     void recent(){host.stop();Context c=getContext();LinearLayout sheet=Ui.column(c);sheet.setPadding(Ui.dp(c,12),Ui.dp(c,8),Ui.dp(c,12),0);TextView local=label("Saved only on this device",12,NotaDesign.MUTED);local.setPadding(Ui.dp(c,10),0,0,Ui.dp(c,10));sheet.addView(local);ScrollView list=new ScrollView(c);LinearLayout rows=Ui.column(c);list.addView(rows);sheet.addView(list,new LayoutParams(-1,Ui.dp(c,Math.min(340,conversations.chats.size()*64))));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Recent conversations").setView(sheet).setNegativeButton("Close",null).create();
-        for(NotaConversation.Chat saved:conversations.chats){String title=(saved.id.equals(conversations.current().id)?"●  ":"")+saved.title();Button row=NotaDesign.action(c,title+"\n"+(saved.turns.isEmpty()?"No messages yet":saved.turns.size()+" exchanges · "+java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(saved.updated))),()->{host.stop();conversations.select(saved.id);persist();question.setText("");render(true);status();dialog.dismiss();});row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setTextColor(saved.id.equals(conversations.current().id)?NotaDesign.ACCENT:NotaDesign.TEXT);rows.addView(row,new LayoutParams(-1,-2));}Ui.themeDialog(dialog);
+        for(NotaConversation.Chat saved:conversations.chats){String title=(saved.id.equals(conversations.current().id)?"●  ":"")+saved.title();Button row=NotaDesign.action(c,title+"\n"+(saved.turns.isEmpty()?"No messages yet":saved.turns.size()+" exchanges · "+java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(saved.updated))),()->{host.stop();conversations.select(saved.id);persist();question.setText("");renderSavedChat();status();dialog.dismiss();});row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setTextColor(saved.id.equals(conversations.current().id)?NotaDesign.ACCENT:NotaDesign.TEXT);rows.addView(row,new LayoutParams(-1,-2));}Ui.themeDialog(dialog);
     }
-    void delete(){Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Delete this conversation?").setMessage("This removes its messages from this device.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{host.stop();conversations.deleteCurrent();persist();question.setText("");render(false);status();}).create());}
+    void delete(){Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Delete this conversation?").setMessage("This removes its messages from this device.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{host.stop();conversations.deleteCurrent();persist();question.setText("");renderSavedChat();status();}).create());}
     private TextView label(String text,int size,int color){return NotaReplyView.text(getContext(),text,size,color);}
-    private void render(boolean follow){
-        int previous=scroll.getScrollY();answer=null;suggestions=null;transcript.removeAllViews();chatTitle.setText(conversations.current().title());
+    private void renderSavedChat(){
+        render(conversations.current().turns.isEmpty()?Anchor.TOP:Anchor.LATEST_REPLY);
+    }
+    private void render(Anchor anchor){
+        anchorAfterLayout=anchor;
+        answer=null;suggestions=null;transcript.removeAllViews();chatTitle.setText(conversations.current().title());
         if(conversations.current().turns.isEmpty()&&pending==null)welcome();
         for(NotaConversation.Turn t:conversations.current().turns){user(t.question);assistant(t.answer,t.question,false);}
         if(pending==null && suggestions!=null && clarification()!=null){
@@ -70,7 +83,7 @@ final class NotaChatView extends LinearLayout {
             addChoice("Never mind");
         }
         if(pending!=null){user(pending);assistant(LiveAnswer.plain("Thinking about your question", "Nth Nota AI"),pending,true);}
-        updateSend();scroll.post(()->{if(follow&&pending==null)latestReply();else scroll.scrollTo(0,follow?Math.max(0,transcript.getHeight()-scroll.getHeight()):previous);updateJump();});
+        updateSend();
     }
     private void addChoice(String label){
         Button choice=NotaDesign.action(getContext(),label,()->host.send(label));
@@ -104,9 +117,27 @@ final class NotaChatView extends LinearLayout {
         LayoutParams p=new LayoutParams(-1,-2);p.bottomMargin=Ui.dp(c,24);transcript.addView(block,p);
     }
     private void open(String url){if(!LiveAnswer.safeLink(url))return;try{getContext().startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(ActivityNotFoundException|SecurityException missing){Toast.makeText(getContext(),"A browser is unavailable.",Toast.LENGTH_SHORT).show();}}
-    private void latestReply(){View block=transcript.getChildAt(transcript.getChildCount()-1);int maximum=Math.max(0,transcript.getHeight()-scroll.getHeight());scroll.scrollTo(0,block==null?0:Math.min(maximum,Math.max(0,block.getTop()-Ui.dp(getContext(),8))));updateJump();}
-    private boolean nearBottom(){return transcript.getHeight()-scroll.getHeight()-scroll.getScrollY()<Ui.dp(getContext(),90);}
+    private int bottomY(){return Math.max(0,transcript.getHeight()-scroll.getHeight());}
+    private boolean nearBottom(){return bottomY()-scroll.getScrollY()<Ui.dp(getContext(),90);}
+
+    @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+        int oldHeight=scroll.getHeight();
+        boolean atEnd=oldHeight>0 && scroll.getScrollY()==bottomY();
+        super.onLayout(changed,left,top,right,bottom);
+        // The transcript and the composer now have their final bounds for this frame.
+        Anchor anchor=anchorAfterLayout;
+        anchorAfterLayout=null;
+        if(anchor==Anchor.BOTTOM || (anchor==null && atEnd && scroll.getHeight()!=oldHeight)){
+            scroll.scrollTo(0,bottomY());
+        }else if(anchor==Anchor.LATEST_REPLY){
+            View reply=transcript.getChildAt(transcript.getChildCount()-1);
+            scroll.scrollTo(0,reply==null?0:Math.max(0,reply.getTop()-Ui.dp(getContext(),8)));
+        }else if(anchor==Anchor.TOP){
+            scroll.scrollTo(0,0);
+        }
+        updateJump();
+    }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);boolean compact=h<Ui.dp(getContext(),390);breadcrumb.setVisibility(compact?GONE:VISIBLE);status.setVisibility(compact?GONE:VISIBLE);transcript.setPadding(Ui.dp(getContext(),2),Ui.dp(getContext(),20),Ui.dp(getContext(),2),Ui.dp(getContext(),compact?8:24));}
     private void updateJump(){jump.setVisibility(!nearBottom()&&!conversations.current().turns.isEmpty()?VISIBLE:GONE);}
-    private void bottom(){scroll.post(()->{scroll.smoothScrollTo(0,Math.max(0,transcript.getHeight()-scroll.getHeight()));updateJump();});}
+    private void bottom(){scroll.scrollTo(0,bottomY());updateJump();}
 }
