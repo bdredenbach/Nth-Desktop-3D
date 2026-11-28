@@ -81,7 +81,7 @@ final class DesktopArchive implements AutoCloseable {
         if(name.equals("manifest.json"))return MB;
         throw new IOException("Unexpected archive member");
     }
-    private static String transfer(InputStream in,OutputStream out,long limit)throws Exception {
+    static String transfer(InputStream in,OutputStream out,long limit)throws Exception {
         if(in==null)throw new IOException("File unavailable");
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
         byte[] buffer=new byte[32768];long size=0;int n;

@@ -986,6 +986,10 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(request==3082){applySettings(false);return;}
         if(request==3090||request==3091){scenePackResult(request,result,data);return;}
         if(request==3076){wallpaperPhotoResult(result,data);return;}
+        if(request==3093){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&backupProgress==null)readLauncherBackup(data.getData());
+            return;
+        }
         if(request==3071||request==3072){settingsDocumentResult(request,result,data);return;}
         if(request==3050){desktop.rebuild();dockContents.rebuild();return;}
         if(request!=3047&&request!=3048&&request!=3049)return;
@@ -1072,11 +1076,75 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void showSettings(String page){
         LinearLayout p=openSettingsPanel("3D settings");settingsStudio=new SettingsStudio(this,settingsModel(),catalog,new SettingsStudio.Host(){
             public void area(String id){setPanelArea(id);applyCrystalAppearance();if(p.getChildCount()>0)p.getChildAt(0).setVisibility(id.equals("nota")?View.GONE:View.VISIBLE);}public void close(){requestClosePanel();}
-            public void setup(){showSetup(0);}public void home(){requestHome();}public void defaultApps(){openSystem(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);}public void arrange(){desktop.arrange();toast("Desktop arranged");}public void recenter(){motion.recenter();toast("Tilt centered");}public void feed(){showNativeFeed();}public void reconnectFeed(){retryDiscover();}public void feedDetails(){showDiscoverDetails();}public String feedStatus(){return discover.status();}public void googleApp(){openGoogleFeed();}public void cards(){showCards("");}public void widgets(){showWidgets();}public void folder(){newFolder();}public void overview(){showDesktopOverview();}public void manage(){showDesktopManager();}public void autoSort(){showAutoSort();}public String desktop(boolean add){return editDesktop(add);}public void apps(){showStart();}public void about(){showAbout();}public void undoDesktopRestore(){readDesktopBackup(null,true); }public void backup(boolean restore){settingsDocument(restore);}public void restoreWidgets(){showRestoreWidgets();}public void photoWallpaper(){chooseWallpaperPhoto();}public void androidWallpaper(boolean live){chooseAndroidWallpaper(live);}public void createScene(){showSceneCreator();}public void importScene(){importScenePack();}public void exportScene(){exportAppliedScene();}public void removeScene(){MainActivity.this.removeScene();}public void dockSpaces(){showDockSpaces();}public void placeCards(){showPlaceCards();}public void randomizer(LinearLayout body){randomizerControls(body);}public void sceneWallpaper(){store.preferences.edit().putInt("wallpaper_source",0).apply();applySettings(false);showModes();}
+            public void setup(){showSetup(0);}public void home(){requestHome();}public void defaultApps(){openSystem(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);}public void arrange(){desktop.arrange();toast("Desktop arranged");}public void recenter(){motion.recenter();toast("Tilt centered");}public void feed(){showNativeFeed();}public void reconnectFeed(){retryDiscover();}public void feedDetails(){showDiscoverDetails();}public String feedStatus(){return discover.status();}public void googleApp(){openGoogleFeed();}public void cards(){showCards("");}public void widgets(){showWidgets();}public void folder(){newFolder();}public void overview(){showDesktopOverview();}public void manage(){showDesktopManager();}public void autoSort(){showAutoSort();}public String desktop(boolean add){return editDesktop(add);}public void apps(){showStart();}public void about(){showAbout();}public void undoDesktopRestore(){readDesktopBackup(null,true); }public void backup(boolean restore){settingsDocument(restore);}public void importLauncher(){chooseLauncherBackup();}public void restoreWidgets(){showRestoreWidgets();}public void photoWallpaper(){chooseWallpaperPhoto();}public void androidWallpaper(boolean live){chooseAndroidWallpaper(live);}public void createScene(){showSceneCreator();}public void importScene(){importScenePack();}public void exportScene(){exportAppliedScene();}public void removeScene(){MainActivity.this.removeScene();}public void dockSpaces(){showDockSpaces();}public void placeCards(){showPlaceCards();}public void randomizer(LinearLayout body){randomizerControls(body);}public void sceneWallpaper(){store.preferences.edit().putInt("wallpaper_source",0).apply();applySettings(false);showModes();}
             public Runnable presets(LinearLayout body){DesktopPresetControls controls=new DesktopPresetControls(MainActivity.this,settingsModel(),body,loader,handler,new DesktopPresetControls.Host(){public void beforeCapture(){desktop.savePositions();store.save();}public boolean widgetPending(){return pendingWidgetId>=0;}public void applied(){shortcuts.syncRemoved();if(settingsStudio!=null)settingsStudio.refreshPreview();}public void message(String text){toast(text);}});return controls::dispose;}
             public boolean openApp(String query){List<AppCatalog.Entry> matches=catalog.filter(query,false);if(matches.size()==1){launch(matches.get(0).key);return true;}if(matches.size()>1){showStart();appSearch.setText(query);toast("Choose an app from the matching shortcuts.");return true;}return false;}
         },page);p.addView(settingsStudio,new LinearLayout.LayoutParams(-1,0,1));
     }
+    private void chooseLauncherBackup(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(intent,3093);}catch(RuntimeException unavailable){toast("Android file picker unavailable.");}
+    }
+    private void readLauncherBackup(Uri uri){
+        beginBackupWork("Reading launcher layout");
+        loader.execute(()->{
+            try{
+                LauncherBackupReader backup=LauncherBackupReader.read(this,getContentResolver().openInputStream(uri));
+                checkImportedApps(backup,null);
+            }catch(LauncherBackupReader.Unsupported unsupported){finishBackupWork(unsupported.getMessage(),null);}
+            catch(Exception error){backupFailed("Could not read a compatible launcher layout from this file.",error);}
+        });
+    }
+    private void checkImportedApps(LauncherBackupReader backup,LauncherLayoutImport preview){
+        try{
+            List<AppCatalog.Entry> installed=catalog.load(false);
+            long personal=getSystemService(android.os.UserManager.class).getSerialNumberForUser(android.os.Process.myUserHandle());
+            finishBackupWork(null,()->{
+                try{
+                    LauncherLayoutImport plan=new LauncherLayoutImport(backup,installed,personal,store);
+                    if(preview==null||plan.problem(store)!=null||!plan.contents().equals(preview.contents())){
+                        previewLauncherImport(backup,plan);
+                    }else{
+                        desktop.savePositions();
+                        plan.apply(store);
+                        closePanel();desktop.rebuild();pageChanged();
+                        toast("Launcher layout added on new desktops.");
+                    }
+                }catch(Exception error){toast("Could not add the imported desktops.");}
+            });
+        }catch(RuntimeException unavailable){finishBackupWork("Could not read the apps available in your drawer.",null);}
+    }
+    private void previewLauncherImport(LauncherBackupReader backup,LauncherLayoutImport plan){
+        if(restoreConfirmation!=null)restoreConfirmation.dismiss();
+        String problem=plan.problem(store);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Import launcher layout")
+                .setMessage(problem==null?plan.summary():problem+"\n\n"+plan.summary()).setNegativeButton("Cancel",null);
+        if(problem==null)dialog.setPositiveButton("Add desktops",(d,w)->{
+            beginBackupWork("Checking installed apps");
+            loader.execute(()->checkImportedApps(backup,plan));
+        });
+        List<String> labels=new ArrayList<>();
+        List<LauncherStore.Item> folders=new ArrayList<>();
+        for(LauncherLayoutImport.Page page:plan.pages)for(LauncherStore.Item item:page.items)if(item.folder()){
+            labels.add(item.label+" ("+item.children.size()+") · "+page.name);folders.add(item);
+        }
+        if(!folders.isEmpty())dialog.setNeutralButton("View folders",null);
+        AlertDialog preview=dialog.create();
+        restoreConfirmation=preview;
+        preview.setOnDismissListener(d->{if(restoreConfirmation==preview)restoreConfirmation=null;});
+        Ui.themeDialog(preview);
+        if(!folders.isEmpty())preview.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Matched apps by folder")
+                    .setItems(labels.toArray(new String[0]),(d,index)->{
+                        LauncherStore.Item folder=folders.get(index);
+                        List<String> apps=new ArrayList<>();
+                        for(LauncherStore.Item child:folder.children)apps.add(child.label);
+                        Ui.themeDialog(new AlertDialog.Builder(this).setTitle(folder.label)
+                                .setMessage(android.text.TextUtils.join("\n",apps)).setPositiveButton("Done",null).create());
+                    }).setNegativeButton("Close",null).create());
+        });
+    }
+
     private void settingsDocument(boolean restore){
         if(pendingWidgetId>=0){toast("Finish placing the widget before making or restoring a backup.");return;}
         Intent intent=new Intent(restore?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT).setType(restore?"*/*":"application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE);

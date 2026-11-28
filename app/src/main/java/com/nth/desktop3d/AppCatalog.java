@@ -29,7 +29,8 @@ public final class AppCatalog {
     public final List<Entry> entries = new ArrayList<>();
     private final Map<String, Entry> byKey = new HashMap<>();
     public AppCatalog(Context context) { this.context = context; launcher = context.getSystemService(LauncherApps.class); }
-    public synchronized List<Entry> load() {
+    public List<Entry> load(){return load(true);}
+    synchronized List<Entry> load(boolean withIcons) {
         List<Entry> next = new ArrayList<>();
         for (String[] b : new String[][]{{"cards", "Crystal cards"}, {"nota", IconLabel.NOTA_AI}, {"notes", "Nth Notes"}, {"calculator", "Calculator"}, {"calendar", "Calendar"}, {"settings", "3D settings"}, {"modes", "Scene studio"}})
             next.add(new Entry("builtin:" + b[0], b[1], null, Process.myUserHandle(), null));
@@ -39,8 +40,8 @@ public final class AppCatalog {
                 for (LauncherActivityInfo info : launcher.getActivityList(null, user)) {
                     if (info.getComponentName().getPackageName().equals(context.getPackageName())) continue;
                     String key = info.getComponentName().flattenToString() + "@" + users.getSerialNumberForUser(user);
-                    Drawable icon;
-                    try { icon = info.getBadgedIcon(context.getResources().getDisplayMetrics().densityDpi); }
+                    Drawable icon=null;
+                    if(withIcons)try { icon = info.getBadgedIcon(context.getResources().getDisplayMetrics().densityDpi); }
                     catch (RuntimeException ex) { icon = context.getPackageManager().getDefaultActivityIcon(); }
                     Entry entry=new Entry(key, info.getLabel().toString(), info.getComponentName(), user, icon);entry.category=info.getApplicationInfo().category;next.add(entry);
                 }
