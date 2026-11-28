@@ -11,12 +11,27 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class Crystal075Smoke {
     private final Instrumentation test;private final MainActivity activity;private final String output;
     public Crystal075Smoke(Instrumentation test,MainActivity activity,String output){this.test=test;this.activity=activity;this.output=output;}
+    public void drawer(){
+        invoke("showStart");
+        main(()->{
+            LinearLayout panel=(LinearLayout)field("panel");
+            EditText search=(EditText)field("appSearch");
+            check("Search apps, folders or settings".contentEquals(search.getHint()),"Drawer search hint changed");
+            for(String label:new String[]{"Your apps","Folders","All apps","Nth tools","Cards"})
+                check(find(panel,v->v instanceof Button&&label.contentEquals(((Button)v).getText())||
+                    v instanceof TextView&&"Your apps".contentEquals(((TextView)v).getText()))==null,"Removed drawer control visible: "+label);
+            check(find(panel,v->"App drawer settings menu".contentEquals(java.util.Objects.toString(v.getContentDescription(),"")))!=null,"Drawer settings unavailable");
+            check(find(panel,v->"Close App drawer".contentEquals(java.util.Objects.toString(v.getContentDescription(),"")))!=null,"Drawer close unavailable");
+            AppCatalog catalog=(AppCatalog)field("catalog");
+            check(catalog.filter("About Nth Desktop 3D",true).isEmpty(),"About tile remains in drawer");
+            check(find(v->v instanceof TextView&&((TextView)v).getText().toString().startsWith("Hold and move an app"))==null,"Drawer footer remains");
+        });
+        capture("crystal-drawer");
+    }
     public void run(){
         LauncherStore store=(LauncherStore)field("store");
         String original=layout(store.preferences.getString("layout","[]"));
-        invoke("showStart");
-        main(()->{EditText search=(EditText)find(v->v instanceof EditText);check(search!=null&&"Search apps, folders, settings or notes".contentEquals(search.getHint()),"Drawer hint does not describe unified search");AppCatalog catalog=(AppCatalog)field("catalog");check(catalog.filter("About Nth Desktop 3D",true).isEmpty(),"About tile remains in drawer");check(find(v->v instanceof TextView&&((TextView)v).getText().toString().startsWith("Hold and move an app"))==null,"Drawer footer remains");});
-        capture("crystal-drawer");
+        drawer();
         invoke("showCards",new Class[]{String.class},"");capture("crystal-cards");
         invoke("showDesktopManager");
         main(()->{View first=find(v->"desktop-preview:0".equals(v.getTag())),add=find(v->"desktop-add-preview".equals(v.getTag()));check(first!=null&&add!=null&&Math.abs(first.getHeight()-add.getHeight())<2,"Desktop and Add cards differ in height");check(first.getBackground() instanceof SolidCrystalDrawable&&add.getBackground() instanceof SolidCrystalDrawable,"Desktop previews lost their solid crystal core");});

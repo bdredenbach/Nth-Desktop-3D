@@ -1,3 +1,9 @@
+## 0.10.1
+
+- Move drawer search alongside its menu and close buttons. Remove the drawer title and category strip. Matching cards, folders and saved notes remain available through search.
+- Include Nota chats and drafts, card photos and reading links, weather preferences, feed data, named presets, shortcut artwork and unfinished scenes in full desktop backups. Verify file contents before restoring and keep the previous desktop for Undo.
+- Continue reading desktop backup versions 2–4 and settings-only files. Android permissions and cloud consent stay with the device.
+
 ## 0.9.6 — conversation trial
 
 - Replace the settings-form assistant with a dedicated native glass conversation surface, saved/new conversations, separate message bubbles, a fixed composer, Send/Stop, Copy, source actions and draft-only suggestions.

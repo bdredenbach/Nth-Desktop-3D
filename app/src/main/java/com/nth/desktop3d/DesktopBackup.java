@@ -84,7 +84,7 @@ final class DesktopBackup {
                 long user=info==null?-1:c.getSystemService(android.os.UserManager.class).getSerialNumberForUser(info.getProfile());
                 if(info!=null&&info.provider.flattenToString().equals(w.getString("provider"))&&user==w.getLong("user")&&reused.add(id)){
                     if(w.optString("location").equals("dock"))nextDock.getJSONObject(w.getInt("slot")).put("widgetId",id);else{int p=w.getInt("page");perPage.computeIfAbsent(p,key->new ArrayList<>()).add(id);}geometry(edit,id,w);
-                }else{if(w.optString("location").equals("dock")){nextDock.getJSONObject(w.getInt("slot")).put("widgetId",-1);w=new JSONObject(w.toString()).put("id",-1);}pending.put(w);}
+                }else{if(w.optString("location").equals("dock")){nextDock.getJSONObject(w.getInt("slot")).put("widgetId",-1);}pending.put(new JSONObject(w.toString()).put("id",-1));}
             }
             for(Map.Entry<Integer,List<Integer>> entry:perPage.entrySet()){StringBuilder ids=new StringBuilder();for(int id:entry.getValue()){if(ids.length()>0)ids.append(',');ids.append(id);}edit.putString("widget_ids_page_"+entry.getKey(),ids.toString());}
             edit.putString("dock_slots",nextDock.toString()).putString("layout",layout.toString()).putInt("page_count",pages.size()).putInt("page",page).putInt("home_page",home).putString("note",keepNotes?s.preferences.getString("note",""):note).putBoolean("seeded",true).putBoolean("appsSeeded",true).putString("restore_widgets",pending.toString()).putBoolean("padding_expands_073",true).remove("sort_undo_page").remove("sort_undo_pages").remove("sort_undo_ids").remove("pending_widget_restore");

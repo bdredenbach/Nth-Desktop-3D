@@ -75,6 +75,7 @@ final class PinnedShortcuts {
         if(icons.containsKey(item.key))return icons.get(item.key);
         Drawable icon=Drawable.createFromPath(iconFile(item.key).getAbsolutePath());icons.put(item.key,icon);return icon;
     }
+    void clearIconCache(){icons.clear();}
     private void saveIcon(ShortcutInfo info,String key){
         try{
             Drawable icon=launcher.getShortcutBadgedIconDrawable(info,activity.getResources().getDisplayMetrics().densityDpi);if(icon==null)return;

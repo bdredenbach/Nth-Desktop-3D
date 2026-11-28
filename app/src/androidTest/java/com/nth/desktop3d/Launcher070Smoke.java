@@ -33,7 +33,7 @@ public final class Launcher070Smoke {
             openFiltered("Scene studio");tile=drawerTile("Scene studio");dragToEdge(tile,true);
             await(()->store.pageCount()==oldCount+1&&!((DrawerDragController)field("drawerDrags")).active(),"Canceled drag left an empty new screen");
             LauncherStore.Item folder=store.folders().get(0);String folderId=folder.id;int children=folder.children.size();
-            main(()->invoke("showStart"));click("Folders");View folderTile=drawerTile(folder.label);check(folderTile!=null,"Drawer Folders tab did not expose existing folders");dragToCenter(folderTile);
+            openFiltered(folder.label);View folderTile=drawerTile(folder.label);check(folderTile!=null,"Drawer search did not expose existing folders");dragToCenter(folderTile);
             await(()->store.pages.get(store.page).stream().anyMatch(i->i.id.equals(folderId)&&i.children.size()==children),"Folder drawer drag lost its identity or contents");
             check(store.pages.stream().flatMap(Collection::stream).filter(i->i.id.equals(folderId)).count()==1,"Folder drag duplicated its identity");
             main(()->invoke("showSettings"));SettingsModel model=(SettingsModel)field("settingsModel");SettingsStudio studio=(SettingsStudio)field("settingsStudio");Field f=SettingsStudio.class.getDeclaredField("preview");f.setAccessible(true);SettingsPreview preview=(SettingsPreview)f.get(studio);

@@ -17,7 +17,7 @@ final class AreaSettingsMenu {
             case "Setup & permissions":case " ":return null;
             case "3D settings":return "root";
             case "Manage desktops":case "Desktop settings":case "Desktop shortcuts":case "Auto pick and sort":return "home";
-            case "Your apps":return "drawer";
+            case "App drawer":return "drawer";
             case "Widgets":return "widgets";
             case "Scene studio":return "motion";
             case "Scene creator":return "creator";
