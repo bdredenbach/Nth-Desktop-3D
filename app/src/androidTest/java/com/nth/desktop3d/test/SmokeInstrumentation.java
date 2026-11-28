@@ -25,6 +25,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     @Override public void onStart(){
         Bundle s=status();sendStatus(1,s);android.util.Log.i("NthSmoke","Starting suite: "+(phase.isEmpty()?"full":phase));
         try{
+            if(phase.equals("transfer")){com.nth.desktop3d.FullArchiveTrial.run(getTargetContext());passed(s,"Full archive transfer, Undo, crash recovery, legacy and corruption checks passed.");return;}
             if(phase.startsWith("compat_")){replacementCheck();return;}
             android.accessibilityservice.AccessibilityServiceInfo accessibility=getUiAutomation().getServiceInfo();
             accessibility.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS|android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
@@ -41,6 +42,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
             getTargetContext().startActivity(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             activity=(MainActivity)monitor.waitForActivityWithTimeout(25000);removeMonitor(monitor);check(activity!=null,"Cold launch timed out");idle(1200);
+            if(phase.equals("backup_ui")){
+                new com.nth.desktop3d.Crystal075Smoke(this,activity,outputDirectory).drawer();
+                new com.nth.desktop3d.Backup077Smoke(this,activity,outputDirectory).run();
+                passed(s,"Drawer controls and the native export, preview, cancellation and restore flows passed.");return;
+            }
             if(phase.equals("folders")){new com.nth.desktop3d.PhysicalFolders090Smoke(this,activity).run();passed(s,"Fresh defaults, Look & feel placement, native folder controls, reverse close, interruption and reduced motion checks passed.");return;}
             if(phase.equals("nota")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).run();passed(s,"Conversation persistence, bounded history, local/cloud isolation, source links, keyboard, rotation and opt-out cancellation passed.");return;}
             if(phase.equals("live")){new com.nth.desktop3d.LiveQuestions095Smoke(this,activity,outputDirectory).run();passed(s,"Opt-in live schedules, exact source quotes, ambiguity/staleness/refusal, source links and in-flight cancellation checks passed.");return;}
@@ -53,7 +59,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(phase.equals("anchors")){activity=new com.nth.desktop3d.AutoSort084Smoke(this,activity,outputDirectory).run();activity=new com.nth.desktop3d.Anchors082Smoke(this,activity,outputDirectory).run();activity=new com.nth.desktop3d.Setup083Smoke(this,activity,outputDirectory).run();passed(s,"Fixed icon centers, reachable folders, persistent setup and corner light-shaft checks passed.");return;}
             if(phase.equals("realism")){new com.nth.desktop3d.SceneLighting089Smoke(this,activity).run();new com.nth.desktop3d.Discover085Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Realism087Smoke(this,activity,outputDirectory).run();passed(s,"Photographic planet, aurora, optical glasses, asteroids, aquatic bank switching, motion, pause, rotation, backups and descriptorless Discover checks passed.");return;}
             if(phase.equals("interaction")){new com.nth.desktop3d.Interaction081Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Polish074Smoke(this,activity,outputDirectory).run();passed(s,"Dock-aware fading, contextual surfaces, signed padding and native folder flick checks passed.");return;}
-            if(phase.equals("crystal")){activity=new com.nth.desktop3d.DockSizing080Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.ScenesDock079Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.AquaticLight078Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.SceneCreator078Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Backup077Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Discover077Smoke(this,activity).run();new com.nth.desktop3d.Crystal075Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Aquatic076Smoke(this,activity,outputDirectory).run();passed(s,"Crystal, aquatic, backup/reinstall, wallpaper and Discover update-repair checks passed.");return;}
+            if(phase.equals("crystal")){com.nth.desktop3d.FullArchiveTrial.run(getTargetContext());activity=new com.nth.desktop3d.DockSizing080Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.ScenesDock079Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.AquaticLight078Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.SceneCreator078Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Backup077Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Discover077Smoke(this,activity).run();new com.nth.desktop3d.Crystal075Smoke(this,activity,outputDirectory).run();new com.nth.desktop3d.Aquatic076Smoke(this,activity,outputDirectory).run();passed(s,"Crystal, aquatic, backup/reinstall, wallpaper and Discover update-repair checks passed.");return;}
             if(phase.equals("workspace")){new com.nth.desktop3d.Launcher070Smoke(this,activity,outputDirectory).run();s.putString("stream","Workspace interaction checks passed.\n");sendStatus(0,s);Bundle result=new Bundle();result.putString("stream","OK (workspace integration test)\n");finish(Activity.RESULT_OK,result);return;}
             if(polishOnly){new PolishSmoke(this,activity,outputDirectory).run();new com.nth.desktop3d.FeedSmoke(this,activity,outputDirectory).run();new com.nth.desktop3d.DiscoverSmoke(this,activity,outputDirectory).run();s.putString("stream","Native feed refresh, offline cache, sources, interests, saved stories, internal reader, settings, card data and overlay checks passed.\n");sendStatus(0,s);Bundle result=new Bundle();result.putString("stream","OK (1 focused integration test)\n");finish(Activity.RESULT_OK,result);return;}
             if(phase.equals("settings")){
@@ -131,9 +137,9 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
     private void clickScene(String name){main(()->{View v=find(x->x.getClass().getSimpleName().equals("SceneCard")&&x.getContentDescription()!=null&&x.getContentDescription().toString().startsWith(name));check(v!=null,"Scene missing: "+name);v.performClick();});idle(350);}
     private void openBuiltin(String label){
-        invoke("showStart");capture("Start-menu");clickButton("Nth tools");
+        invoke("showStart");capture("Start-menu");
         main(()->{EditText search=(EditText)find(v->v instanceof EditText);check(search!=null,"App search missing");search.setText(label);});idle(200);
-        main(()->{GridView grid=(GridView)find(v->v instanceof GridView);check(grid!=null&&grid.getAdapter().getCount()==1,"Search must find exactly one Nth tool: "+label);grid.performItemClick(null,0,grid.getAdapter().getItemId(0));});idle(350);
+        main(()->{GridView grid=(GridView)find(v->v instanceof GridView);check(grid!=null,"Drawer grid missing");View tile=find(v->label.contentEquals(java.util.Objects.toString(v.getContentDescription(),""))&&v.getClass().getSimpleName().equals("IconTile"));check(tile!=null,"Tool missing: "+label);tile.performClick();});idle(350);
     }
     private void invoke(String method){main(()->{try{java.lang.reflect.Method m=MainActivity.class.getDeclaredMethod(method);m.setAccessible(true);m.invoke(activity);}catch(Exception e){throw new AssertionError(e);}});idle(350);}
     private void page(int direction){main(()->{try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("desktop");f.setAccessible(true);Object desktop=f.get(activity);java.lang.reflect.Method m=desktop.getClass().getDeclaredMethod("changePage",int.class);m.setAccessible(true);m.invoke(desktop,direction);}catch(Exception e){throw new AssertionError(e);}});}

@@ -71,7 +71,9 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private DiscoverClient discover;
     private WallpaperLayer wallpaper;
     private LayerSceneView layeredWallpaper;private SceneComposer sceneComposer;private long layeredStamp=-1;private byte[] pendingSceneImage;private boolean pendingSceneObject;
-    private android.app.AlertDialog restoreConfirmation;
+    private android.app.AlertDialog restoreConfirmation,backupProgress;
+    private boolean fullRestoreRunning;
+
     private SetupGuide setupGuide;
     private final Runnable setupReturn=()->restoreSetup();
     private AdaptiveMenuDrawable menuGlass;
@@ -135,6 +137,11 @@ public final class MainActivity extends Activity implements MotionController.Lis
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(0xE60A1428);
+        DesktopArchive.cleanPreviousProcess(this);
+        try{RestoreJournal.recover(this);}catch(Exception error){
+            android.util.Log.e("NthBackup","Desktop recovery needs a retry",error);
+            Toast.makeText(this,"Previous desktop recovery needs more storage. Reopen the launcher to retry.",Toast.LENGTH_LONG).show();
+        }
         store=new LauncherStore(this);sceneRandomizer=new SceneRandomizer(store);crystal=new CrystalPreferences(this);
         sceneLighting=new SceneLighting(this);sceneLighting.configure(store,crystal,false,false);
         if(!store.preferences.getBoolean("padding_expands_073",false)){android.content.SharedPreferences.Editor padding=store.preferences.edit();for(String key:store.preferences.getAll().keySet())if(key.startsWith("widget_padding_"))padding.putBoolean(key,!store.preferences.getBoolean(key,true));padding.putBoolean("padding_expands_073",true).apply();}
@@ -278,8 +285,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override protected void onStart(){super.onStart();if(discover!=null)discover.start();try{widgetHost.startListening();dockWidgetHost.startListening();widgetListening=true;}catch(RuntimeException error){android.util.Log.e("NthWidgets","Could not listen for widget updates",error);}}
     @Override protected void onStop(){if(discover!=null)discover.stop();if(widgetListening){widgetHost.stopListening();dockWidgetHost.stopListening();widgetListening=false;}super.onStop();}
     @Override protected void onResume(){super.onResume();resumed=true;shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;desktop.foreground(true);previousFrame=lastRender=0;scene.onResume();applySettings(false);Choreographer.getInstance().removeFrameCallback(frames);Choreographer.getInstance().postFrameCallback(frames);handler.removeCallbacks(clockTick);clockTick.run();if(loaded)reloadApps();if(discover!=null)discover.resume();if(cardsView!=null)cardsView.refresh();if(setupPending())queueSetupReturn();if(nativeFeed!=null)nativeFeed.resume();}
-    @Override protected void onPause(){desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null)sceneComposer.reduced(true);Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();desktop.savePositions();store.save();savePanel();if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
-    @Override protected void onDestroy(){desktop.disposeCards();if(randomizerDialog!=null)randomizerDialog.dismiss();if(scenePackConfirmation!=null)scenePackConfirmation.dismiss();stopFolderMotion();if(sceneComposer!=null){sceneComposer.persistNow();sceneComposer.dispose();sceneComposer=null;}if(layeredWallpaper!=null)layeredWallpaper.dispose();if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}destroyed=true;if(restoreConfirmation!=null){restoreConfirmation.dismiss();restoreConfirmation=null;}handler.removeCallbacksAndMessages(null);catalog.launcher.unregisterCallback(packageCallback);unregisterReceiver(powerReceiver);loader.shutdownNow();sceneFiles.shutdown();if(desktopManager!=null)desktopManager.dispose();widgetHost.releaseViews();dockWidgetHost.releaseViews();if(shortcuts!=null)shortcuts.destroy();if(settingsStudio!=null)settingsStudio.dispose();if(cardsView!=null)cardsView.dispose();if(nativeFeed!=null)nativeFeed.dispose();if(discover!=null)discover.destroy();super.onDestroy();}
+    @Override protected void onPause(){desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null)sceneComposer.reduced(true);Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();if(!fullRestoreRunning){desktop.savePositions();store.save();savePanel();}if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
+    @Override protected void onDestroy(){desktop.disposeCards();if(randomizerDialog!=null)randomizerDialog.dismiss();if(scenePackConfirmation!=null)scenePackConfirmation.dismiss();stopFolderMotion();if(sceneComposer!=null){sceneComposer.persistNow();sceneComposer.dispose();sceneComposer=null;}if(layeredWallpaper!=null)layeredWallpaper.dispose();if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}destroyed=true;if(restoreConfirmation!=null){restoreConfirmation.dismiss();restoreConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacksAndMessages(null);catalog.launcher.unregisterCallback(packageCallback);unregisterReceiver(powerReceiver);loader.shutdownNow();sceneFiles.shutdown();if(desktopManager!=null)desktopManager.dispose();widgetHost.releaseViews();dockWidgetHost.releaseViews();if(shortcuts!=null)shortcuts.destroy();if(settingsStudio!=null)settingsStudio.dispose();if(cardsView!=null)cardsView.dispose();if(nativeFeed!=null)nativeFeed.dispose();if(discover!=null)discover.destroy();super.onDestroy();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(setupPending()){queueSetupReturn();return;}boolean alreadyHome=resumed&&getWindow().getDecorView().hasWindowFocus()&&overlay==null&&store.page==store.homePage();closePanel();motion.recenter();if(!shortcuts.handle(intent)&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)){if(alreadyHome)assignedGesture("gesture_home");else{store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){restoreDesktopMotion();if(store!=null&&setupPending())queueSetupReturn();}}
     @Override protected void onPostResume(){super.onPostResume();if(setupPending())queueSetupReturn();}
@@ -291,6 +298,10 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public int displayRotation(){return getWindowManager().getDefaultDisplay().getRotation();}
     @Override public void onTilt(float x,float y){if(Math.abs(x-currentX)>.002f||Math.abs(y-currentY)>.002f)sceneDirty=true;currentX=x;currentY=y;if(scene!=null)scene.tilt(x,y);if(wallpaper!=null)wallpaper.tilt(x,y);if(layeredWallpaper!=null&&layeredWallpaper.getVisibility()==View.VISIBLE)layeredWallpaper.tilt(x,y);if(sceneComposer!=null)sceneComposer.tilt(x,y);if(desktop!=null)desktop.tilt(x,y);if(settingsStudio!=null)settingsStudio.tilt(x,y);if(desktopManager!=null)desktopManager.tilt(x,y);if(cardsView!=null)cardsView.tilt(x,y);if(nativeFeed!=null)nativeFeed.tilt(x,y);}
     private void applySettings(boolean rebuild){
+        int flags=getWindow().getDecorView().getSystemUiVisibility();
+        boolean hideStatus=store.preferences.getBoolean("gesture_hide_status",false);
+        if(hideStatus!=((flags&View.SYSTEM_UI_FLAG_FULLSCREEN)!=0))
+            getWindow().getDecorView().setSystemUiVisibility(hideStatus?flags|View.SYSTEM_UI_FLAG_FULLSCREEN:flags&~View.SYSTEM_UI_FLAG_FULLSCREEN);
         int rotation=store.preferences.getInt("home_rotation",0);int requested=new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER,android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR,android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}[Math.max(0,Math.min(3,rotation))];if(appliedHomeRotation!=rotation){appliedHomeRotation=rotation;if(getRequestedOrientation()!=requested)setRequestedOrientation(requested);}
         powerSave=getSystemService(PowerManager.class).isPowerSaveMode();
         systemReduced=Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1)==0;
@@ -410,13 +421,20 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private LinearLayout openPanel(String title){return openPanel(title,false);}
     private LinearLayout openPanel(String title,boolean flyout){return openPanel(title,flyout,crystal.menuAnimation());}
-    private LinearLayout openPanel(String title,boolean flyout,int animation){
+    private LinearLayout openPanel(String title,boolean flyout,int animation){return openPanel(title,flyout,animation,null);}
+    private LinearLayout openPanel(String title,boolean flyout,int animation,View headerControl){
         closePanel();desktop.setModal(true);startButton.setSelected(true);panelKind=2;
         flyoutPanel=flyout;
         overlay=new FrameLayout(this);overlay.setBackgroundColor(flyout?0x00000000:0xAA030A17);overlay.setOnClickListener(v->{if(setupGuide==null)requestClosePanel();});root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         panel=Ui.column(this);panel.setBackground(flyout?new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT):Ui.satin(this,0xE3335C76,0xF20B1A30,26));panel.setClipChildren(false);panel.setClipToPadding(false);panel.setElevation(flyout?0:dp(34));panel.setPadding(dp(flyout?12:20),dp(12),dp(flyout?12:20),dp(16));panel.setOnClickListener(v->{});panel.setCameraDistance(dp(2400));
         overlay.addView(panel);layoutPanel();applyCrystalAppearance();
-        LinearLayout heading=Ui.row(this);TextView label=Ui.text(this,title,20,Ui.TEXT);label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));heading.setMinimumHeight(dp(46));
+        LinearLayout heading=Ui.row(this);
+        if(headerControl==null){
+            TextView label=Ui.text(this,title,20,Ui.TEXT);
+            label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        }else heading.addView(headerControl,new LinearLayout.LayoutParams(0,dp(50),1));
+        heading.setMinimumHeight(dp(46));
         areaButton=Ui.quiet(this,"⋮",this::showAreaSettings);areaButton.setTextSize(25);heading.addView(areaButton,new LinearLayout.LayoutParams(dp(46),dp(46)));setPanelArea(AreaSettingsMenu.area(title));
         Button close=Ui.icon(this,"close","Close "+title,this::requestClosePanel);heading.addView(close,new LinearLayout.LayoutParams(dp(46),dp(46)));if(title.equals("Setup & permissions"))close.setVisibility(View.GONE);
         if(" ".equals(title)){heading.setVisibility(View.GONE);}else panel.addView(heading);
@@ -583,15 +601,21 @@ public final class MainActivity extends Activity implements MotionController.Lis
         for(LauncherStore.Item folder:plan.folders)paragraph(body,folder.label+" · "+folder.children.size()+" shortcuts");
     }
     private void showStart(){
-        LinearLayout p=openPanel("Your apps");panelKind=1;
-        appSearch=new EditText(this);appSearch.setSingleLine(true);appSearch.setHint("Search apps, folders, settings or notes");appSearch.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});appSearch.setTextColor(Ui.TEXT);appSearch.setHintTextColor(Ui.MUTED);appSearch.setTextSize(16);appSearch.setSelectAllOnFocus(true);appSearch.setContentDescription("Search installed apps");
-        appSearch.setBackground(Ui.surface(0xFF0B172B,14,this));appSearch.setPadding(dp(14),0,dp(14),0);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(50));ep.setMargins(0,dp(10),0,dp(10));p.addView(appSearch,ep);
+        EditText search=new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Search apps, folders or settings");
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
+        search.setTextColor(Ui.TEXT);
+        search.setHintTextColor(Ui.MUTED);
+        search.setTextSize(14);
+        search.setSelectAllOnFocus(true);
+        search.setContentDescription("Search installed apps");
+        search.setBackground(Ui.surface(0xFF0B172B,14,this));
+        search.setPadding(dp(10),0,dp(8),0);
+        LinearLayout p=openPanel("App drawer",false,crystal.menuAnimation(),search);
+        panelKind=1;
+        appSearch=search;
         SwipeDismissGrid grid=new SwipeDismissGrid(this,this::closePanel,store.preferences.getInt("drawer_scroll",0)==1);
-        LinearLayout shortcuts=Ui.row(this);
-        Button all=Ui.button(this,"All apps",()->{if(appsAdapter!=null){appsAdapter.onlyBuiltins=false;appsAdapter.onlyFolders=false;grid.firstPage();appsAdapter.filter(appSearch.getText().toString());}});
-        Button nth=Ui.button(this,"Nth tools",()->{if(appsAdapter!=null){appsAdapter.onlyBuiltins=true;appsAdapter.onlyFolders=false;grid.firstPage();appsAdapter.filter(appSearch.getText().toString());}});
-        Button folders=Ui.button(this,"Folders",()->{if(appsAdapter!=null){appsAdapter.onlyBuiltins=false;appsAdapter.onlyFolders=true;grid.firstPage();appsAdapter.filter(appSearch.getText().toString());}});shortcuts.addView(folders,new LinearLayout.LayoutParams(0,dp(44),1));
-        shortcuts.addView(all,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,dp(44),1);np.leftMargin=dp(8);shortcuts.addView(nth,np);if(store.preferences.getBoolean("cards_in_search",true)){Button cards=Ui.button(this,"Cards",()->showCards(appSearch==null?"":appSearch.getText().toString()));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(44),1);cp.leftMargin=dp(8);shortcuts.addView(cards,cp);}p.addView(shortcuts);for(int n=0;n<shortcuts.getChildCount();n++)if(shortcuts.getChildAt(n) instanceof Button){Button filter=(Button)shortcuts.getChildAt(n);filter.setBackground(Ui.touch(this,Ui.crystal(this,14,false),14));filter.setTextSize(12);filter.setSingleLine(true);filter.setPadding(dp(6),0,dp(6),0);}
         drawerGrid=grid;
         grid.setOnTouchListener(new View.OnTouchListener(){
             float startY,startX;boolean dismissing;
@@ -621,7 +645,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void renderDrawerSearch(String query){
         if(drawerSearchResults==null||drawerSearchScroll==null||drawerGrid==null||appsAdapter==null)return;
-        String q=query.trim();boolean show=!q.isEmpty()&&!appsAdapter.onlyBuiltins&&!appsAdapter.onlyFolders;
+        String q=query.trim();boolean show=!q.isEmpty();
         drawerSearchScroll.setVisibility(show?View.VISIBLE:View.GONE);
         drawerGrid.setVisibility(!show||appsAdapter.getCount()>0?View.VISIBLE:View.GONE);
         if(!show){drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;return;}
@@ -641,6 +665,15 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(!note.isEmpty()&&LocalSearch.matches(q,"Nth Notes",note)){
             drawerLocalCount++;searchTarget("search-note","Nth Notes",LocalSearch.excerpt(note,q),()->showNoteMatch(q));
         }
+        if(store.preferences.getBoolean("cards_in_search",true)) {
+            for(String[] type:CrystalCards.TYPES) {
+                if(store.preferences.getBoolean("card_"+type[0],true)&&LocalSearch.matches(q,type[1],type[0])){
+                    drawerLocalCount++;
+                    searchTarget("search-cards","Matching cards",q,()->showCards(q));
+                    break;
+                }
+            }
+        }
         searchRow("search-nota","Ask Nth Nota AI",q,()->{showSettings("nota");settingsStudio.draftQuestion(q);});
     }
     private void searchTarget(String tag,String title,String detail,Runnable open){drawerLocalTargets.add(open);searchRow(tag,title,detail,open);}
@@ -656,8 +689,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void openDrawerItem(int position,boolean held){if(position<appsAdapter.items.size()){AppCatalog.Entry entry=appsAdapter.items.get(position);if(held)appMenu(entry,null);else launch(entry.key);}else{LauncherStore.Item folder=appsAdapter.folders.get(position-appsAdapter.items.size());if(held)menu(folder);else showFolder(folder);}}
     private final class AppsAdapter extends BaseAdapter {
-        final List<AppCatalog.Entry> items=new ArrayList<>();final List<LauncherStore.Item> folders=new ArrayList<>();boolean onlyBuiltins,onlyFolders;
-        void filter(String q){items.clear();if(!onlyFolders)items.addAll(catalog.filter(q,onlyBuiltins));folders.clear();if(!onlyBuiltins&&(onlyFolders||(store.preferences.getBoolean("search_folders",true)&&!q.trim().isEmpty())))for(LauncherStore.Item folder:store.folders())if(LocalSearch.matches(q,folder.label,""))folders.add(folder);notifyDataSetChanged();renderDrawerSearch(q);}
+        final List<AppCatalog.Entry> items=new ArrayList<>();final List<LauncherStore.Item> folders=new ArrayList<>();
+        void filter(String q){items.clear();items.addAll(catalog.filter(q,false));folders.clear();if(store.preferences.getBoolean("search_folders",true)&&!q.trim().isEmpty())for(LauncherStore.Item folder:store.folders())if(LocalSearch.matches(q,folder.label,""))folders.add(folder);notifyDataSetChanged();renderDrawerSearch(q);}
         @Override public int getCount(){return items.size()+folders.size();}@Override public Object getItem(int n){return n<items.size()?items.get(n):folders.get(n-items.size());}@Override public long getItemId(int n){return n;}
         @Override public View getView(int n,View old,ViewGroup parent){AppCatalog.Entry e=n<items.size()?items.get(n):null;LauncherStore.Item folder=e==null?folders.get(n-items.size()):null;IconTile tile=new IconTile(MainActivity.this,e==null?folder.label:e.label,e==null?catalog.icon(folder):e.icon,e==null?"folder":e.key);if(folder!=null)tile.setTag("shortcut:"+folder.id);tile.appearance(store.preferences,"drawer");tile.fitCell(Math.max(dp(30),(root.getWidth()-dp(64))/Math.min(8,store.preferences.getInt("drawer_columns",3)+(compact()?2:0))),dp(132));tile.setFocusable(false);drawerDrags.install(tile,e==null?folder:new LauncherStore.Item(e.key,e.label),()->{if(folder!=null)showFolder(folder);else launch(e.key);},()->{if(folder!=null)menu(folder);else appMenu(e,null);});tile.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1,-2));return tile;}
     }
@@ -966,30 +999,112 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void showSettings(String page){
         LinearLayout p=openPanel("3D settings");settingsStudio=new SettingsStudio(this,settingsModel(),catalog,new SettingsStudio.Host(){
             public void area(String id){setPanelArea(id);applyCrystalAppearance();if(p.getChildCount()>0)p.getChildAt(0).setVisibility(id.equals("nota")?View.GONE:View.VISIBLE);}public void close(){requestClosePanel();}
-            public void setup(){showSetup(0);}public void home(){requestHome();}public void arrange(){desktop.arrange();toast("Desktop arranged");}public void recenter(){motion.recenter();toast("Tilt centered");}public void feed(){showNativeFeed();}public void reconnectFeed(){retryDiscover();}public void feedDetails(){showDiscoverDetails();}public String feedStatus(){return discover.status();}public void googleApp(){openGoogleFeed();}public void cards(){showCards("");}public void widgets(){showWidgets();}public void folder(){newFolder();}public void overview(){showDesktopOverview();}public void manage(){showDesktopManager();}public void autoSort(){showAutoSort();}public String desktop(boolean add){return editDesktop(add);}public void apps(){showStart();}public void about(){showAbout();}public void backup(boolean restore){settingsDocument(restore);}public void restoreWidgets(){showRestoreWidgets();}public void photoWallpaper(){chooseWallpaperPhoto();}public void androidWallpaper(boolean live){chooseAndroidWallpaper(live);}public void createScene(){showSceneCreator();}public void importScene(){importScenePack();}public void exportScene(){exportAppliedScene();}public void removeScene(){MainActivity.this.removeScene();}public void dockSpaces(){showDockSpaces();}public void placeCards(){showPlaceCards();}public void randomizer(LinearLayout body){randomizerControls(body);}public void sceneWallpaper(){store.preferences.edit().putInt("wallpaper_source",0).apply();applySettings(false);showModes();}
+            public void setup(){showSetup(0);}public void home(){requestHome();}public void arrange(){desktop.arrange();toast("Desktop arranged");}public void recenter(){motion.recenter();toast("Tilt centered");}public void feed(){showNativeFeed();}public void reconnectFeed(){retryDiscover();}public void feedDetails(){showDiscoverDetails();}public String feedStatus(){return discover.status();}public void googleApp(){openGoogleFeed();}public void cards(){showCards("");}public void widgets(){showWidgets();}public void folder(){newFolder();}public void overview(){showDesktopOverview();}public void manage(){showDesktopManager();}public void autoSort(){showAutoSort();}public String desktop(boolean add){return editDesktop(add);}public void apps(){showStart();}public void about(){showAbout();}public void undoDesktopRestore(){readDesktopBackup(null,true); }public void backup(boolean restore){settingsDocument(restore);}public void restoreWidgets(){showRestoreWidgets();}public void photoWallpaper(){chooseWallpaperPhoto();}public void androidWallpaper(boolean live){chooseAndroidWallpaper(live);}public void createScene(){showSceneCreator();}public void importScene(){importScenePack();}public void exportScene(){exportAppliedScene();}public void removeScene(){MainActivity.this.removeScene();}public void dockSpaces(){showDockSpaces();}public void placeCards(){showPlaceCards();}public void randomizer(LinearLayout body){randomizerControls(body);}public void sceneWallpaper(){store.preferences.edit().putInt("wallpaper_source",0).apply();applySettings(false);showModes();}
             public Runnable presets(LinearLayout body){DesktopPresetControls controls=new DesktopPresetControls(MainActivity.this,settingsModel(),body,loader,handler,new DesktopPresetControls.Host(){public void beforeCapture(){desktop.savePositions();store.save();}public boolean widgetPending(){return pendingWidgetId>=0;}public void applied(){shortcuts.syncRemoved();if(settingsStudio!=null)settingsStudio.refreshPreview();}public void message(String text){toast(text);}});return controls::dispose;}
             public boolean openApp(String query){List<AppCatalog.Entry> matches=catalog.filter(query,false);if(matches.size()==1){launch(matches.get(0).key);return true;}if(matches.size()>1){showStart();appSearch.setText(query);toast("Choose an app from the matching shortcuts.");return true;}return false;}
         },page);p.addView(settingsStudio,new LinearLayout.LayoutParams(-1,0,1));
     }
     private void settingsDocument(boolean restore){
         if(pendingWidgetId>=0){toast("Finish placing the widget before making or restoring a backup.");return;}
-        Intent intent=new Intent(restore?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT).setType(restore?"*/*":"application/json").addCategory(Intent.CATEGORY_OPENABLE);
+        Intent intent=new Intent(restore?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT).setType(restore?"*/*":"application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE);
         if(!restore)intent.putExtra(Intent.EXTRA_TITLE,"Nth-Desktop-3D-Desktop.nth3dbackup");
         try{startActivityForResult(intent,restore?3072:3071);}catch(RuntimeException unavailable){toast("Android file picker unavailable.");}
     }
     private void settingsDocumentResult(int request,int result,Intent data){
         if(result!=RESULT_OK||data==null||data.getData()==null)return;android.net.Uri uri=data.getData();
-        if(request==3071){
-            final byte[] snapshot;
-            try{desktop.savePositions();store.save();org.json.JSONObject document=DesktopBackup.capture(this,settingsModel());new DesktopBackup.Prepared(document,settingsModel());snapshot=document.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);}catch(Exception error){toast("Could not prepare the desktop backup. Nothing was saved.");return;}
-            loader.execute(()->{try{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new java.io.IOException();out.write(snapshot);}byte[] check;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){check=WallpaperStore.read(in,DesktopBackup.MAX_BYTES);}if(!java.util.Arrays.equals(snapshot,check))throw new java.io.IOException("Backup verification failed");handler.post(()->{if(!destroyed)toast("Desktop backup saved and verified");});}catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not save and verify this backup. Choose another destination.");});}});return;
-        }
-        loader.execute(()->{try{byte[] bytes;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){bytes=WallpaperStore.read(in,DesktopBackup.MAX_BYTES);}org.json.JSONObject document=new org.json.JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
-            final boolean legacy="nth-desktop-3d-settings".equals(document.optString("format"));final DesktopBackup.Prepared desktopBackup;
-            if(legacy){DesktopBackup.validateSettings(document,settingsModel());desktopBackup=null;}else desktopBackup=new DesktopBackup.Prepared(document,settingsModel());
-            handler.post(()->{if(destroyed)return;if(restoreConfirmation!=null)restoreConfirmation.dismiss();String message=legacy?"This older file contains settings only. It has no folders, desktop shortcuts, notes or photo wallpaper to recover. Your current desktop contents will be kept.":desktopBackup.summary();
-                restoreConfirmation=new android.app.AlertDialog.Builder(this).setTitle(legacy?"Restore settings only?":"Restore desktop backup?").setMessage(message).setNegativeButton("Cancel",null).setPositiveButton(legacy?"Restore settings":"Restore desktop",(dialog,which)->{try{if(legacy)settingsModel().importSettings(document);else settingsModel().importDesktopBackup(this,desktopBackup);showSettings("backup");toast(legacy?"Settings restored. This file had no folders.":"Desktops and folders restored. Undo is available.");}catch(Exception error){toast("Could not restore this backup. Please try again.");}finally{restoreConfirmation=null;}}).create();restoreConfirmation.setOnDismissListener(dialog->{restoreConfirmation=null;});restoreConfirmation.show();});
-        }catch(Exception error){handler.post(()->{if(!destroyed)toast("This backup is invalid or incomplete. No desktop contents were replaced.");});}});
+        if(backupProgress!=null)return;
+        if(request==3072){readDesktopBackup(uri,false);return;}
+        if(request!=3071)return;
+        desktop.savePositions();store.save();
+        beginBackupWork("Saving desktop backup");
+        loader.execute(()->{
+            try(DesktopArchive snapshot=captureDesktop()){
+                java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new java.io.IOException("Destination unavailable");
+                    snapshot.write(new java.security.DigestOutputStream(out,digest));
+                }
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    StringBuilder expected=new StringBuilder();
+                    for(byte v:digest.digest())expected.append(String.format(java.util.Locale.ROOT,"%02x",v&255));
+                    if(!DesktopArchive.check(in).contentEquals(expected))throw new java.io.IOException("Backup verification failed");
+                }
+                finishBackupWork("Desktop backup saved and verified",null);
+            }catch(Exception error){backupFailed("Could not save and verify this backup.",error);}
+        });
+    }
+    private DesktopArchive captureDesktop()throws Exception {
+        sceneFiles.submit(()->{}).get(); // Finish queued scene-creator writes before reading the applied and draft files.
+        SettingsModel saved=RestoreJournal.model(this);
+        return DesktopArchive.capture(this,saved,DesktopBackup.capture(this,saved));
+    }
+    private void beginBackupWork(String title){
+        backupProgress=new AlertDialog.Builder(this).setMessage(title).setCancelable(false).create();
+        backupProgress.show();
+    }
+    private void finishBackupWork(String message,Runnable done){
+        handler.post(()->{
+            if(destroyed)return;
+            if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}
+            if(done!=null)done.run();
+            if(message!=null)toast(message);
+        });
+    }
+    private void backupFailed(String message,Exception error){
+        android.util.Log.w("NthBackup",message,error);
+        String reason=error.getMessage();
+        finishBackupWork(reason!=null&&reason.startsWith("Card photo ")?reason:message,null);
+    }
+    private void readDesktopBackup(Uri uri,boolean undoing){
+        if(backupProgress!=null)return;
+        beginBackupWork("Checking desktop backup");
+        loader.execute(()->{
+            try{
+                java.io.InputStream in=undoing?new java.io.FileInputStream(RestoreJournal.undo(this)):getContentResolver().openInputStream(uri);
+                DesktopArchive archive=DesktopArchive.read(this,RestoreJournal.model(this),in);
+                String message=undoing?"Restore the desktop, presets, conversations and card content you had before the last full restore?":archive.summary();
+                finishBackupWork(null,()->previewDesktopBackup(archive,message,undoing));
+            }catch(Exception error){backupFailed("This backup is invalid or incomplete. Your desktop was kept.",error);}
+        });
+    }
+    private void previewDesktopBackup(DesktopArchive archive,String message,boolean undoing){
+        if(restoreConfirmation!=null)restoreConfirmation.dismiss();
+        boolean settings=archive.legacySettings!=null;
+        boolean[] applying={false};
+        restoreConfirmation=new AlertDialog.Builder(this)
+            .setTitle(undoing?"Undo desktop restore?":settings?"Restore settings only?":"Restore desktop backup?")
+            .setMessage(message).setNegativeButton("Cancel",null)
+            .setPositiveButton(settings?"Restore settings":"Restore desktop",(d,w)->{
+                if(archive.full()){
+                    applying[0]=true;
+                    restoreFullDesktop(archive,undoing);
+                }else try{
+                    if(settings)settingsModel().importSettings(archive.legacySettings);
+                    else settingsModel().importDesktopBackup(this,archive.desktop);
+                    showSettings("backup");toast(settings?"Settings restored":"Desktops and folders restored");
+                }catch(Exception error){toast("Could not restore this backup.");}
+            }).create();
+        restoreConfirmation.setOnDismissListener(d->{restoreConfirmation=null;if(!applying[0])archive.close();});
+        restoreConfirmation.show();
+    }
+    private void restoreFullDesktop(DesktopArchive archive,boolean undoing){
+        desktop.savePositions();store.save();
+        fullRestoreRunning=true;
+        beginBackupWork("Restoring desktop");
+        loader.execute(()->{
+            String message;
+            try(DesktopArchive next=archive;DesktopArchive before=captureDesktop()){
+                RestoreJournal.restore(this,next,before,undoing);
+                message=undoing?"Previous desktop restored":"Desktop restored. Undo is available.";
+            }catch(Exception error){
+                android.util.Log.w("NthBackup","Restore failed",error);
+                message="Could not complete the restore. Check available storage and retry.";
+            }
+            finishBackupWork(message,()->{
+                fullRestoreRunning=false;store.reload();shortcuts.clearIconCache();settingsModel=null;layeredStamp=-1;
+                applySettings(true);showSettings("backup");
+            });
+        });
     }
     @Override public boolean startItemDrag(View tile,LauncherStore.Item item){return drawerDrags.beginDesktop(tile,item);}
     @Override public boolean startSizedDrag(View tile,LauncherStore.Item item,float x,float y){return drawerDrags.beginDesktop(tile,item,x,y);}
