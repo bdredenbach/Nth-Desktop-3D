@@ -16,7 +16,7 @@ public final class DesktopGrid {
     }
     public static Cell find(List<Cell> cells,String id){for(Cell c:cells)if(c.id.equals(id))return c;return null;}
     public static boolean fits(Cell cell,int columns,int rows){return cell.w>0&&cell.h>0&&cell.x>=0&&cell.y>=0&&cell.x+cell.w<=columns&&cell.y+cell.h<=rows;}
-    private static boolean free(Cell candidate,List<Cell> placed,int columns,int rows){
+    static boolean free(Cell candidate,List<Cell> placed,int columns,int rows){
         if(!fits(candidate,columns,rows))return false;
         for(Cell other:placed)if(candidate.overlaps(other))return false;
         return true;
