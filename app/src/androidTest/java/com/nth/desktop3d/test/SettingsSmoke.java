@@ -30,7 +30,19 @@ final class SettingsSmoke {
     SettingsSmoke(Instrumentation i,MainActivity a,String out){instrumentation=i;activity=a;outputDirectory=out;}
     MainActivity run()throws Exception{
         invoke("showSettings");
-        final org.json.JSONObject initial=exportCurrentSettings();await(()->studio()!=null,"Settings did not open");capture("settings-categories");
+        final org.json.JSONObject initial=exportCurrentSettings();await(()->studio()!=null,"Settings did not open");
+        checkSettingsHeader();
+        check(control("Settings")==null,"Root settings repeated its title");
+        click("All settings menu");
+        android.app.AlertDialog area=(android.app.AlertDialog)field(activity,"areaMenu");
+        View ask=findIn(area.getWindow().getDecorView(),v->v instanceof TextView&&"Ask Nth Nota AI".contentEquals(((TextView)v).getText()));
+        check(ask!=null,"Contextual settings omitted Ask Nth Nota AI");
+        main(ask::performClick);
+        await(()->control("Message Nth Nota AI")!=null,"Contextual shortcut did not open chat");
+        check(control("Ask Nth Nota AI")==null,"Settings shortcut remained over chat");
+        main(()->activity.onBackPressed());
+        await(()->control("All settings menu")!=null,"Settings header did not return from chat");
+        capture("settings-categories");
         click("Home screen");await(()->find(v->v instanceof SeekBar&&android.text.TextUtils.equals("Desktop icon size",v.getContentDescription()))!=null,"Home controls missing");
         setProgress("Desktop icon size",10);check(prefs().getInt("icon_size",0)==120,"Native icon control did not save 120 percent");capture("settings-live-home-preview");
         View preview=find(v->v.getClass().getSimpleName().equals("SettingsPreview"));check(preview!=null,"Live preview missing");
@@ -38,20 +50,21 @@ final class SettingsSmoke {
         AtomicReference<Float> rotation=new AtomicReference<>(0f);main(()->rotation.set(preview.getRotationY()));check(Math.abs(rotation.get())>1,"Preview drag did not rotate its 3D plane");pointer(time,MotionEvent.ACTION_UP,position[0]+preview.getWidth()/2f+55,position[1]+preview.getHeight()/2f);idle(400);
         Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(MainActivity.class.getName(),null,false);main(()->activity.recreate());activity=(MainActivity)monitor.waitForActivityWithTimeout(25000);instrumentation.removeMonitor(monitor);check(activity!=null,"Settings recreation timed out");await(()->studio()!=null,"Settings page was lost on recreation");check(prefs().getInt("icon_size",0)==120,"Settings were lost on recreation");
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);capture("settings-landscape");rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        click("Ask AI");command("set grid to five columns");check(prefs().getInt("grid_columns",0)==5,"Nth Nota command did not change the grid");command("undo");check(prefs().getInt("grid_columns",0)==4,"Undo did not restore the grid");
+        checkSettingsHeader();
+        click("Ask Nth Nota AI");command("set grid to five columns");check(prefs().getInt("grid_columns",0)==5,"Nth Nota command did not change the grid");command("undo");check(prefs().getInt("grid_columns",0)==4,"Undo did not restore the grid");
         command("set grid to 99 columns");check(prefs().getInt("grid_columns",0)==4,"Out-of-range command mutated the grid");
         command("show folder settings");await(()->find(v->v instanceof SeekBar&&android.text.TextUtils.equals("Folder columns",v.getContentDescription()))!=null,"Nota did not navigate to folder settings");capture("settings-folder-preview");
         main(()->activity.onBackPressed());main(()->{EditText search=(EditText)find(v->v instanceof EditText&&android.text.TextUtils.equals("Search settings",v.getContentDescription()));search.setText("opacity");});idle(350);click("Opacity over content");setProgress("Opacity over content",8);check(prefs().getInt("glass_strength",0)==60,"Opacity control was not connected");
         await(()->activityPanel().getBackground().getClass().getSimpleName().equals("AdaptiveMenuDrawable"),"Adaptive material missing");idle(1200);
         main(()->{View panel=activityPanel();Bitmap bitmap=Bitmap.createBitmap(panel.getWidth(),panel.getHeight(),Bitmap.Config.ARGB_8888);panel.getBackground().draw(new Canvas(bitmap));int[] data=new int[bitmap.getWidth()*bitmap.getHeight()];bitmap.getPixels(data,0,bitmap.getWidth(),0,0,bitmap.getWidth(),bitmap.getHeight());int clear=0,dark=0,soft=0;for(int pixel:data){int alpha=pixel>>>24;if(alpha==0)clear++;if(alpha>100)dark++;if(alpha>5&&alpha<100)soft++;}bitmap.recycle();check(clear>0&&dark>0&&soft>0,"Menu background did not contain transparent, opaque and feathered regions");});capture("adaptive-menu-gradient");
         Switch adaptive=(Switch)find(v->v instanceof Switch&&"Fading menu backgrounds".contentEquals(((Switch)v).getText()));check(adaptive!=null,"Fading glass switch missing");scrollTo(adaptive);tap(adaptive);idle(300);check(!activityPanel().getBackground().getClass().getSimpleName().equals("AdaptiveMenuDrawable"),"Disabling adaptive backgrounds had no effect");tap(adaptive);idle(350);
-        click("Ask AI");command("turn off tilt");check(!new LauncherStore(instrumentation.getTargetContext()).tilt,"Nota tilt command did not persist");command("undo");check(new LauncherStore(instrumentation.getTargetContext()).tilt,"Nota undo did not restore tilt");capture("nth-nota-settings-assistant");
+        click("Ask Nth Nota AI");command("turn off tilt");check(!new LauncherStore(instrumentation.getTargetContext()).tilt,"Nota tilt command did not persist");command("undo");check(new LauncherStore(instrumentation.getTargetContext()).tilt,"Nota undo did not restore tilt");capture("nth-nota-settings-assistant");
         // Exercise the Android document result contract and real bytes, without depending on picker UI text.
         main(()->activity.onBackPressed());click("Backup & restore");
         java.io.File file=new java.io.File(instrumentation.getTargetContext().getExternalFilesDir(null),"desktop-smoke.nth3dbackup");
         monitor=instrumentation.addMonitor(documentFilter(Intent.ACTION_CREATE_DOCUMENT),new Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(android.net.Uri.fromFile(file))),true);
         click("Export desktop backup");await(()->file.length()>100&&field(activity,"backupProgress")==null,"Backup export did not finish");instrumentation.removeMonitor(monitor);check(file.isFile()&&file.length()>100,"Settings document was not written");
-        click("Ask AI");command("set grid to six columns");check(prefs().getInt("grid_columns",0)==6,"Restore setup command failed");main(()->activity.onBackPressed());click("Backup & restore");
+        click("Ask Nth Nota AI");command("set grid to six columns");check(prefs().getInt("grid_columns",0)==6,"Restore setup command failed");main(()->activity.onBackPressed());click("Backup & restore");
         monitor=instrumentation.addMonitor(documentFilter(Intent.ACTION_OPEN_DOCUMENT),new Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(android.net.Uri.fromFile(file))),true);
         click("Restore backup");await(()->field(activity,"restoreConfirmation")!=null,"Restore preview missing");main(()->((android.app.AlertDialog)field(activity,"restoreConfirmation")).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick());await(()->field(activity,"backupProgress")==null,"Full restore did not finish");instrumentation.removeMonitor(monitor);check(prefs().getInt("grid_columns",0)==4,"Settings document did not restore the grid");
         check(prefs().getString("note","").contains("3D persistence"),"Settings restore replaced saved notes");capture("settings-backup-restored");
@@ -65,9 +78,16 @@ final class SettingsSmoke {
     private Object studio(){return field(activity,"settingsStudio");}private View activityPanel(){return (View)field(activity,"panel");}
     private void command(String text){main(()->{EditText question=(EditText)find(v->v instanceof EditText&&android.text.TextUtils.equals("Message Nth Nota AI",v.getContentDescription()));check(question!=null,"Nota input missing");question.setText(text);});click("Send to Nth Nota AI");idle(350);}
     private void setProgress(String label,int step){SeekBar view=(SeekBar)find(v->v instanceof SeekBar&&android.text.TextUtils.equals(label,v.getContentDescription()));check(view!=null,"Slider missing: "+label);scrollTo(view);main(()->{Bundle args=new Bundle();args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,step);check(view.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),args),"Accessible slider action failed");});idle(350);}
+    private void checkSettingsHeader(){
+        View ask=control("Ask Nth Nota AI");
+        View menu=(View)field(activity,"areaButton");
+        check(ask!=null && ask.getParent()==menu.getParent(),"Nota shortcut is outside the settings header");
+        ViewGroup header=(ViewGroup)menu.getParent();
+        check(header.indexOfChild(ask)==header.indexOfChild(menu)-1,"Nota shortcut is not next to the settings menu");
+    }
     private View control(String text){return find(v->android.text.TextUtils.equals(text,v.getContentDescription())||(v instanceof TextView&&text.contentEquals(((TextView)v).getText())));}
     private void click(String text){await(()->{View view=control(text);return view!=null&&view.isAttachedToWindow()&&view.getWidth()>0&&view.getHeight()>0;},"Settings control missing or not laid out: "+text);AtomicReference<View> target=new AtomicReference<>();main(()->target.set(control(text)));View view=target.get();check(view!=null,"Settings control disappeared: "+text);scrollTo(view);tap(view);idle(350);}
-    private void rotate(int orientation){main(()->activity.setRequestedOrientation(orientation));await(()->{View root=activity.getWindow().getDecorView();boolean landscape=orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;return (root.getWidth()>root.getHeight())==landscape&&activity.getResources().getConfiguration().orientation==(landscape?android.content.res.Configuration.ORIENTATION_LANDSCAPE:android.content.res.Configuration.ORIENTATION_PORTRAIT)&&studio()!=null&&control("Ask AI")!=null;},"Settings were lost after rotation");idle(400);}
+    private void rotate(int orientation){main(()->activity.setRequestedOrientation(orientation));await(()->{View root=activity.getWindow().getDecorView();boolean landscape=orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;return (root.getWidth()>root.getHeight())==landscape&&activity.getResources().getConfiguration().orientation==(landscape?android.content.res.Configuration.ORIENTATION_LANDSCAPE:android.content.res.Configuration.ORIENTATION_PORTRAIT)&&studio()!=null&&control("Ask Nth Nota AI")!=null;},"Settings were lost after rotation");idle(400);}
     private void scrollTo(View view){main(()->view.requestRectangleOnScreen(new Rect(0,0,Math.max(1,view.getWidth()),Math.max(1,view.getHeight())),true));idle(250);}
     private int[] position(View view){AtomicReference<int[]> result=new AtomicReference<>();main(()->{int[] p=new int[2];view.getLocationOnScreen(p);result.set(p);});return result.get();}
     private void tap(View view){int[] p=position(view);long t=SystemClock.uptimeMillis();pointer(t,MotionEvent.ACTION_DOWN,p[0]+view.getWidth()/2f,p[1]+view.getHeight()/2f);pointer(t,MotionEvent.ACTION_UP,p[0]+view.getWidth()/2f,p[1]+view.getHeight()/2f);}
