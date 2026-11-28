@@ -23,7 +23,7 @@ public final class Nota096Smoke extends Trial093Support {
     public Nota096Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
     public void run()throws Exception{
         snapshot();SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);String original=saved.getString("document","");boolean cloud=store.preferences.getBoolean("cloud_ai",false);String draft=store.preferences.getString("nota_draft","");
-        try{storage();engine();clarification();ui();autoScroll();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
+        try{storage();engine();welcomeStarters();clarification();ui();autoScroll();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
     }
     private void storage()throws Exception{
         NotaConversation saved=new NotaConversation("");String first=saved.current().id;
@@ -39,9 +39,9 @@ public final class Nota096Smoke extends Trial093Support {
         check(new NotaConversation("invalid").current()!=null,"Corrupt local data crashed the chat");
     }
     private static final class Fake implements LiveQuestions.Transport {
-        int gets,posts;boolean legacy,block;String payload="",endpoint="";final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
+        int gets,posts;boolean legacy,block,rateLimited;String payload="",endpoint="";final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
         public String get(String url)throws Exception{gets++;if(legacy)throw new java.io.IOException("Old gateway");return "{\"chatVersion\":1,\"webSearch\":true}";}
-        public String post(String url,String json)throws Exception{posts++;payload=json;endpoint=url;if(block){entered.countDown();released.await(8,TimeUnit.SECONDS);}return legacy?"{\"text\":\"A simpler explanation.\"}":"{\"text\":\"Light bends and reflects in water droplets.\",\"searched\":true,\"sources\":[{\"title\":\"Rainbow science\",\"url\":\"https://science.example/rainbow\",\"detail\":\"Retrieved source\"},{\"title\":\"Unsafe\",\"url\":\"javascript:alert(1)\"}]}";}
+        public String post(String url,String json)throws Exception{posts++;payload=json;endpoint=url;if(rateLimited)throw new java.io.IOException("HTTP 429");if(block){entered.countDown();released.await(8,TimeUnit.SECONDS);}return legacy?"{\"text\":\"A simpler explanation.\"}":"{\"text\":\"Light bends and reflects in water droplets.\",\"searched\":true,\"sources\":[{\"title\":\"Rainbow science\",\"url\":\"https://science.example/rainbow\",\"detail\":\"Retrieved source\"},{\"title\":\"Unsafe\",\"url\":\"javascript:alert(1)\"}]}";}
         public void cancel(){released.countDown();}
     }
     private void engine()throws Exception{
@@ -54,6 +54,42 @@ public final class Nota096Smoke extends Trial093Support {
     private NotaSettingsClient inject(SettingsStudio studio,Fake fake){NotaSettingsClient old=(NotaSettingsClient)field(studio,"cloud");main(old::close);NotaSettingsClient client=new NotaSettingsClient(store.preferences,studio::pause,allowed->fake,CLOCK);main(()->set(studio,"cloud",client));return client;}
     private NotaChatView chat(){Object studio=field(activity,"settingsStudio");return studio==null?null:(NotaChatView)field(studio,"chat");}
     private void send(String text){main(()->{chat().question.setText(text);chat().send.performClick();});}
+    private void welcomeStarters() throws Exception {
+        SharedPreferences saved = activity.getSharedPreferences("nota_conversations", 0);
+        main(() -> call(activity, "showSettings", "nota"));
+        Fake fake = new Fake();
+        inject((SettingsStudio) field(activity, "settingsStudio"), fake);
+        for (String route : new String[]{"offline", "online", "rate limited"}) {
+            boolean online = !route.equals("offline");
+            boolean generated = route.equals("online");
+            main(() -> { model.set("cloud_ai", online ? 1 : 0); chat().syncCloud(); });
+            fake.rateLimited = route.equals("rate limited");
+            for (NotaStarter starter : NotaStarter.values()) {
+                int postsBefore = fake.posts;
+                main(() -> {
+                    chat().newChat();
+                    View card = chat().findViewWithTag("nota-prompt:" + starter.ordinal());
+                    check(card != null && card.performClick(), "Missing card " + starter.title);
+                    check(starter.question.contentEquals(chat().question.getText()), "Incorrect draft for " + starter.title);
+                    chat().send.performClick();
+                });
+                await(() -> !chat().busy(), "Starter did not finish: " + starter.title);
+                NotaConversation.Chat current = new NotaConversation(saved.getString("document", "")).current();
+                check(current.turns.size() == 1, "Starter did not produce exactly one reply");
+                NotaConversation.Turn turn = current.turns.get(0);
+                check(turn.question.equals(starter.question) && turn.cloud == generated, "Wrong history for " + route);
+                String expected = generated ? "Light bends and reflects in water droplets." : starter.builtIn(model).text;
+                check(turn.answer.text.equals(expected) && chat().answer.getText().length() > 0, "Wrong reply for " + starter.title);
+                if (!generated) check(turn.answer.kind.equals("Built-in answer"), "Missing on-device attribution");
+                check(fake.posts - postsBefore == (online ? 1 : 0), "Unexpected request count for " + route);
+                if (online) {
+                    JSONObject payload = new JSONObject(fake.payload);
+                    check(payload.has("launcherContext") == (starter == NotaStarter.DESKTOP), "Wrong launcher context");
+                } else check(fake.gets == 0, "A cloud-off card contacted the gateway");
+            }
+        }
+        main(() -> call(activity, "closePanel"));
+    }
     public void clarification()throws Exception{
         SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
         String original=saved.getString("document",null);

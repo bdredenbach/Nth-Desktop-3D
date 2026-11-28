@@ -29,6 +29,7 @@ final class LiveQuestionPolicy {
         return words(question).matches(".*\\b(score|scores|weather|forecast|price|prices|news|headlines|schedule|opponent|playing)\\b.*") || nextGame(question);
     }
     static boolean settings(String question, String context) {
+        if (NotaStarter.find(question) == NotaStarter.DESKTOP) return true;
         String q = words(question);
         if (q.matches(".*\\b(launcher|nth desktop|setting|settings|tilt|parallax|dock|scene lighting|icon shape|folder shape|home screen|desktop transition)\\b.*")) return true;
         for (String line : context.split("\n")) {

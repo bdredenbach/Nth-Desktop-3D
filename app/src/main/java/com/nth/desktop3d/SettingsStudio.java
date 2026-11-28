@@ -247,7 +247,10 @@ final class SettingsStudio extends LinearLayout {
         if(command!=null){if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);setChatSetting(command.id,value);}preview.refresh();return;}
         if(text.toLowerCase(Locale.ROOT).startsWith("open ")&&host.openApp(text.substring(5).trim())){reply("Opened "+text.substring(5).trim()+".");return;}
         if(text.matches("(?i)(help|help me|settings|change settings|change something|what can you do|i need help)[.!?]*")){reply("I can explain things, help you write or plan, and work with your launcher. Try a question, or a direct command such as “turn off tilt”. Enable Cloud questions for conversations; local commands work on this device.");return;}
-        if(model.value("cloud_ai")==0){for(SettingsModel.Spec spec:model.specs.values())if(text.toLowerCase(Locale.ROOT).contains(spec.title.toLowerCase(Locale.ROOT))){reply(spec.title+": "+spec.value()+". "+spec.help);return;}reply("Cloud questions are off. Turn on the switch below to chat with Nth Nota AI. You can still open apps and change launcher settings with local commands.");return;}
+        if(model.value("cloud_ai")==0){
+            NotaStarter starter=NotaStarter.find(text);
+            if(starter!=null){chat.finish(starter.builtIn(model),false);syncChat();return;}
+            for(SettingsModel.Spec spec:model.specs.values())if(text.toLowerCase(Locale.ROOT).contains(spec.title.toLowerCase(Locale.ROOT))){reply(spec.title+": "+spec.value()+". "+spec.help);return;}reply("Cloud questions are off. Turn on the switch below to chat with Nth Nota AI. You can still open apps and change launcher settings with local commands.");return;}
         String weatherCity=CurrentWeather.cityInQuestion(text);
         if(weatherCity!=null) {
             weather=new NotaWeather((android.app.Activity)getContext(),model.store.preferences,chat,cloud,answer->{
@@ -260,7 +263,19 @@ final class SettingsStudio extends LinearLayout {
         askCloud(text,history,searchAlways);
     }
     private void askCloud(String text,org.json.JSONArray history,boolean searchAlways){
-        chat.progress("Thinking about your question");cloud.ask(text,model.context(),history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{if(chat!=null){chat.finish(result,!result.searchFallback);syncChat();}});
+        NotaStarter starter=NotaStarter.find(text);
+        String context=starter==NotaStarter.DESKTOP
+                ?"Reduced motion: "+model.specs.get("reduced_motion").value()+"\nTilt parallax: "+model.specs.get("tilt").value()+"\nMotion intensity: "+model.specs.get("motion").value()
+                :model.context();
+        chat.progress("Thinking about your question");
+        cloud.ask(text,context,history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{
+            if(chat==null)return;
+            if(starter!=null && result.searchFallback)
+                chat.finish(starter.builtIn(model),false);
+            else
+                chat.finish(result,!result.searchFallback);
+            syncChat();
+        });
     }
     private void showChatMenu(){
         String[] choices={"New conversation","Recent conversations","Command examples","Undo last setting change","Cloud questions settings","Delete this conversation","Launcher settings"};
