@@ -294,7 +294,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
 
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(drawerDrags!=null)drawerDrags.cancel();int setup=setupGuide==null?-1:setupGuide.step();String page=settingsStudio==null?null:settingsStudio.page();boolean cards=cardsView!=null,managing=desktopManager!=null,composing=sceneComposer!=null;Bundle feedState=nativeFeed==null?null:nativeFeed.state();closePanel();if(discover!=null)discover.configurationChanged();motion.recenter();clock.setTextSize(compact()?30:54);desktop.rebuild();root.requestApplyInsets();if(composing)handler.post(this::showSceneCreator);else if(setup>=0)handler.post(()->showSetup(setup));else if(managing)handler.post(this::showDesktopManager);else if(page!=null)handler.post(()->showSettings(page));else if(cards)handler.post(()->showCards(cardsQuery));else if(feedState!=null)handler.post(()->{showNativeFeed();nativeFeed.restore(feedState);});}
     @Override protected void onSaveInstanceState(Bundle state){if(sceneComposer!=null){sceneComposer.persistNow();state.putBoolean("scene_creator",true);}if(setupGuide!=null)state.putInt("setup_step",setupGuide.step());if(desktopManager!=null)state.putBoolean("desktop_manager",true);if(settingsStudio!=null)state.putString("settings_page",settingsStudio.page());if(nativeFeed!=null)state.putBundle("native_feed",nativeFeed.state());super.onSaveInstanceState(state);}
-    @Override public void onBackPressed(){if(setupGuide!=null){setupGuide.back();return;}if(sceneComposer!=null&&sceneComposer.step()>0){sceneComposer.step(sceneComposer.step()-1);return;}if(desktopManager!=null&&desktopManager.cancelDrag())return;if(drawerDrags!=null&&drawerDrags.active()){drawerDrags.cancel();return;}if(discover!=null&&discover.close())return;if(settingsStudio!=null&&settingsStudio.back())return;if(nativeFeed!=null&&nativeFeed.back())return;if(overlay!=null)requestClosePanel();else if(store.page!=store.homePage()){store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}
+    @Override public void onBackPressed(){if(inSetupHelp()){returnToSetup();return;}if(setupGuide!=null){setupGuide.back();return;}if(sceneComposer!=null&&sceneComposer.step()>0){sceneComposer.step(sceneComposer.step()-1);return;}if(desktopManager!=null&&desktopManager.cancelDrag())return;if(drawerDrags!=null&&drawerDrags.active()){drawerDrags.cancel();return;}if(discover!=null&&discover.close())return;if(settingsStudio!=null&&settingsStudio.back())return;if(nativeFeed!=null&&nativeFeed.back())return;if(overlay!=null)requestClosePanel();else if(store.page!=store.homePage()){store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}
     @Override public int displayRotation(){return getWindowManager().getDefaultDisplay().getRotation();}
     @Override public void onTilt(float x,float y){if(Math.abs(x-currentX)>.002f||Math.abs(y-currentY)>.002f)sceneDirty=true;currentX=x;currentY=y;if(scene!=null)scene.tilt(x,y);if(wallpaper!=null)wallpaper.tilt(x,y);if(layeredWallpaper!=null&&layeredWallpaper.getVisibility()==View.VISIBLE)layeredWallpaper.tilt(x,y);if(sceneComposer!=null)sceneComposer.tilt(x,y);if(desktop!=null)desktop.tilt(x,y);if(settingsStudio!=null)settingsStudio.tilt(x,y);if(desktopManager!=null)desktopManager.tilt(x,y);if(cardsView!=null)cardsView.tilt(x,y);if(nativeFeed!=null)nativeFeed.tilt(x,y);}
     private void applySettings(boolean rebuild){
@@ -328,7 +328,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void wallpaperPhotoResult(int result,Intent data){if(result!=RESULT_OK||data==null||data.getData()==null)return;android.net.Uri uri=data.getData();loader.execute(()->{try{WallpaperStore.importPhoto(this,uri);store.preferences.edit().putInt("wallpaper_source",1).apply();handler.post(()->{if(!destroyed){applySettings(false);showSettings("wallpaper");toast("Wallpaper saved");}});}catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not use that image. Choose another photo.");});}});}
     private void chooseAndroidWallpaper(boolean live){
         if(!live){launchAndroidWallpaper(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER),"Android wallpapers"));return;}
-        LinearLayout body=scrollBody(openPanel("Live wallpapers"));
+        LinearLayout body=scrollBody(openSettingsPanel("Live wallpapers"));
         java.util.List<android.content.pm.ResolveInfo> services=getPackageManager().queryIntentServices(new Intent(android.service.wallpaper.WallpaperService.SERVICE_INTERFACE),android.content.pm.PackageManager.GET_META_DATA);
         int count=0;for(android.content.pm.ResolveInfo result:services){android.content.pm.ServiceInfo info=result.serviceInfo;if(info==null||!info.enabled||!info.exported||!"android.permission.BIND_WALLPAPER".equals(info.permission))continue;
             android.content.ComponentName component=new android.content.ComponentName(info.packageName,info.name);String label=String.valueOf(result.loadLabel(getPackageManager()));action(body,label,()->launchAndroidWallpaper(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,component)));count++;
@@ -346,7 +346,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void showSceneCreator(){
         if(sceneComposer!=null)return;
         sceneFiles.execute(()->{try{LayeredScene.Document saved;try{saved=LayeredScene.read(this,true);}catch(Exception invalid){saved=null;}if(saved==null)try{saved=LayeredScene.read(this,false);}catch(Exception invalid){saved=null;}if(saved==null){saved=new LayeredScene.Document();saved.background=WallpaperStore.bytes(this);saved.fit=store.preferences.getInt("wallpaper_fit",0);}LayeredScene.Document draft=saved;
-            handler.post(()->{if(destroyed||sceneComposer!=null)return;LinearLayout body=openPanel("Scene creator");sceneComposer=new SceneComposer(this,draft,new SceneComposer.Host(){
+            handler.post(()->{if(destroyed||sceneComposer!=null)return;LinearLayout body=openSettingsPanel("Scene creator");sceneComposer=new SceneComposer(this,draft,new SceneComposer.Host(){
                 public void pick(boolean object){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),object?3081:3080);}catch(RuntimeException unavailable){toast("Gallery picker unavailable.");}}
                 public void saveDraft(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,snapshot,true);}catch(Exception error){handler.post(()->{if(!destroyed)toast("Scene draft could not be saved. Try a smaller image.");});}});}
                 public void apply(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);SceneComposer editor=sceneComposer;sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,snapshot,false);LayeredScene.write(MainActivity.this,null,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(destroyed)return;store.preferences.edit().putInt("wallpaper_source",3).apply();layeredStamp=-1;applySettings(false);if(sceneComposer==editor){onPanelClose=null;closePanel();}toast("Your layered scene is applied");});}catch(Exception error){handler.post(()->{if(!destroyed){if(sceneComposer==editor)editor.failed();toast("Could not save this scene. Try fewer or smaller images.");}});}});}
@@ -406,6 +406,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private boolean folderMotionAllowed(){return !store.reducedMotion&&!systemReduced&&!powerSave&&android.animation.ValueAnimator.areAnimatorsEnabled();}
     private void stopFolderMotion(){if(folderMotion!=null){FolderMotion previous=folderMotion;folderMotion=null;physicalFolderId=null;previous.dispose();}}
     private void requestClosePanel(){
+        if(inSetupHelp()){returnToSetup();return;}
         if(folderMotion!=null&&folderMotionAllowed()){FolderMotion current=folderMotion;current.close(findFolderTile(root,physicalFolderId),()->{if(folderMotion==current)closePanel();});return;}closePanel();
     }
     private IconTile findFolderTile(View view,String id){
@@ -419,21 +420,25 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(overlay!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(overlay.getWindowToken(),0);root.removeView(overlay);overlay=null;panel=null;}
         desktop.setModal(false);desktop.setAlpha(1);startButton.setSelected(false);restoreDesktopMotion();scene.requestRender();
     }
+    private LinearLayout openSettingsPanel(String title){return openSettingsPanel(title,false);}
+    private LinearLayout openSettingsPanel(String title,boolean flyout){
+        return openPanel(title,flyout,crystal.menuAnimation(),null,()->{
+            if(settingsStudio!=null)settingsStudio.showPage("nota");
+            else showSettings("nota");
+        });
+    }
     private LinearLayout openPanel(String title){return openPanel(title,false);}
     private LinearLayout openPanel(String title,boolean flyout){return openPanel(title,flyout,crystal.menuAnimation());}
-    private LinearLayout openPanel(String title,boolean flyout,int animation){return openPanel(title,flyout,animation,null);}
-    private LinearLayout openPanel(String title,boolean flyout,int animation,View headerControl){
+    private LinearLayout openPanel(String title,boolean flyout,int animation){return openPanel(title,flyout,animation,null,null);}
+    private LinearLayout openPanel(String title,boolean flyout,int animation,View headerControl,Runnable askNota){
         closePanel();desktop.setModal(true);startButton.setSelected(true);panelKind=2;
         flyoutPanel=flyout;
         overlay=new FrameLayout(this);overlay.setBackgroundColor(flyout?0x00000000:0xAA030A17);overlay.setOnClickListener(v->{if(setupGuide==null)requestClosePanel();});root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         panel=Ui.column(this);panel.setBackground(flyout?new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT):Ui.satin(this,0xE3335C76,0xF20B1A30,26));panel.setClipChildren(false);panel.setClipToPadding(false);panel.setElevation(flyout?0:dp(34));panel.setPadding(dp(flyout?12:20),dp(12),dp(flyout?12:20),dp(16));panel.setOnClickListener(v->{});panel.setCameraDistance(dp(2400));
         overlay.addView(panel);layoutPanel();applyCrystalAppearance();
         LinearLayout heading=Ui.row(this);
-        if(headerControl==null){
-            TextView label=Ui.text(this,title,20,Ui.TEXT);
-            label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        }else heading.addView(headerControl,new LinearLayout.LayoutParams(0,dp(50),1));
+        if(headerControl==null)Ui.addPanelTitle(heading,title,askNota);
+        else heading.addView(headerControl,new LinearLayout.LayoutParams(0,dp(50),1));
         heading.setMinimumHeight(dp(46));
         areaButton=Ui.quiet(this,"⋮",this::showAreaSettings);areaButton.setTextSize(25);heading.addView(areaButton,new LinearLayout.LayoutParams(dp(46),dp(46)));setPanelArea(AreaSettingsMenu.area(title));
         Button close=Ui.icon(this,"close","Close "+title,this::requestClosePanel);heading.addView(close,new LinearLayout.LayoutParams(dp(46),dp(46)));if(title.equals("Setup & permissions"))close.setVisibility(View.GONE);
@@ -593,7 +598,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
 
     private void showAutoSort(){
         FolderSorter plan=new FolderSorter(new ArrayList<>(catalog.entries));
-        LinearLayout body=scrollBody(openPanel("Auto pick and sort"));
+        LinearLayout body=scrollBody(openSettingsPanel("Auto pick and sort"));
         FittedGrid fit=desktop.sortedLayout(plan.folders.size());int pages=(plan.folders.size()+fit.capacity-1)/fit.capacity;paragraph(body,"Sort "+plan.appCount+" shortcuts into twenty category folders. The grid fits the desktop above your dock, using "+pages+(pages==1?" new desktop.":" new desktops.")+" Some category guesses may need manual changes. Your existing screens stay in place.");
         View preview=plan.preview(this,catalog,desktop::sortedLayout,desktop.getWidth(),desktop.getHeight());preview.setContentDescription("Category folder arrangement preview");body.addView(preview,new LinearLayout.LayoutParams(-1,dp(420)));
         action(body,"Create sorted desktop",()->{if(plan.apply(store,this,desktop::sortedLayout)<0){toast("All 24 desktops are in use.");return;}closePanel();desktop.rebuild();pageChanged();toast("Sorted desktop added. Undo is in Auto pick and sort.");});
@@ -612,7 +617,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         search.setContentDescription("Search installed apps");
         search.setBackground(Ui.surface(0xFF0B172B,14,this));
         search.setPadding(dp(10),0,dp(8),0);
-        LinearLayout p=openPanel("App drawer",false,crystal.menuAnimation(),search);
+        LinearLayout p=openPanel("App drawer",false,crystal.menuAnimation(),search,null);
         // Each scrolling pane stops at its own edge, directly below the fixed search header.
         p.setClipChildren(true);
         panelKind=1;
@@ -808,7 +813,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         action(body,"Feed preferences",()->showSettings("feed"));
     }
     private void showDiscoverDetails(){
-        String report=discover.report();LinearLayout body=scrollBody(openPanel("Discover connection"));
+        String report=discover.report();LinearLayout body=scrollBody(openSettingsPanel("Discover connection"));
         paragraph(body,"This report stays on this phone. Copy it after an unsuccessful attempt so we can identify the connection stage. It contains app/build versions and connection events; no Google account or news history.");
         action(body,"Test Google Discover",this::retryDiscover);action(body,"Copy connection report",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Nth Discover connection",report));toast("Connection report copied");});action(body,"Google app info",this::googleAppInfo);TextView details=Ui.text(this,report,13,Ui.TEXT);details.setTextIsSelectable(true);body.addView(details,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -837,7 +842,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public void backgroundMenu(){showDesktopManager();}
     private void showDesktopManager(){
         if(pendingWidgetId>=0){toast("Finish placing the widget first.");return;}
-        desktop.savePositions();LinearLayout p=openPanel("Manage desktops");
+        desktop.savePositions();LinearLayout p=openSettingsPanel("Manage desktops");
         desktopManager=new DesktopManagerView(this,store,catalog,new DesktopManagerView.Host(){
             public void open(int page){store.page=page;store.save();closePanel();desktop.rebuild();pageChanged();}
             public void changed(){desktop.rebuild();pageChanged();}
@@ -845,7 +850,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         });desktop.setAlpha(0);p.addView(desktopManager,new LinearLayout.LayoutParams(-1,0,1));
     }
     private void showDesktopActions(){
-        LinearLayout body=scrollBody(openPanel("Desktop settings",true));
+        LinearLayout body=scrollBody(openSettingsPanel("Desktop settings",true));
         action(body,"Manage desktops",this::showDesktopManager);
         action(body,"3D settings",this::showSettings);
         action(body,"Scene studio",this::showModes);action(body,"Shuffle 3D scene now",()->shuffleScene(true));
@@ -865,7 +870,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         LinearLayout widgets=openPanel("Widgets");action(widgets,"Add Crystal Card",this::showPlaceCards);new WidgetPicker(this,widgets,desktop,this::chooseWidget);
     }
     private void showRestoreWidgets(){
-        LinearLayout body=scrollBody(openPanel("Restore widgets"));try{org.json.JSONArray pending=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]"));
+        LinearLayout body=scrollBody(openSettingsPanel("Restore widgets"));try{org.json.JSONArray pending=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]"));
             if(pending.length()==0){paragraph(body,"All saved widget placements are restored.");return;}
             paragraph(body,"Android may ask you to approve or configure each widget. Its saved desktop position and padding will be used.");
             for(int i=0;i<pending.length();i++){org.json.JSONObject record=pending.getJSONObject(i);String label=record.optString("label","Widget");action(body,"Restore "+label,()->restoreWidget(record));body.getChildAt(body.getChildCount()-1).setOnLongClickListener(v->{new android.app.AlertDialog.Builder(this).setTitle("Remove saved widget placement?").setMessage(label).setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{removeSavedWidget(record.optString("token"));showRestoreWidgets();}).show();return true;});}
@@ -979,14 +984,14 @@ public final class MainActivity extends Activity implements MotionController.Lis
             if(sceneComposer!=null){onPanelClose=null;sceneComposer.dispose();sceneComposer=null;}sceneFiles.execute(()->{try{LayeredScene.write(this,null,false);LayeredScene.write(this,null,true);handler.post(()->{if(destroyed)return;if(store.preferences.getInt("wallpaper_source",0)==3)store.preferences.edit().putInt("wallpaper_source",0).apply();store.preferences.edit().remove("scene_creator_step").apply();layeredStamp=-1;applySettings(false);showModes();toast("Custom scene removed");});}catch(Exception error){handler.post(()->toast("Could not remove this scene"));}});
         }).create());
     }
-    private void showDockSpaces(){LinearLayout body=scrollBody(openPanel("Dock spaces"));paragraph(body,"Each space can hold an app, a folder or an Android widget. Reducing the space count keeps the hidden contents.");for(int i=0;i<DockStore.MAX;i++){final int n=i;DockStore.Slot slot=store.dock.slots.get(i);String name=slot.item!=null?slot.item.label:slot.widget()?slot.label:slot.blank?"Leave empty":"Empty";action(body,"Space "+(i+1)+" · "+name,()->showDockSpace(n));}action(body,"Dock settings",()->showSettings("dock"));}
-    private void showDockSpace(int index){if(index<0||index>=DockStore.MAX)return;DockStore.Slot slot=store.dock.slots.get(index);LinearLayout body=scrollBody(openPanel("Dock space"));paragraph(body,"Space "+(index+1));if(slot.item!=null)action(body,"Open "+slot.item.label,()->open(slot.item));if(slot.item!=null)action(body,slot.item.folder()?"Folder actions":"App actions",()->menu(slot.item));
+    private void showDockSpaces(){LinearLayout body=scrollBody(openSettingsPanel("Dock spaces"));paragraph(body,"Each space can hold an app, a folder or an Android widget. Reducing the space count keeps the hidden contents.");for(int i=0;i<DockStore.MAX;i++){final int n=i;DockStore.Slot slot=store.dock.slots.get(i);String name=slot.item!=null?slot.item.label:slot.widget()?slot.label:slot.blank?"Leave empty":"Empty";action(body,"Space "+(i+1)+" · "+name,()->showDockSpace(n));}action(body,"Dock settings",()->showSettings("dock"));}
+    private void showDockSpace(int index){if(index<0||index>=DockStore.MAX)return;DockStore.Slot slot=store.dock.slots.get(index);LinearLayout body=scrollBody(openSettingsPanel("Dock space"));paragraph(body,"Space "+(index+1));if(slot.item!=null)action(body,"Open "+slot.item.label,()->open(slot.item));if(slot.item!=null)action(body,slot.item.folder()?"Folder actions":"App actions",()->menu(slot.item));
         action(body,"Choose app",()->chooseDockApp(index));action(body,"Choose folder",()->chooseDockFolder(index));action(body,"Create folder",()->{EditText name=new EditText(this);name.setText("Dock folder");Ui.themeDialog(new AlertDialog.Builder(this).setTitle("New dock folder").setView(name).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{if(!name.getText().toString().trim().isEmpty())putDockItem(index,new LauncherStore.Item("folder",name.getText().toString().trim()));}).create());});
-        action(body,"Choose widget",()->{if(pendingWidgetId>=0){toast("Finish placing the widget first.");return;}new WidgetPicker(this,openPanel("Dock widgets"),desktop,info->chooseWidget(info,null,index));});
+        action(body,"Choose widget",()->{if(pendingWidgetId>=0){toast("Finish placing the widget first.");return;}new WidgetPicker(this,openSettingsPanel("Dock widgets"),desktop,info->chooseWidget(info,null,index));});
         if(slot.widgetId>=0){android.appwidget.AppWidgetProviderInfo info=widgetManager.getAppWidgetInfo(slot.widgetId);if(info!=null&&info.configure!=null)action(body,"Widget settings",()->configureWidget(slot.widgetId));action(body,"Padding · "+(store.preferences.getBoolean("widget_padding_"+slot.widgetId,false)?"Expanded":"Default"),()->{store.preferences.edit().putBoolean("widget_padding_"+slot.widgetId,!store.preferences.getBoolean("widget_padding_"+slot.widgetId,false)).apply();dockContents.rebuild();showDockSpace(index);});}
         action(body,"Leave empty",()->{clearDockSpace(index);store.dock.leaveEmpty(index);dockContents.rebuild();showDockSpaces();});action(body,"Dock size and appearance",()->showSettings("dock"));}
-    private void chooseDockApp(int index){LinearLayout panel=openPanel("Choose dock app");setPanelArea("dock");EditText search=new EditText(this);search.setHint("Search apps");search.setTextColor(Ui.TEXT);search.setHintTextColor(Ui.MUTED);panel.addView(search);LinearLayout body=scrollBody(panel);Runnable fill=()->{body.removeAllViews();for(AppCatalog.Entry app:catalog.filter(search.getText().toString(),false))action(body,app.label,()->putDockItem(index,new LauncherStore.Item(app.key,app.label)));};search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence t,int st,int count,int after){}public void onTextChanged(CharSequence t,int st,int before,int count){fill.run();}public void afterTextChanged(Editable e){}});fill.run();}
-    private void chooseDockFolder(int index){LinearLayout body=scrollBody(openPanel("Choose dock folder"));setPanelArea("dock");paragraph(body,"A separate copy of the folder and its contents will be saved in this dock space.");for(LauncherStore.Item folder:store.folders())action(body,folder.label,()->putDockItem(index,folder));}
+    private void chooseDockApp(int index){LinearLayout panel=openSettingsPanel("Choose dock app");setPanelArea("dock");EditText search=new EditText(this);search.setHint("Search apps");search.setTextColor(Ui.TEXT);search.setHintTextColor(Ui.MUTED);panel.addView(search);LinearLayout body=scrollBody(panel);Runnable fill=()->{body.removeAllViews();for(AppCatalog.Entry app:catalog.filter(search.getText().toString(),false))action(body,app.label,()->putDockItem(index,new LauncherStore.Item(app.key,app.label)));};search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence t,int st,int count,int after){}public void onTextChanged(CharSequence t,int st,int before,int count){fill.run();}public void afterTextChanged(Editable e){}});fill.run();}
+    private void chooseDockFolder(int index){LinearLayout body=scrollBody(openSettingsPanel("Choose dock folder"));setPanelArea("dock");paragraph(body,"A separate copy of the folder and its contents will be saved in this dock space.");for(LauncherStore.Item folder:store.folders())action(body,folder.label,()->putDockItem(index,folder));}
     private void putDockItem(int index,LauncherStore.Item item){LauncherStore.Item copy=DockStore.copy(item);clearDockSpace(index);store.dock.slots.get(index).item=copy;store.save();store.preferences.edit().putBoolean("dock_content",true).putInt("dock_space_count",Math.max(index+1,store.preferences.getInt("dock_space_count",3))).apply();applyDesktopChrome();closePanel();}
     private void clearDockSpace(int index){DockStore.Slot old=store.dock.slots.get(index);if(old.widgetId>=0)try{dockWidgetHost.deleteAppWidgetId(old.widgetId);}catch(RuntimeException ignored){}try{org.json.JSONArray queue=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]")),keep=new org.json.JSONArray();for(int i=0;i<queue.length();i++){org.json.JSONObject record=queue.getJSONObject(i);if(!record.optString("location").equals("dock")||record.optInt("slot",-1)!=index)keep.put(record);}store.preferences.edit().putString("restore_widgets",keep.toString()).apply();}catch(org.json.JSONException ignored){}store.dock.clear(index);}
     private void randomizeIfDue(){if(sceneRandomizer==null||desktop==null)return;boolean eligible=resumed&&!destroyed&&overlay==null&&(drawerDrags==null||!drawerDrags.active())&&!powerSave&&getWindow().getDecorView().hasWindowFocus()&&android.os.SystemClock.uptimeMillis()>=shuffleHomeAfter&&pendingWidgetId<0&&!setupPending()&&desktop.idleForShuffle();if(sceneRandomizer.due(System.currentTimeMillis(),eligible))shuffleScene(false);}
@@ -994,7 +999,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void randomizerControls(LinearLayout body){paragraph(body,"Shuffle now switches to a built-in 3D scene. Automatic shuffle waits for idle Home and pauses while using menus, apps, other wallpapers or battery saving.");action(body,"Shuffle 3D scene now",()->shuffleScene(true));action(body,"Selected scenes · "+Integer.bitCount(sceneRandomizer.mask()),this::chooseShuffleScenes);body.getChildAt(body.getChildCount()-1).setTag("setting:shuffle_scenes");}
     private void chooseShuffleScenes(){if(randomizerDialog!=null)randomizerDialog.dismiss();boolean[] checked=new boolean[LauncherStore.MODES.length];int mask=sceneRandomizer.mask();for(int i=0;i<checked.length;i++)checked[i]=(mask&(1<<i))!=0;AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scenes to shuffle").setMultiChoiceItems(LauncherStore.MODES,checked,(d,i,on)->checked[i]=on).setNegativeButton("Cancel",null).setPositiveButton("Apply",null).create();randomizerDialog=dialog;Ui.themeDialog(dialog);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{int selected=0;for(int i=0;i<checked.length;i++)if(checked[i])selected|=1<<i;if(selected==0){toast("Keep at least one scene selected.");return;}settingsModel().set("shuffle_scenes",selected);dialog.dismiss();randomizerDialog=null;if(settingsStudio!=null&&settingsStudio.page().equals("shuffle"))settingsStudio.showPage("shuffle");});}
     private void showModes(){
-        LinearLayout p=openPanel("Scene studio");LinearLayout body=scrollBody(p);action(body,"Import scene pack",this::importScenePack);if(LayeredScene.file(this,false).exists())action(body,"Export my scene",this::exportAppliedScene);action(body,"Shuffle 3D scene now",()->shuffleScene(true));action(body,"Scene randomizer settings",()->showSettings("shuffle"));
+        LinearLayout p=openSettingsPanel("Scene studio");LinearLayout body=scrollBody(p);action(body,"Import scene pack",this::importScenePack);if(LayeredScene.file(this,false).exists())action(body,"Export my scene",this::exportAppliedScene);action(body,"Shuffle 3D scene now",()->shuffleScene(true));action(body,"Scene randomizer settings",()->showSettings("shuffle"));
         if(LayeredScene.file(this,false).exists()){Button own=Ui.button(this,"My layered scene",()->{store.preferences.edit().putInt("wallpaper_source",3).apply();applySettings(false);closePanel();});own.setTag("my-layered-scene");own.setSelected(store.preferences.getInt("wallpaper_source",0)==3);own.setBackground(Ui.touch(this,Ui.crystal(this,20,own.isSelected()),20));body.addView(own,new LinearLayout.LayoutParams(-1,dp(72)));}
         action(body,LayeredScene.file(this,false).exists()?"Edit my scene":"Create a scene",this::showSceneCreator);
         if(LayeredScene.file(this,false).exists())action(body,"Remove my scene",this::removeScene);
@@ -1008,7 +1013,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private SettingsModel settingsModel(){if(settingsModel==null)settingsModel=new SettingsModel(store,crystal,rebuild->{changed(rebuild);applyCrystalAppearance();});return settingsModel;}
     private void showSettings(){showSettings("root");}
     private void showSettings(String page){
-        LinearLayout p=openPanel("3D settings");settingsStudio=new SettingsStudio(this,settingsModel(),catalog,new SettingsStudio.Host(){
+        LinearLayout p=openSettingsPanel("3D settings");settingsStudio=new SettingsStudio(this,settingsModel(),catalog,new SettingsStudio.Host(){
             public void area(String id){setPanelArea(id);applyCrystalAppearance();if(p.getChildCount()>0)p.getChildAt(0).setVisibility(id.equals("nota")?View.GONE:View.VISIBLE);}public void close(){requestClosePanel();}
             public void setup(){showSetup(0);}public void home(){requestHome();}public void defaultApps(){openSystem(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);}public void arrange(){desktop.arrange();toast("Desktop arranged");}public void recenter(){motion.recenter();toast("Tilt centered");}public void feed(){showNativeFeed();}public void reconnectFeed(){retryDiscover();}public void feedDetails(){showDiscoverDetails();}public String feedStatus(){return discover.status();}public void googleApp(){openGoogleFeed();}public void cards(){showCards("");}public void widgets(){showWidgets();}public void folder(){newFolder();}public void overview(){showDesktopOverview();}public void manage(){showDesktopManager();}public void autoSort(){showAutoSort();}public String desktop(boolean add){return editDesktop(add);}public void apps(){showStart();}public void about(){showAbout();}public void undoDesktopRestore(){readDesktopBackup(null,true); }public void backup(boolean restore){settingsDocument(restore);}public void restoreWidgets(){showRestoreWidgets();}public void photoWallpaper(){chooseWallpaperPhoto();}public void androidWallpaper(boolean live){chooseAndroidWallpaper(live);}public void createScene(){showSceneCreator();}public void importScene(){importScenePack();}public void exportScene(){exportAppliedScene();}public void removeScene(){MainActivity.this.removeScene();}public void dockSpaces(){showDockSpaces();}public void placeCards(){showPlaceCards();}public void randomizer(LinearLayout body){randomizerControls(body);}public void sceneWallpaper(){store.preferences.edit().putInt("wallpaper_source",0).apply();applySettings(false);showModes();}
             public Runnable presets(LinearLayout body){DesktopPresetControls controls=new DesktopPresetControls(MainActivity.this,settingsModel(),body,loader,handler,new DesktopPresetControls.Host(){public void beforeCapture(){desktop.savePositions();store.save();}public boolean widgetPending(){return pendingWidgetId>=0;}public void applied(){shortcuts.syncRemoved();if(settingsStudio!=null)settingsStudio.refreshPreview();}public void message(String text){toast(text);}});return controls::dispose;}
@@ -1152,20 +1157,24 @@ public final class MainActivity extends Activity implements MotionController.Lis
         LinearLayout body=scrollBody(openPanel("Calendar and time",true));TextView time=Ui.text(this,DateFormat.getDateTimeInstance(DateFormat.FULL,DateFormat.SHORT).format(new Date()),17,Ui.TEXT);time.setPadding(0,dp(8),0,dp(12));body.addView(time);CalendarView calendar=new CalendarView(this);body.addView(calendar,new LinearLayout.LayoutParams(-1,dp(320)));action(body,"Open Android calendar",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis())));}catch(RuntimeException e){toast("No calendar app is installed.");}});
     }
     private void showControls(){
-        LinearLayout body=scrollBody(openPanel("Device controls",true));paragraph(body,"Open Android’s controls for your device. Tilt and scene settings are available below.");
+        LinearLayout body=scrollBody(openSettingsPanel("Device controls",true));paragraph(body,"Open Android’s controls for your device. Tilt and scene settings are available below.");
         action(body,"Internet",()->systemPanel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY,Settings.ACTION_WIFI_SETTINGS));action(body,"Volume",()->systemPanel(Settings.Panel.ACTION_VOLUME,Settings.ACTION_SOUND_SETTINGS));action(body,"Bluetooth",()->openSystem(Settings.ACTION_BLUETOOTH_SETTINGS));action(body,"Display and brightness",()->openSystem(Settings.ACTION_DISPLAY_SETTINGS));action(body,"Battery",()->openSystem(Settings.ACTION_BATTERY_SAVER_SETTINGS));action(body,"3D settings",this::showSettings);
     }
     private void systemPanel(String action,String fallback){if(Build.VERSION.SDK_INT>=29){try{startActivity(new Intent(action));return;}catch(RuntimeException ignored){}}openSystem(fallback);}
     private void openSystem(String action){try{startActivity(new Intent(action));}catch(RuntimeException e){toast("That settings screen is unavailable on this device.");}}
     private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException error){return "";}}
     private void showAbout(){
-        LinearLayout body=scrollBody(openPanel("Nth Desktop 3D"));paragraph(body,"Version "+appVersion()+"\n\nSeven scenes. One desktop.\n\nTilt gently to explore depth. Swipe the desktop or use the arrows to turn pages. Hold an app for its menu. Hold the taskbar for desktop options.\n\nScene studio changes the environment. 3D settings mixes the transition and menu style independently.");
+        LinearLayout body=scrollBody(openSettingsPanel("Nth Desktop 3D"));paragraph(body,"Version "+appVersion()+"\n\nSeven scenes. One desktop.\n\nTilt gently to explore depth. Swipe the desktop or use the arrows to turn pages. Hold an app for its menu. Hold the taskbar for desktop options.\n\nScene studio changes the environment. 3D settings mixes the transition and menu style independently.");
         paragraph(body,"This first version includes app launching, persistent shortcuts and folders, Nth Notes, Calculator, Calendar, scene controls, and Android settings shortcuts. Android widgets support direct hold/drag, cell snapping and resizing. The wider Nth utility suite and .nthdesktop imports are planned for later passes.");
         action(body,"Scene studio",this::showModes);action(body,"3D settings",this::showSettings);action(body,"Set default Home",this::requestHome);
     }
     private void queueSetupReturn(){handler.removeCallbacks(setupReturn);handler.post(setupReturn);}
+    private boolean inSetupHelp(){
+        return setupPending() && settingsStudio!=null && "nota".equals(settingsStudio.page());
+    }
+    private void returnToSetup(){showSetup(store.preferences.getInt("setup_step",0));}
     private void restoreSetup(){
-        if(destroyed||!resumed||!setupPending())return;
+        if(destroyed||!resumed||!setupPending()||inSetupHelp())return;
         if(setupGuide==null||panel==null||overlay==null||overlay.getParent()!=root)showSetup(store.preferences.getInt("setup_step",0));
         else setupGuide.refresh();
         // Home role changes can return through result, intent and focus callbacks in
@@ -1177,7 +1186,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private boolean setupPending(){return store.preferences.getBoolean("setup_in_progress",false);}
     private void welcome(){if(!destroyed&&resumed&&setupGuide==null&&(setupPending()||!store.preferences.getBoolean("welcomed",false)))showSetup(store.preferences.getInt("setup_step",0));}
-    private void showSetup(int step){LinearLayout body=openPanel("Setup & permissions");setPanelArea(null);setupGuide=new SetupGuide(this,store,step,this::requestHome,this::closePanel);body.addView(setupGuide,new LinearLayout.LayoutParams(-1,0,1));}
+    private void showSetup(int step){LinearLayout body=store.preferences.getBoolean("welcomed",false)?openSettingsPanel("Setup & permissions"):openPanel("Setup & permissions");setPanelArea(null);setupGuide=new SetupGuide(this,store,step,this::requestHome,this::closePanel);body.addView(setupGuide,new LinearLayout.LayoutParams(-1,0,1));}
     private void setPanelArea(String area) {
         panelArea = area;
         boolean reading = "nota".equals(area);

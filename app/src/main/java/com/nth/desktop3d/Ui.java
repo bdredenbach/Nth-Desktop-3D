@@ -46,6 +46,17 @@ final class Ui {
         b.setBackground(touch(c,satin(c,0xB52D5268,0xC016273E,14),14));
         b.setPadding(dp(c,16),dp(c,8),dp(c,16),dp(c,8));b.setOnClickListener(v->action.run());return b;
     }
+    static void addPanelTitle(LinearLayout heading,String title,Runnable askNota){
+        Context c=heading.getContext();
+        TextView label=text(c,title,20,TEXT);
+        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        if(askNota!=null){
+            Button ask=quiet(c,c.getString(R.string.ask_nth_nota_ai),askNota);
+            ask.setPadding(dp(c,4),dp(c,4),dp(c,4),dp(c,4));
+            heading.addView(ask,new LinearLayout.LayoutParams(0,-2,1));
+        }
+    }
     static Button quiet(Context c,String text,Runnable action){Button b=button(c,text,action);b.setBackground(touch(c,null,14));return b;}
     static Button primary(Context c,String text,Runnable action){Button b=button(c,text,action);b.setTextColor(0xFF101B30);b.setBackground(touch(c,surface(ACCENT,16,c),16));return b;}
     static Button icon(Context c,String glyph,String description,Runnable action){
