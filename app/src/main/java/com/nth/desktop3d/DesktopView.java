@@ -16,7 +16,7 @@ import java.util.List;
 /** Accessible shortcut planes, with bounded physics and native inverse-transform input. */
 @android.annotation.SuppressLint("ViewConstructor") // Requires the canonical layout and launcher action host.
 final class DesktopView extends FrameLayout {
-    interface Host { void open(LauncherStore.Item item);void menu(LauncherStore.Item item);void backgroundMenu();void pageChanged();void ripple(float x,float y);void startMenu();boolean feed();void configureWidget(int id);void gesture(int action);void assignedGesture(String id);boolean startItemDrag(View tile,LauncherStore.Item item);default CrystalCards.Host cardHost(){return null;}default void moveCard(LauncherStore.Item item){}default boolean startSizedDrag(View view,LauncherStore.Item item,float x,float y){return startItemDrag(view,item);} }
+    interface Host { DockView folderDock();void open(LauncherStore.Item item);void menu(LauncherStore.Item item);void backgroundMenu();void pageChanged();void ripple(float x,float y);void startMenu();boolean feed();void configureWidget(int id);void gesture(int action);void assignedGesture(String id);boolean startItemDrag(View tile,LauncherStore.Item item);default CrystalCards.Host cardHost(){return null;}default void moveCard(LauncherStore.Item item){}default boolean startSizedDrag(View view,LauncherStore.Item item,float x,float y){return startItemDrag(view,item);} }
     private final LauncherStore store;
     private final AppCatalog catalog;
     private final LauncherWidgetHost widgetHost;
@@ -368,6 +368,7 @@ final class DesktopView extends FrameLayout {
     private void installDrag(Body body){
         body.tile.setOnTouchListener(new View.OnTouchListener(){
             float sx,sy,bx,by,lastX,lastY;long last;boolean moved,held,cancelledTap;
+            private void resetPosition(){body.x=bx;body.y=by;body.vx=body.vy=0;body.tile.setTranslationX(bx);body.tile.setTranslationY(by);}
             final Runnable hold=()->{held=true;body.tile.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);body.tile.getParent().requestDisallowInterceptTouchEvent(true);};
             @Override public boolean onTouch(View v,MotionEvent e){
                 switch(e.getActionMasked()){
@@ -377,17 +378,29 @@ final class DesktopView extends FrameLayout {
                         float dx=e.getRawX()-sx,dy=e.getRawY()-sy;
                         if(!held&&!gravity()&&Math.hypot(dx,dy)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){cancelledTap=true;v.removeCallbacks(hold);return true;}
                         if(!store.preferences.getBoolean("lock_layout",false)&&(held||gravity())&&Math.hypot(dx,dy)>Ui.dp(getContext(),8)){
-                            if(!moved){if(!gravity()){freezeAutoGrid();moved=host.startItemDrag(v,body.item);if(moved)return true;}else moved=true;}
+                            if(!moved){if(!gravity()){if(!body.item.folder())freezeAutoGrid();moved=host.startItemDrag(v,body.item);if(moved)return true;}else moved=true;}
                             if(!gravity())previewDrag(dx,dy);
-                            else{body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));long dt=Math.max(1,e.getEventTime()-last);body.vx=(e.getRawX()-lastX)*1000/dt;body.vy=(e.getRawY()-lastY)*1000/dt;v.setTranslationX(body.x);v.setTranslationY(body.y);last=e.getEventTime();lastX=e.getRawX();lastY=e.getRawY();}
+                            else{if(body.item.folder()){
+                                    DockView dock=host.folderDock();
+                                    dock.previewFolder(true,dock.spaceAt(e.getRawX(),e.getRawY()));
+                                }
+                                body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));long dt=Math.max(1,e.getEventTime()-last);body.vx=(e.getRawX()-lastX)*1000/dt;body.vy=(e.getRawY()-lastY)*1000/dt;v.setTranslationX(body.x);v.setTranslationY(body.y);last=e.getEventTime();lastX=e.getRawX();lastY=e.getRawY();}
                         }return true;
                     case MotionEvent.ACTION_UP:
                         v.removeCallbacks(hold);v.setPressed(false);
-                        if(moved){if(!gravity())finishDrag(false);else{savePositions();store.save();}}
+                        if(moved){if(!gravity())finishDrag(false);else{
+                            DockView dock=host.folderDock();
+                            int space=body.item.folder()?dock.spaceAt(e.getRawX(),e.getRawY()):-1;
+                            dock.previewFolder(false,-1);
+                            if(space>=0){
+                                if(store.moveFolderToDock(body.item,space))post(()->{rebuild();host.pageChanged();});
+                                else {resetPosition();android.widget.Toast.makeText(getContext(),"Choose an empty dock space.",android.widget.Toast.LENGTH_SHORT).show();}
+                            }else{savePositions();store.save();}
+                        }}
                         else if(held)host.menu(body.item);else if(!cancelledTap)v.performClick();
                         v.getParent().requestDisallowInterceptTouchEvent(false);return true;
                     case MotionEvent.ACTION_CANCEL:
-                        v.removeCallbacks(hold);v.setPressed(false);if(moved&&!gravity())finishDrag(true);v.getParent().requestDisallowInterceptTouchEvent(false);return true;
+                        v.removeCallbacks(hold);v.setPressed(false);if(moved&&!gravity())finishDrag(true);else if(moved&&body.item.folder()){host.folderDock().previewFolder(false,-1);resetPosition();}v.getParent().requestDisallowInterceptTouchEvent(false);return true;
                     default:return true;
                 }
             }

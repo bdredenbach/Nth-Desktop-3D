@@ -165,8 +165,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         buildHeader();
         desktop=new DesktopView(this,store,catalog,this,widgetHost,widgetManager);shell.addView(desktop,new LinearLayout.LayoutParams(-1,0,1));
         shortcuts=new PinnedShortcuts(this,store,catalog.launcher,id->{desktop.rebuild();if(id!=null)desktop.revealItem(id);pageChanged();});catalog.shortcuts=shortcuts;
-        drawerDrags=new DrawerDragController(root,desktop,store,new DrawerDragController.Host(){public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
         buildTaskbar();
+        drawerDrags=new DrawerDragController(root,desktop,dockContents,store,new DrawerDragController.Host(){public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
         // Immersive home: gestures replace persistent desktop chrome.
         header.setVisibility(View.GONE);bar.setVisibility(View.GONE);
         root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -1247,6 +1247,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             });
         });
     }
+    @Override public DockView folderDock(){return dockContents;}
     @Override public boolean startItemDrag(View tile,LauncherStore.Item item){return drawerDrags.beginDesktop(tile,item);}
     @Override public boolean startSizedDrag(View tile,LauncherStore.Item item,float x,float y){return drawerDrags.beginDesktop(tile,item,x,y);}
     @Override public void assignedGesture(String id){int fallback=id.equals("gesture_up")?0:id.equals("gesture_down")?3:id.equals("gesture_pinch_in")?14:4;int action=store.preferences.getInt(id,fallback);String target=store.preferences.getString(id+"_target","");if(action==16){if(target.isEmpty())toast("Choose an app in Gesture settings first.");else launch(target);return;}if(action==17){for(List<LauncherStore.Item> page:store.pages)for(LauncherStore.Item item:page){if(item.id.equals(target)){open(item);return;}for(LauncherStore.Item child:item.children)if(child.id.equals(target)){open(child);return;}}toast("This shortcut is no longer available. Choose another in Gesture settings.");return;}gesture(action);}
