@@ -20,7 +20,7 @@ import java.util.Locale;
 
 @android.annotation.SuppressLint("ViewConstructor")
 final class SettingsStudio extends LinearLayout {
-    interface Host {default void area(String id){}default void close(){}void setup();void home();void defaultApps();void arrange();void recenter();void feed();void reconnectFeed();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void importLauncher(){}default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}boolean openApp(String query);}
+    interface Host {default void area(String id){}default void close(){}void setup();void home();void defaultApps();void arrange();void recenter();void feed();void reconnectFeed();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void importLauncher(){}default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}default int visibleGridRows(){return 6;}boolean openApp(String query);}
     static final String[][] PAGES={{"look","Look & feel","Desktop, menu and folder effects, glass and color"},{"home","Home screen","Grid, icon size, labels and placement"},{"dock","Dock","Visibility, spacing and material"},{"folders","Folders","Live folder layout and appearance"},{"drawer","App drawer","Icon layout and names"},{"search","Search & Nth Nota AI","Folder search, keyboard and cloud questions"},{"cards","Cards","Media, calendar, weather, photos and reading in crystal"},{"wallpaper","Wallpaper","Photos, your layered scenes and Android wallpapers"},{"motion","Scenes & motion","Aquatic scenes, 3D depth, tilt and motion"},{"shuffle","Scene randomizer","Selected scenes and optional timed shuffle"},{"gestures","Gestures","Actions on empty desktop space"},{"feed","Feed page","Built-in news, interests and edge swipe"},{"presets","Desktop presets","Save and restore complete desktop setups"},{"backup","Backup & restore","Desktops, folders, shortcuts, notes and settings"},{"nota","Nth Nota AI","Conversations, ideas, web answers and local commands"},{"about","Launcher","Default Home and app information"}};
     final SettingsModel model;private final Host host;private final SettingsPreview preview;private final EditText search;private final TextView title;
     private final AppCatalog catalog;private LinearLayout suggestions;private final LinearLayout body;private final ScrollView scroll;private String current="root",parent="root";private boolean advanced,searching;private final NotaSettingsClient cloud;private TextView answer;private Button send,undo;private EditText question;private NotaChatView chat;private NotaWeather weather;private final LinearLayout navigation;
@@ -46,7 +46,8 @@ final class SettingsStudio extends LinearLayout {
     void activityPaused(){if(weather==null || !weather.waitingPermission()) pause();}
     void weatherPermissionResult(){if(weather!=null) weather.permissionResult();}
     void pause(){if(weather!=null){weather.close();weather=null;}cloud.cancel();if(chat!=null){chat.stop();syncChat();}else if(send!=null)send.setEnabled(true);}
-    void dispose(){pause();if(pageCleanup!=null){pageCleanup.run();pageCleanup=null;}model.endGesture();cloud.close();}
+    private android.app.AlertDialog gridDialog;
+    void dispose(){if(gridDialog!=null)gridDialog.dismiss();pause();if(pageCleanup!=null){pageCleanup.run();pageCleanup=null;}model.endGesture();cloud.close();}
     private String pageTitle(String id){for(String[] p:PAGES)if(p[0].equals(id))return p[1];return "Settings";}
     private Runnable pageCleanup;
     private void clear(){if(pageCleanup!=null){pageCleanup.run();pageCleanup=null;}pause();if(chat!=null){removeView(chat);chat=null;}body.removeAllViews();question=null;answer=null;send=null;undo=null;scroll.scrollTo(0,0);}
@@ -78,7 +79,8 @@ final class SettingsStudio extends LinearLayout {
         if(id.equals("motion"))row("Manage custom scene","Edit object motion, depth and lighting",host::createScene);
         if(id.equals("wallpaper")){row("Import scene pack","Open a scene shared as a .nth3dscene file",host::importScene);if(LayeredScene.file(getContext(),false).exists())row("Export my scene","Share just your custom scene",host::exportScene);if(LayeredScene.file(getContext(),false).exists())row("Remove my scene","Remove the saved layered scene",host::removeScene);row("Create or edit a scene","Gallery background, separate objects and parallax depth",host::createScene);row("Choose a photo","Use an image from your device",host::photoWallpaper);}
         if(id.equals("look")){row("Desktop presets","Save or restore your complete setup",()->showPage("presets"));for(String effect:new String[]{"transition","menu_animation","folder_animation"})control(model.specs.get(effect));}
-        List<SettingsModel.Spec> settings=new ArrayList<>();for(SettingsModel.Spec s:model.specs.values())if(s.page.equals(id)&&!(id.equals("look")&&(s.id.equals("transition")||s.id.equals("menu_animation")||s.id.equals("folder_animation"))))settings.add(s);
+        if(id.equals("home"))row("Desktop grid",gridSummary(),this::openGrid);
+        List<SettingsModel.Spec> settings=new ArrayList<>();for(SettingsModel.Spec s:model.specs.values())if(s.page.equals(id)&&!SettingsModel.gridSetting(s.id)&&!(id.equals("look")&&(s.id.equals("transition")||s.id.equals("menu_animation")||s.id.equals("folder_animation"))))settings.add(s);
         int visible=id.equals("home")?6:id.equals("motion")?9:id.equals("look")?7:settings.size();
         for(int i=0;i<Math.min(visible,settings.size());i++)control(settings.get(i));
         if(settings.size()>visible){LinearLayout extra=Ui.column(getContext());Button advancedButton=Ui.quiet(getContext(),"Advanced  ▾",()->{advanced=!advanced;extra.setVisibility(advanced?VISIBLE:GONE);});body.addView(advancedButton,new LayoutParams(-1,Ui.dp(getContext(),48)));body.addView(extra);extra.setVisibility(GONE);for(int i=visible;i<settings.size();i++)control(settings.get(i),extra);}
@@ -101,12 +103,25 @@ final class SettingsStudio extends LinearLayout {
     private void renderSearch(String value){
         String q=value.trim().toLowerCase(Locale.ROOT);if(q.isEmpty()){showPage(current.startsWith("choice:")?parent:current);return;}
         clear();navigation.setVisibility(VISIBLE);title.setText("Search results");int matches=0;
-        for(SettingsModel.Spec s:model.specs.values())if(LocalSearch.matches(q,s.title,s.help+" "+pageTitle(s.page))){matches++;row(s.title,pageTitle(s.page)+" · "+s.value(),()->{focusSetting(s.id);});}
+        if(LocalSearch.matches(q,"Desktop grid","rows columns row height subgrid positioning half cells Home screen")){
+            matches++;row("Desktop grid",gridSummary(),()->focusSetting("grid_columns"));
+        }
+        for(SettingsModel.Spec s:model.specs.values())if(!SettingsModel.gridSetting(s.id)&&LocalSearch.matches(q,s.title,s.help+" "+pageTitle(s.page))){matches++;row(s.title,pageTitle(s.page)+" · "+s.value(),()->{focusSetting(s.id);});}
         if(matches==0)paragraph("No matching settings. Try grid, folders, opacity, gestures or tilt.");
     }
     void draftQuestion(String text){if(!current.equals("nota"))showPage("nota");chat.draft(text);}
     void findSettings(String text){search.setText(text);}
-    void focusSetting(String id){SettingsModel.Spec spec=model.specs.get(id);if(spec==null)return;if(spec.options!=null){choice(spec);return;}showPage(spec.page);View target=body.findViewWithTag("setting:"+id);if(target==null)return;for(android.view.ViewParent p=target.getParent();p instanceof View&&p!=body;p=p.getParent()){if(((View)p).getVisibility()==GONE)advanced=true;((View)p).setVisibility(VISIBLE);}android.view.ViewTreeObserver observer=target.getViewTreeObserver();observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){if(observer.isAlive())observer.removeOnGlobalLayoutListener(this);if(target.isAttachedToWindow()&&target.getHeight()>0)target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),target.getHeight()),true);}});}
+    private int gridRows(){
+        int saved=model.value("grid_rows");
+        return saved==0||AutoGrid.active(model.store,model.store.page)||model.store.preferences.getBoolean("folder_pattern_page_"+model.store.page,false)
+                ?host.visibleGridRows():saved;
+    }
+    private String gridSummary(){return model.value("grid_columns")+" columns × "+gridRows()+" rows";}
+    private void openGrid(){
+        gridDialog=DesktopGridDialog.show(getContext(),model.value("grid_columns"),gridRows(),model.value("grid_subgrid")==1,
+                (columns,rows,half)->{model.applyDesktopGrid(columns,rows,half);showPage("home");});
+    }
+    void focusSetting(String id){if(SettingsModel.gridSetting(id)){showPage("home");openGrid();return;}SettingsModel.Spec spec=model.specs.get(id);if(spec==null)return;if(spec.options!=null){choice(spec);return;}showPage(spec.page);View target=body.findViewWithTag("setting:"+id);if(target==null)return;for(android.view.ViewParent p=target.getParent();p instanceof View&&p!=body;p=p.getParent()){if(((View)p).getVisibility()==GONE)advanced=true;((View)p).setVisibility(VISIBLE);}android.view.ViewTreeObserver observer=target.getViewTreeObserver();observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){if(observer.isAlive())observer.removeOnGlobalLayoutListener(this);if(target.isAttachedToWindow()&&target.getHeight()>0)target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),target.getHeight()),true);}});}
     private void control(SettingsModel.Spec s){control(s,body);}
     private void control(SettingsModel.Spec s,LinearLayout parent){
         LinearLayout card=Ui.column(getContext());card.setTag("setting:"+s.id);card.setPadding(0,Ui.dp(getContext(),8),0,Ui.dp(getContext(),12));parent.addView(card,new LayoutParams(-1,-2));

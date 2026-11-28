@@ -22,11 +22,13 @@ final class LauncherLayoutImport {
     private final LauncherBackupReader source;
     private final long personal;
     private final int cols;
+    private final boolean subgrid;
     private int folderCount,appCount,skipped,empty,already,unavailable,existingCount;
     private boolean applied;
 
     LauncherLayoutImport(LauncherBackupReader source,List<AppCatalog.Entry> installed,long personal,LauncherStore store){
         this.source=source;this.personal=personal;
+        subgrid=store.preferences.getBoolean("grid_subgrid",true);
         cols=Math.max(3,Math.min(12,store.preferences.getInt("grid_columns",4)));
         for(List<LauncherStore.Item> p:store.pages)for(LauncherStore.Item i:p)remember(i);
         for(LauncherStore.Item i:store.dock.items())remember(i);
@@ -63,8 +65,7 @@ final class LauncherLayoutImport {
         for(LauncherBackupReader.Item i:home){
             LauncherStore.Item item=root(i,children);
             if(item!=null){
-                item.cellX=Math.max(0,Math.min(cols-1,(int)Math.round(i.x)));
-                item.cellY=Math.max(0,Math.min(60,(int)Math.round(i.y)));
+                item.place(new DesktopGrid.Cell(item.id,false,0,0,1,1).snap((float)Math.max(0,Math.min(cols-1,i.x)),(float)Math.max(0,Math.min(60,i.y)),subgrid));
                 screens.computeIfAbsent(i.screen,n->new ArrayList<>()).add(item);
             }
         }
@@ -150,9 +151,9 @@ final class LauncherLayoutImport {
             for(int index=0;index<p.items.size();index++){
                 LauncherStore.Item item=p.items.get(index);
                 int x=positioned?item.cellX:index%cols,y=positioned?item.cellY:index/cols;
-                DesktopGrid.Cell desired=new DesktopGrid.Cell(item.id,false,x,y,1,1);
-                DesktopGrid.Cell cell=DesktopGrid.free(desired,occupied,cols,61)?desired:DesktopGrid.nearest(desired,occupied,cols,61);
-                item.cellX=cell.x;item.cellY=cell.y;occupied.add(cell);
+                DesktopGrid.Cell desired=new DesktopGrid.Cell(item.id,false,x,y,1,1,item.halfX,item.halfY);
+                DesktopGrid.Cell cell=DesktopGrid.nearest(desired,occupied,cols,61,subgrid);
+                item.place(cell);occupied.add(cell);
             }
             pages.add(p);
         }

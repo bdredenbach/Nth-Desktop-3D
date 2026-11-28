@@ -27,13 +27,16 @@ final class AutoGrid {
             if(!item.folder()||n<0||item.cellX!=FolderRules.X[n]||item.cellY!=FolderRules.Y[n])return false;
         }return true;
     }
-    static void manual(LauncherStore store,String setting,int value){
+    static void release(LauncherStore store,SharedPreferences.Editor edit){
         if(active(store,store.page)||store.preferences.getBoolean("folder_pattern_page_"+store.page,false)){
             int columns=AutoGrid.value(store,"grid_columns",4),pitch=AutoGrid.value(store,"grid_row_dp",112);
-            if(active(store,store.page)){int n=0;for(LauncherStore.Item item:store.pages.get(store.page)){item.cellX=n%columns;item.cellY=n/columns;n++;}}
-            store.preferences.edit().putBoolean(key("enabled",store.page),false).putBoolean("folder_pattern_page_"+store.page,false).putInt("grid_columns",columns).putInt("grid_row_dp",pitch).apply();
+            if(active(store,store.page)){int n=0;for(LauncherStore.Item item:store.pages.get(store.page)){item.halfX=item.halfY=0;item.cellX=n%columns;item.cellY=n/columns;n++;}}
+            edit.putBoolean(key("enabled",store.page),false).putBoolean("folder_pattern_page_"+store.page,false).putInt("grid_columns",columns).putInt("grid_row_dp",pitch);
         }
-        store.preferences.edit().putInt(setting,value).apply();store.save();
+    }
+    static void manual(LauncherStore store,String setting,int value){
+        SharedPreferences.Editor edit=store.preferences.edit();release(store,edit);
+        edit.putInt(setting,value).apply();store.save();
     }
     static void clear(SharedPreferences.Editor edit,int page){for(String field:new String[]{"enabled","grid_columns","grid_row_dp"})edit.remove(key(field,page));}
     static void copy(SharedPreferences.Editor edit,SharedPreferences prefs,int from,int to){edit.putBoolean(key("enabled",to),prefs.getBoolean(key("enabled",from),false)).putInt(key("grid_columns",to),prefs.getInt(key("grid_columns",from),4)).putInt(key("grid_row_dp",to),prefs.getInt(key("grid_row_dp",from),112));}

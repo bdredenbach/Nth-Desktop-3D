@@ -13,7 +13,7 @@ import java.security.MessageDigest;
 final class DesktopBackup {
     static final String FORMAT="nth-desktop-3d-backup";
     static final int MAX_BYTES=16*1024*1024;
-    private static final String[] GEOMETRY={"cell_x","cell_y","span_x","span_y"};
+    private static final String[] GEOMETRY={"cell_x","cell_y","span_x","span_y","half_x","half_y"};
     static String install(Context c){SharedPreferences p=c.getSharedPreferences("desktop3d",0);String id=p.getString("backup_install_id","");if(id.isEmpty()){id=UUID.randomUUID().toString();p.edit().putString("backup_install_id",id).apply();}return id;}
     static String digest(byte[] bytes)throws IOException {try{StringBuilder out=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();}catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}}
     static JSONObject capture(Context c,SettingsModel model)throws Exception {
@@ -44,6 +44,8 @@ final class DesktopBackup {
             if(!FORMAT.equals(input.optString("format"))||(input.optInt("version")!=2&&input.optInt("version")!=3&&input.optInt("version")!=4))throw new JSONException("Not a supported desktop backup");
             settings=PaddingSettings.normalize(input.getJSONObject("settings"));
             JSONObject values=settings.getJSONObject("values");
+            if(!values.has("grid_rows"))values.put("grid_rows",0);
+            if(!values.has("grid_subgrid"))values.put("grid_subgrid",1);
             if(!values.has("folder_sort"))values.put("folder_sort",0);
             validateSettings(settings,model);
             pageData=input.getJSONArray("pages");if(pageData.length()<1||pageData.length()>LauncherStore.MAX_PAGES)throw new JSONException("Invalid desktop count");
@@ -61,6 +63,7 @@ final class DesktopBackup {
             widgets=input.getJSONArray("widgets");if(widgets.length()>300)throw new JSONException("Too many widgets");Set<String> tokens=new HashSet<>();
             for(int i=0;i<widgets.length();i++){
                 JSONObject w=widgets.getJSONObject(i);if(w.has("location")){if(!"dock".equals(text(w,"location",20)))throw new JSONException("Invalid widget location");int index=integer(w,"slot",0,dock.length()-1);if(!dockWidgets.add(index))throw new JSONException("Duplicate dock widget");JSONObject slot=dock.getJSONObject(index);if(!slot.has("provider")||!slot.getString("provider").equals(w.getString("provider"))||slot.getInt("widgetId")!=w.getInt("id")||slot.getLong("user")!=w.getLong("user"))throw new JSONException("Dock widget mismatch");}integer(w,"id",-1,Integer.MAX_VALUE);integer(w,"page",0,pages.size()-1);String provider=text(w,"provider",1000);if(!provider.isEmpty()&&ComponentName.unflattenFromString(provider)==null)throw new JSONException("Invalid widget provider");text(w,"label",512);String token=text(w,"token",200);if(!tokens.add(token))throw new JSONException("Duplicate widget record");
+                for(String half:new String[]{"half_x","half_y"})if(w.has(half))integer(w,half,0,1);
                 integer(w,"cell_x",0,11);integer(w,"cell_y",0,119);integer(w,"span_x",1,12);integer(w,"span_y",1,12);if(!(w.get("padding") instanceof Boolean)||!(w.get("user") instanceof Number))throw new JSONException("Invalid widget placement");
             }
             for(int i=0;i<dock.length();i++)if(dock.getJSONObject(i).has("provider")&&!dockWidgets.contains(i))throw new JSONException("Missing dock widget placement");
@@ -97,12 +100,13 @@ final class DesktopBackup {
         }
     }
     private static void restorePreferences(SharedPreferences p,Map<String,?> values){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> entry:values.entrySet()){String k=entry.getKey();Object v=entry.getValue();if(v instanceof String)e.putString(k,(String)v);else if(v instanceof Integer)e.putInt(k,(Integer)v);else if(v instanceof Long)e.putLong(k,(Long)v);else if(v instanceof Float)e.putFloat(k,(Float)v);else if(v instanceof Boolean)e.putBoolean(k,(Boolean)v);}e.commit();}
-    static void geometry(SharedPreferences.Editor edit,int id,JSONObject w)throws JSONException {for(String key:GEOMETRY)edit.putInt("widget_"+key+"_"+id,w.getInt(key));edit.putBoolean("widget_padding_"+id,w.getBoolean("padding")).putString("widget_provider_"+id,w.getString("provider")).putLong("widget_user_"+id,w.getLong("user"));}
+    static void geometry(SharedPreferences.Editor edit,int id,JSONObject w)throws JSONException {for(String key:GEOMETRY)edit.putInt("widget_"+key+"_"+id,w.optInt(key,0));edit.putBoolean("widget_padding_"+id,w.getBoolean("padding")).putString("widget_provider_"+id,w.getString("provider")).putLong("widget_user_"+id,w.getLong("user"));}
     static int integer(JSONObject j,String key,int min,int max)throws JSONException {Object value=j.get(key);if(!(value instanceof Number)||!Double.isFinite(((Number)value).doubleValue())||((Number)value).doubleValue()!=((Number)value).longValue()||((Number)value).longValue()<min||((Number)value).longValue()>max)throw new JSONException("Invalid "+key);return ((Number)value).intValue();}
     static String text(JSONObject j,String key,int max)throws JSONException {Object value=j.get(key);if(!(value instanceof String)||((String)value).length()>max)throw new JSONException("Invalid "+key);return (String)value;}
     private static void validateItem(JSONObject item,int depth,Set<String> ids,int[] total)throws JSONException {
         if(++total[0]>20000||depth>2)throw new JSONException("Too many nested shortcuts");String id=text(item,"id",200);if(id.isEmpty()||id.startsWith("card:")||id.startsWith("widget:")||!ids.add(id))throw new JSONException("Duplicate shortcut identity");String key=text(item,"key",2048);if(key.isEmpty())throw new JSONException("Empty shortcut");if(key.startsWith("card:")){if(CardLayout.type(key)==null||depth!=0||item.has("shortcutPackage"))throw new JSONException("Invalid desktop card");integer(item,"cardWidth",2,12);integer(item,"cardHeight",2,12);}if(item.has("resizable")){if(!(item.get("resizable") instanceof Boolean)||depth!=0||key.equals("folder")||key.startsWith("card:"))throw new JSONException("Invalid resizable app tile");if(item.getBoolean("resizable")){integer(item,"appWidth",1,12);integer(item,"appHeight",1,12);}}text(item,"label",512);integer(item,"cellX",-1,11);integer(item,"cellY",-1,119);
         for(String name:new String[]{"x","y"}){Object value=item.get(name);if(!(value instanceof Number)||!Double.isFinite(((Number)value).doubleValue())||((Number)value).doubleValue()< -1||((Number)value).doubleValue()>1)throw new JSONException("Invalid shortcut position");}
+        for(String half:new String[]{"halfX","halfY"})if(item.has(half))integer(item,half,0,1);
         if(item.has("folderSort")){if(!key.equals("folder"))throw new JSONException("Sort order belongs to a folder");integer(item,"folderSort",0,FolderOrder.NAMES.length-1);}
         if(!(item.get("fixed") instanceof Boolean))throw new JSONException("Invalid shortcut state");JSONArray children=item.getJSONArray("children");if(children.length()>1000||children.length()>0&&!key.equals("folder"))throw new JSONException("Invalid folder contents");for(int i=0;i<children.length();i++)validateItem(children.getJSONObject(i),depth+1,ids,total);
         if(item.has("shortcutPackage")){text(item,"shortcutPackage",300);text(item,"shortcutId",1000);if(!(item.get("shortcutUser") instanceof Number))throw new JSONException("Invalid shortcut profile");}

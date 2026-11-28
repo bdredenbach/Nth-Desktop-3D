@@ -46,11 +46,22 @@ final class IconTile extends LinearLayout {
         plinth.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams((Ui.iconShell(getContext(),folder)?size*3/4:size),(Ui.iconShell(getContext(),folder)?size*3/4:size),Gravity.CENTER));
         ((LayoutParams)label.getLayoutParams()).topMargin=Ui.dp(getContext(),4);
         setBackground(Ui.touch(getContext(),Ui.iconShell(getContext(),folder)?Ui.satin(getContext(),0xEF2B3752,0xEE172137,18):null,18));setElevation(new CrystalPreferences(getContext()).shadows()&&Ui.iconShell(getContext(),folder)?Ui.dp(getContext(),6):0);}
-    void fitCell(int width,int height){
+    void fitCell(int width,int height){fitCell(width,height,false);}
+    void fitCell(int width,int height,boolean countedGrid){
         setClipChildren(true);setClipToPadding(false);
         int lines=1;if(!menuLabel&&label.getMaxLines()!=lines)label.setMaxLines(lines);
         int labelHeight=(int)Math.ceil(label.getVisibility()==GONE?0:label.getPaint().getFontSpacing()*lines);
-        int size=Math.max(Ui.dp(getContext(),22),Math.min(desiredSize,menuLabel?width-Ui.dp(getContext(),6):Math.min(width-Ui.dp(getContext(),6),height-labelHeight-Ui.dp(getContext(),21))));
+        int inset=Ui.dp(getContext(),21),minimum=Ui.dp(getContext(),22);
+        if(countedGrid){
+            int pad=Math.min(Ui.dp(getContext(),4),height/12);
+            setPadding(getPaddingLeft(),pad,getPaddingRight(),pad);
+            LayoutParams labelParams=(LayoutParams)label.getLayoutParams();
+            int gap=Math.min(Ui.dp(getContext(),4),height/16);
+            if(labelParams.topMargin!=gap){labelParams.topMargin=gap;label.setLayoutParams(labelParams);}
+            inset=pad*2+gap;
+            minimum=1;
+        }
+        int size=Math.max(minimum,Math.min(desiredSize,menuLabel?width-Ui.dp(getContext(),6):Math.min(width-Ui.dp(getContext(),6),height-labelHeight-inset)));
         FrameLayout plinth=(FrameLayout)getChildAt(0);LayoutParams p=(LayoutParams)plinth.getLayoutParams();
         if(p.width!=size||p.height!=size){p.width=size;p.height=size;plinth.setLayoutParams(p);}
         int icon=Math.max(1,Ui.iconShell(getContext(),folder)?size*3/4:size);android.view.View image=plinth.getChildAt(0);FrameLayout.LayoutParams imageParams=(FrameLayout.LayoutParams)image.getLayoutParams();

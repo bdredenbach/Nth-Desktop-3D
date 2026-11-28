@@ -16,6 +16,28 @@ public class DesktopGridTest {
             for(int j=i+1;j<cells.size();j++)assertFalse(cells.get(i).id+" overlaps "+cells.get(j).id,cells.get(i).overlaps(cells.get(j)));
         }
     }
+    @Test public void halfStepsSnapOnEitherAxisAndKeepFullFootprints(){
+        DesktopGrid.Cell folder=icon("folder",0,0).snap(1.51f,2.49f,true);
+        assertEquals(1.5f,folder.left(),0);assertEquals(2.5f,folder.top(),0);
+        DesktopGrid.Cell widget=widget("weather",0,0,2,2).snap(2.5f,1,true);
+        assertFalse(folder.overlaps(widget));
+        assertTrue(widget.overlaps(icon("app",2,1)));
+        assertFalse(DesktopGrid.fits(widget,4,6));assertTrue(DesktopGrid.fits(widget,5,6));
+        DesktopGrid.Cell whole=folder.snap(1.51f,2.49f,false);
+        assertEquals(2f,whole.left(),0);assertEquals(2f,whole.top(),0);
+    }
+    @Test public void halfCellVacancySurvivesPreviewDropAndRestore(){
+        DesktopGrid.Cell left=widget("left",0,0,1,1).snap(.5f,0,true);
+        DesktopGrid.Cell right=widget("right",0,0,1,1).snap(2.5f,0,true);
+        List<DesktopGrid.Cell> occupied=Arrays.asList(left,right);
+        DesktopGrid.Cell target=DesktopGrid.nearest(icon("app",2,0),occupied,4,1,true);
+        assertNotNull(target);assertEquals(1.5f,target.left(),0);
+        assertNull(DesktopGrid.nearest(icon("app",2,0),occupied,4,1,false));
+        List<DesktopGrid.Cell> plan=DesktopGrid.move(occupied,target,4,1,true);
+        assertNotNull(plan);List<DesktopGrid.Cell> restored=DesktopGrid.restore(plan,4,1,true);
+        assertNotNull(restored);assertEquals(1.5f,DesktopGrid.find(restored,"app").left(),0);
+        assertNull(DesktopGrid.move(plan,left.snap(2,0,true),4,1,true));
+    }
     @Test public void legacyWidgetAppAndFolderOverlapIsRepaired(){
         List<DesktopGrid.Cell> cells=DesktopGrid.restore(Arrays.asList(icon("app",0,0),icon("folder",0,0),widget("weather",0,0,2,2)),4,5);
         valid(cells,4,5);assertEquals(3,cells.size());assertEquals(0,DesktopGrid.find(cells,"weather").x);
@@ -41,6 +63,22 @@ public class DesktopGridTest {
         List<DesktopGrid.Cell> before=Arrays.asList(widget("weather",0,0,2,2),icon("folder",2,0),icon("app",2,1));
         List<DesktopGrid.Cell> after=DesktopGrid.move(before,widget("weather",0,0,3,2),4,4);
         valid(after,4,4);assertEquals(3,DesktopGrid.find(after,"weather").w);assertEquals(3,after.size());
+    }
+    @Test public void scrollableResizeMakesRoomForDisplacedShortcutsOnAFullDesktop(){
+        List<DesktopGrid.Cell> full=new ArrayList<>();
+        full.add(widget("weather",0,0,2,2));full.add(widget("fixed",2,2,2,2));
+        for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+            DesktopGrid.Cell app=icon(x+":"+y,x,y);
+            if(!app.overlaps(full.get(0))&&!app.overlaps(full.get(1)))full.add(app);
+        }
+        DesktopGrid.Cell resized=widget("weather",0,0,3,2).snap(.5f,0,true);
+        assertNull(DesktopGrid.move(full,resized,4,4,true));
+        List<DesktopGrid.Cell> plan=DesktopGrid.move(full,resized,4,4,true,120);
+        valid(plan,4,5);assertEquals(full.size(),plan.size());
+        assertEquals(.5f,DesktopGrid.find(plan,"weather").left(),0);
+        assertTrue(plan.stream().anyMatch(cell->cell.y==4));valid(full,4,4);
+        assertNull(DesktopGrid.move(full,resized.at(1,1),4,4,true,120));
+        assertNull(DesktopGrid.move(full,resized.at(0,4),4,4,true,120));
     }
     @Test public void geometryChangesAndRepeatedRestoreAreStable(){
         List<DesktopGrid.Cell> legacy=Arrays.asList(widget("wide",6,5,4,3),icon("a",6,5),icon("folder",6,5));
