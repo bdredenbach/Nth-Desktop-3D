@@ -194,6 +194,13 @@ final class SettingsStudio extends LinearLayout {
         return null;
     }
 
+    private void offlineHeadlines(String query) {
+        NotaHeadlines topic=NotaHeadlines.match(query);
+        LiveAnswer saved=topic==null?null:topic.read(new FeedRepository(getContext()).visible(false,""),java.time.Clock.systemDefaultZone(),true);
+        if(saved==null)reply(NotaOfflineHelp.offlineLimit("news"));
+        else{chat.finish(saved,false);syncChat();}
+    }
+
     private void ask(String input){
         String text=input.trim();if(text.isEmpty()||chat==null||chat.busy())return;
         org.json.JSONArray history=chat.context();boolean searchAlways=chat.alwaysSearch();cloud.cancel();chat.begin(text);syncChat();
@@ -208,8 +215,9 @@ final class SettingsStudio extends LinearLayout {
         if(pending==NotaClarification.NEWS && words.matches("[\\p{L}][\\p{L} .,'’&-]{0,60}")
                 && !words.matches("^(?:what|how|when|where|why|who|can|could|please|make|set|open|turn|explain|tell|write|summarize)\\b.*")){
             if (NotaClarification.stillUnclear(words)){clarify(pending);return;}
-            if (model.value("cloud_ai")==0){reply(NotaOfflineHelp.offlineLimit("news"));return;}
-            askCloud("What are today’s headlines for "+text+"? Give the actual stories with dated sources.",history,true);
+            String request="What are today’s headlines for "+text+"?";
+            if (model.value("cloud_ai")==0){offlineHeadlines(request);return;}
+            askCloud(request,history,true);
             return;
         }
         if(pending!=null && pending.writing()){
@@ -280,6 +288,7 @@ final class SettingsStudio extends LinearLayout {
         if(model.value("cloud_ai")==0){
             NotaStarter starter=NotaStarter.find(text);
             if(starter!=null){chat.finish(starter.builtIn(model),false);syncChat();return;}
+            if(NotaHeadlines.match(text)!=null){offlineHeadlines(text);return;}
             reply(NotaOfflineHelp.offlineLimit(text));return;
         }
         String weatherCity=CurrentWeather.cityInQuestion(text);

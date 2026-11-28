@@ -40,7 +40,7 @@ public final class Nota096Smoke extends Trial093Support {
     }
     private static final class Fake implements LiveQuestions.Transport {
         int gets,posts;boolean legacy,block,rateLimited;String payload="",endpoint="";final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
-        public String get(String url)throws Exception{gets++;if(legacy)throw new java.io.IOException("Old gateway");return "{\"chatVersion\":1,\"webSearch\":true}";}
+        public String get(String url)throws Exception{gets++;if(url.equals(NotaHeadlines.WORLD.url))return "<rss><channel><item><title>Fixture story</title><link>https://example.org/story</link><pubDate>2026-11-17T02:00:00Z</pubDate></item></channel></rss>";if(legacy)throw new java.io.IOException("Old gateway");return "{\"chatVersion\":1,\"webSearch\":true}";}
         public String post(String url,String json)throws Exception{posts++;payload=json;endpoint=url;if(rateLimited)throw new java.io.IOException("HTTP 429");if(block){entered.countDown();released.await(8,TimeUnit.SECONDS);}return legacy?"{\"text\":\"A simpler explanation.\"}":"{\"text\":\"Light bends and reflects in water droplets.\",\"searched\":true,\"sources\":[{\"title\":\"Rainbow science\",\"url\":\"https://science.example/rainbow\",\"detail\":\"Retrieved source\"},{\"title\":\"Unsafe\",\"url\":\"javascript:alert(1)\"}]}";}
         public void cancel(){released.countDown();}
     }
@@ -138,7 +138,7 @@ public final class Nota096Smoke extends Trial093Support {
             main(()->{model.set("cloud_ai",1);chat().newChat();});
             send("Today's top headlines");send("World news");
             await(()->!chat().busy(),"Scoped news did not finish");
-            check(new JSONObject(fake.payload).getString("question").contains("World news"),"News scope was dropped");
+            check(chat().answer.getText().toString().contains("BBC News") && new NotaConversation(saved.getString("document","")).current().turns.get(1).answer.sources.size()==1,"News scope or article link was dropped");
         } finally {
             main(()->{call(activity,"closePanel");saved.edit().putString("document",previous).apply();
                 prefs.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();});

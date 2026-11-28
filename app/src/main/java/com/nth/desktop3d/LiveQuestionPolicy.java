@@ -18,7 +18,8 @@ final class LiveQuestionPolicy {
     }
     static boolean measuredBatteryReview(String question) {
         String q=words(question);
-        return q.matches(".*\\b(?:review|test|benchmark)s?\\b.*")
+        return !q.matches("^(?:write|draft|summari[sz]e|rewrite|explain how to improve|how (?:can|do) i improve)\\b.*")
+            && q.matches(".*\\b(?:review|test|benchmark)s?\\b.*")
             && q.matches(".*\\b(?:battery life|battery lasted|battery last|battery runtime)\\b.*");
     }
     static boolean hasBatteryDuration(String reply) {

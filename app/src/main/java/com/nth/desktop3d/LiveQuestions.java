@@ -27,6 +27,11 @@ final class LiveQuestions {
 
     LiveAnswer converse(String question,String settings,JSONArray history,boolean alwaysSearch,Transport transport,BooleanSupplier allowed,java.util.function.Consumer<String> progress)throws Exception{
         check(allowed);
+        NotaHeadlines feed=NotaHeadlines.match(question);
+        if(feed!=null){
+            progress.accept("Checking dated headlines");
+            return feed.fetch(clock,transport,allowed);
+        }
         if (LiveQuestionPolicy.nextGame(question)) {
             progress.accept("Checking team schedules");
             try {
