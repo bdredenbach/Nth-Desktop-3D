@@ -132,7 +132,7 @@ public final class Nota096Smoke extends Trial093Support {
             send("Summarize this");send("Avery will bring the maps. We meet on Friday. Lunch is at noon.");
             check(chat().answer.getText().toString().contains("Avery"),"Offline pasted text was not summarized");
             send("Make it shorter");
-            check(chat().clarification()==null && chat().context().length()==0,"Offline follow-up lost context or entered cloud history");
+            check(chat().clarification()==null && chat().context().length()==0 && chat().answer.getText().toString().contains("Avery"),"Offline follow-up lost context or entered cloud history");
             main(()->chat().newChat());send("Today's top headlines");send("World news");
             check(chat().clarification()==null && chat().answer.getText().toString().contains("Cloud questions"),"Offline news scope got stuck");
             main(()->{model.set("cloud_ai",1);chat().newChat();});

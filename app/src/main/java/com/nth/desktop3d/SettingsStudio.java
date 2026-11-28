@@ -225,7 +225,8 @@ final class SettingsStudio extends LinearLayout {
         if(prompt!=null){
             String last=chat.lastOfflineAnswer();
             if(last!=null && !newTopic && (prompt==NotaClarification.SHORTEN || prompt==NotaClarification.SUMMARIZE)){
-                offlineReply(NotaOfflineTasks.excerpt(last,prompt==NotaClarification.SHORTEN));return;
+                String body=last.replaceFirst("^(?:Short excerpt|Light edit|Your text is already brief):\\s*", "");
+                offlineReply(NotaOfflineTasks.excerpt(body,prompt==NotaClarification.SHORTEN));return;
             }
             String previous=chat.lastToggle();
             SettingsModel.Spec spec=previous==null?null:model.specs.get(previous);
