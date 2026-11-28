@@ -35,9 +35,8 @@ public final class DesktopSubgridSmoke extends Trial093Support {
                         .putInt("widget_span_x_"+widgetId,2).putInt("widget_span_y_"+widgetId,1).apply();
                 model.applyDesktopGrid(5,6,true);
             });
-            await(()->desktop.findViewWithTag("widget:"+widgetId) instanceof LauncherWidgetView &&
-                    desktop.findViewWithTag("widget:"+widgetId).getWidth()>0,"Bound widget is unavailable");
-            LauncherWidgetView widget=desktop.findViewWithTag("widget:"+widgetId);
+            await(()->hostedWidget()!=null && hostedWidget().getWidth()>0,"Bound widget is unavailable");
+            LauncherWidgetView widget=hostedWidget();
             long down=SystemClock.uptimeMillis();
             main(()->touch(widget,down,MotionEvent.ACTION_DOWN,10,10));
             SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+150);
@@ -63,6 +62,11 @@ public final class DesktopSubgridSmoke extends Trial093Support {
         } finally {
             try{restore();}finally{if(widgetId>=0)main(()->host.deleteAppWidgetId(widgetId));}
         }
+    }
+    private LauncherWidgetView hostedWidget(){
+        // AppWidgetHostView is a root namespace, so a parent's tag search skips it.
+        return (LauncherWidgetView)find(desktop,view->view instanceof LauncherWidgetView &&
+                ((LauncherWidgetView)view).getAppWidgetId()==widgetId);
     }
     private static void touch(View widget,long down,int action,float x,float y){
         MotionEvent e=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0);
