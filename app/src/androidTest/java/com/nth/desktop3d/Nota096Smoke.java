@@ -209,9 +209,9 @@ public final class Nota096Smoke extends Trial093Support {
             await(()->!chat().busy(),"Follow-up to an existing cloud reply did not finish");
             check(new JSONObject(online.payload).getJSONArray("messages").length()==2,"Existing cloud reply did not supply writing context");
             send("Make default");
-            send("Explain rainbows.");
+            send("Explain double rainbows.");
             await(()->!chat().busy(),"New question was stuck in clarification");
-            check(chat().clarification()==null && new JSONObject(online.payload).getString("question").equals("Explain rainbows."),"Topic change did not reach normal routing");
+            check(chat().clarification()==null && new JSONObject(online.payload).getString("question").equals("Explain double rainbows."),"Topic change did not reach normal routing");
         }finally{
             main(()->{
                 call(activity,"closePanel");
@@ -227,8 +227,8 @@ public final class Nota096Smoke extends Trial093Support {
         SettingsStudio studio=(SettingsStudio)field(activity,"settingsStudio");Fake fake=new Fake();inject(studio,fake);
         await(()->((android.view.View)field(activity,"panel")).isLaidOut()&&((android.view.View)field(activity,"panel")).getAlpha()>.99f,"Chat panel did not become visible");check(find(v->v instanceof SettingsPreview)==null,"Settings preview consumes the chat screen");check(button("Conversation menu")!=null&&button("Close Nth Nota AI")!=null,"Chat navigation is missing");sceneBackgrounds();capture("097-nota-welcome");
         click("Explore an idea  ↗");check(fake.gets==0&&fake.posts==0&&!chat().question.getText().toString().isEmpty(),"A suggested prompt sent itself");
-        send("Explain rainbows.");check(fake.gets==0&&fake.posts==0,"Cloud-off send used the network");send("turn off tilt");check(!store.tilt,"Local launcher command stopped working");
-        main(()->{model.set("cloud_ai",1);chat().syncCloud();});send("Explain rainbows.");await(()->!chat().busy(),"Cloud reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==0,"Local exchanges became cloud history");
+        send("Explain double rainbows.");check(fake.gets==0&&fake.posts==0,"Cloud-off send used the network");send("turn off tilt");check(!store.tilt,"Local launcher command stopped working");
+        main(()->{model.set("cloud_ai",1);chat().syncCloud();});send("Explain double rainbows.");await(()->!chat().busy(),"Cloud reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==0,"Local exchanges became cloud history");
         send("Explain that simply.");await(()->!chat().busy(),"Follow-up reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==2,"Follow-up did not include the previous cloud exchange");capture("097-nota-conversation");
         AtomicReference<Intent> opened=new AtomicReference<>();Instrumentation.ActivityMonitor monitor=new Instrumentation.ActivityMonitor(){@Override public Instrumentation.ActivityResult onStartActivity(Intent intent){if(Intent.ACTION_VIEW.equals(intent.getAction())){opened.set(intent);return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null);}return null;}};test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source link did not open");check(opened.get().getDataString().equals("https://science.example/rainbow"),"Source link opened a fabricated URL");}finally{test.removeMonitor(monitor);}
         main(()->{call(activity,"closePanel");check(desktop.isShown(),"Closing chat left the desktop hidden");call(activity,"showSettings","nota");});check(chat().context().length()==4,"Reopening lost the conversation");
