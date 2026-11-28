@@ -23,6 +23,12 @@ public final class DockFolderMoveSmoke extends Trial093Support {
                 call(activity, "closePanel");
                 store.page = store.mode = 0;
                 store.reducedMotion = true;
+                store.ambient = false;
+                try {
+                    LayeredScene.write(activity, new LayeredScene.Document(), false);
+                } catch (Exception error) {
+                    throw new AssertionError(error);
+                }
                 folder.cellX = folder.cellY = 1;
                 folder.folderSort = 1;
                 folder.children.add(child);
@@ -31,11 +37,20 @@ public final class DockFolderMoveSmoke extends Trial093Support {
                 store.dock.item(0, new LauncherStore.Item("builtin:settings", "Settings"));
                 store.dock.leaveEmpty(1);
                 store.preferences.edit().putBoolean("lock_layout", false).putBoolean("dock_content", true)
-                        .putInt("dock_space_count", 2).putBoolean("folder_pattern_page_0", false)
+                        .putInt("wallpaper_source", 3).putInt("dock_space_count", 2).putBoolean("folder_pattern_page_0", false)
                         .putBoolean(AutoGrid.key("enabled", 0), false).apply();
                 store.save();
                 call(activity, "applySettings", true);
             });
+            // Cold Home can finish layout before Android publishes its input window.
+            long deadline = SystemClock.uptimeMillis() + 75_000;
+            java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
+            do {
+                main(() -> ready.set(activity.hasWindowFocus() && !(Boolean) field(activity, "loading")));
+                if (!ready.get()) SystemClock.sleep(100);
+            } while (!ready.get() && SystemClock.uptimeMillis() < deadline);
+            check(ready.get(), "Cold Home did not receive input focus");
+            test.waitForIdleSync();
             dragTo(0);
             main(() -> {
                 check(store.pages.get(0).contains(folder), "Occupied dock space took the folder");
