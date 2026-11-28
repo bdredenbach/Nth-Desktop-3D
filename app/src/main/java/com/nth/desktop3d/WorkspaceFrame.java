@@ -11,14 +11,24 @@ import android.widget.FrameLayout;
 final class WorkspaceFrame extends FrameLayout {
     interface Resize {void start(int edge);void move(float dx,float dy);void end(boolean cancel);}
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private RectF preview,selection;private boolean valid,editing;private int columns,cellHeight,top,edge,axes=3;private float sx,sy;private Resize resize;
+    private RectF preview,selection;private boolean valid,editing,subgrid;private int columns,cellHeight,top,edge,axes=3;private float sx,sy;private Resize resize;
     WorkspaceFrame(Context context){super(context);setClipChildren(false);setClipToPadding(false);}
-    void metrics(int columns,int cellHeight,int top){this.columns=columns;this.cellHeight=cellHeight;this.top=top;}
+    void metrics(int columns,int cellHeight,int top,boolean subgrid){this.subgrid=subgrid;this.columns=columns;this.cellHeight=cellHeight;this.top=top;}
     void preview(RectF bounds,boolean valid){preview=bounds;this.valid=valid;editing=bounds!=null;invalidate();}
     void select(RectF bounds,Resize resize){selection=bounds;this.resize=resize;invalidate();}
     void axes(int axes){this.axes=axes;invalidate();}boolean resizing(){return selection!=null;}
     @Override protected void dispatchDraw(Canvas canvas){super.dispatchDraw(canvas);
-        if(editing&&columns>0&&cellHeight>0){paint.setColor(0xAAE4F9FF);paint.setStyle(Paint.Style.FILL);for(int y=top;y<getHeight();y+=cellHeight)for(int x=0;x<=columns;x++)canvas.drawCircle(x*getWidth()/(float)columns,y,Ui.dp(getContext(),2),paint);}
+        if(editing&&columns>0&&cellHeight>0){
+            float pitch=getWidth()/(float)columns;
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Ui.dp(getContext(),1));paint.setColor(0x6584BED8);
+            for(int x=0;x<=columns;x++)canvas.drawLine(x*pitch,top,x*pitch,getHeight(),paint);
+            for(int y=top;y<=getHeight();y+=cellHeight)canvas.drawLine(0,y,getWidth(),y,paint);
+            if(subgrid){
+                paint.setStyle(Paint.Style.FILL);paint.setColor(0x9AD2F0FF);
+                for(int y=top;y<getHeight();y+=cellHeight)for(int x=0;x<columns;x++)
+                    canvas.drawCircle((x+.5f)*pitch,y+.5f*cellHeight,Ui.dp(getContext(),1.5f),paint);
+            }
+        }
         if(preview!=null){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Ui.dp(getContext(),2));paint.setColor(valid?0xFFE5FAFF:0xFFFF6B72);canvas.drawRoundRect(preview,Ui.dp(getContext(),9),Ui.dp(getContext(),9),paint);}
         if(selection!=null){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Ui.dp(getContext(),2));paint.setColor(0xFFE5FAFF);canvas.drawRoundRect(selection,Ui.dp(getContext(),8),Ui.dp(getContext(),8),paint);paint.setStyle(Paint.Style.FILL);
             if((axes&1)!=0){grip(canvas,selection.left,selection.centerY(),false);grip(canvas,selection.right,selection.centerY(),false);}

@@ -47,7 +47,7 @@ final class BatchShortcuts {
             LauncherStore.Item item=source==null?chosen.copy():chosen;
             item.normalShortcut();
             item.x=item.y=-1;
-            item.cellX=item.cellY=-1;
+            item.clearCell();
             target.add(item);
         }
         if(source!=null)source.children.removeAll(result.added);

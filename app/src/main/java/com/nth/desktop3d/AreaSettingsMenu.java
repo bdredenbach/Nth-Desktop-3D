@@ -66,7 +66,8 @@ final class AreaSettingsMenu {
         if(area.equals("root"))for(String[] page:SettingsStudio.PAGES)add(list,dialog,page[1],page[2],()->host.page(page[0]));
         else{
             if(host.canSelectApps())add(list,dialog,"Select apps","Choose multiple apps",()->host.action("select_apps"));
-            for(SettingsModel.Spec spec:model.specs.values())if(includes(spec)){
+            if(area.equals("home")||area.equals("widgets"))add(list,dialog,"Desktop grid","Rows, columns and subgrid positioning",()->host.setting("grid_columns"));
+            for(SettingsModel.Spec spec:model.specs.values())if(includes(spec)&&!SettingsModel.gridSetting(spec.id)){
                 if(spec.id.equals("folder_sort")&&host.folderOrder()!=null)
                     add(list,dialog,spec.title,host.folderOrder(),()->host.action("sort_folder"));
                 else add(list,dialog,spec.title,spec.value(),()->host.setting(spec.id));
