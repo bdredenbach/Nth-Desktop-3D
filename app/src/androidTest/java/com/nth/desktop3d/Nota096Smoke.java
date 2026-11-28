@@ -23,7 +23,7 @@ public final class Nota096Smoke extends Trial093Support {
     public Nota096Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
     public void run()throws Exception{
         snapshot();SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);String original=saved.getString("document","");boolean cloud=store.preferences.getBoolean("cloud_ai",false);String draft=store.preferences.getString("nota_draft","");
-        try{storage();engine();clarification();ui();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
+        try{storage();engine();clarification();ui();autoScroll();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
     }
     private void storage()throws Exception{
         NotaConversation saved=new NotaConversation("");String first=saved.current().id;
@@ -218,6 +218,41 @@ public final class Nota096Smoke extends Trial093Support {
         }
         throw new AssertionError("Timed out waiting for " + name);
     }
+    private void autoScroll(){
+        ScrollView viewport=chat().findViewWithTag("nota-transcript");
+        StringBuilder paragraphs=new StringBuilder();
+        for(int i=0;i<36;i++)paragraphs.append("Paragraph ").append(i+1).append(" of the answer.\n\n");
+        LiveAnswer longReply=LiveAnswer.plain(paragraphs.toString(),"AI answer");
+        java.util.function.BooleanSupplier atBottom=()->viewport.getScrollY()>0
+            && !viewport.isLayoutRequested() && !viewport.canScrollVertically(1);
+
+        main(()->{
+            chat().newChat();
+            chat().begin("First question");
+            chat().finish(longReply,false);
+        });
+        await(atBottom,"A reply completed in the same frame as Send did not scroll to its end");
+        main(()->{
+            viewport.scrollTo(0,0);
+            chat().begin("Second question");
+        });
+        await(atBottom,"Sending from earlier in the transcript did not reveal the new question");
+        main(()->{
+            viewport.scrollTo(0,0);
+            chat().progress("Checking sources");
+        });
+        await(()->!viewport.isLayoutRequested() && viewport.getScrollY()==0,"Progress interrupted reading earlier messages");
+        main(()->chat().finish(longReply,false));
+        await(atBottom,"A long answer did not scroll to its end while reading an earlier message");
+
+        main(()->viewport.scrollTo(0,0));
+        send("Make default");
+        await(()->chat().clarification()==NotaClarification.DEFAULT && atBottom.getAsBoolean(),
+            "A local reply did not scroll to its clarification choices");
+        main(()->chat().newChat());
+        await(()->!viewport.isLayoutRequested() && viewport.getScrollY()==0,"New chat retained a queued scroll");
+    }
+
     private void studioPolish()throws Exception{
         main(()->{((android.view.inputmethod.InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(chat().question.getWindowToken(),0);chat().newChat();});
         String code="  int count = 3;\n  System.out.println(count);";
