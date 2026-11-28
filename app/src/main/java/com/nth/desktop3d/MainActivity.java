@@ -164,7 +164,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         shell=Ui.column(this);shell.setClipChildren(false);shell.setClipToPadding(false);root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
         buildHeader();
         desktop=new DesktopView(this,store,catalog,this,widgetHost,widgetManager);shell.addView(desktop,new LinearLayout.LayoutParams(-1,0,1));
-        shortcuts=new PinnedShortcuts(this,store,catalog.launcher,id->{desktop.rebuild();if(id!=null)desktop.revealItem(id);pageChanged();});catalog.shortcuts=shortcuts;
+        shortcuts=new PinnedShortcuts(this,store,catalog.launcher,id->{desktop.rebuild();pageChanged();});catalog.shortcuts=shortcuts;
         buildTaskbar();
         drawerDrags=new DrawerDragController(root,desktop,dockContents,store,new DrawerDragController.Host(){public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
         // Immersive home: gestures replace persistent desktop chrome.
@@ -729,7 +729,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         LinearLayout body=scrollBody(openPanel(label,true));setPanelArea("drawer");action(body,"Open",()->{if(shortcut==null)launch(key);else open(shortcut);});
         if(selectFromDrawer||selectionFolder!=null)
             action(body,"Select apps",()->startBatchApps(selectionFolder,query,shortcut==null?key:shortcut.id));
-        if(shortcut==null)action(body,"Add to this desktop",()->{boolean added=store.add(store.page,key,label);desktop.rebuild();pageChanged();toast(added?"Shortcut added to Desktop "+(store.page+1):"That shortcut is already here, or this desktop is full.");closePanel();if(added)desktop.revealItem(store.pages.get(store.page).get(store.pages.get(store.page).size()-1).id);});
+        if(shortcut==null)action(body,"Add to this desktop",()->{boolean added=store.add(store.page,key,label);desktop.rebuild();pageChanged();toast(added?"Shortcut added to Desktop "+(store.page+1):"That shortcut is already here, or this desktop is full.");closePanel();});
         else{
             action(body,"Rename shortcut",()->rename(shortcut));
             if(store.pages.get(store.page).contains(shortcut)){action(body,shortcut.fixed?"Unpin in Gravity Playground":"Pin in Gravity Playground",()->{shortcut.fixed=!shortcut.fixed;store.save();desktop.rebuild();closePanel();});action(body,"Move to another desktop",()->move(shortcut));}
@@ -753,7 +753,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void move(LauncherStore.Item item){
         String[] destinations=new String[store.pageCount()];for(int n=0;n<destinations.length;n++)destinations[n]="Desktop "+(n+1);
-        new AlertDialog.Builder(this).setTitle(item.card()?"Move desktop card":item.appTile()?"Move app tile":"Move shortcut").setItems(destinations,(d,w)->{if(item.sized()){int previous=store.page;closePanel();desktop.dragPage(w);if(store.pages.get(w).contains(item)){desktop.revealItem(item.card()?"card:"+item.id:item.id);return;}if(!desktop.placeSized(item,0,dp(24))){desktop.dragPage(previous);toast("No suitable desktop space is available.");}return;}if(store.pages.get(w).size()>=60){toast("That desktop is full.");return;}if(item.card())for(LauncherStore.Item existing:store.pages.get(w))if(existing!=item&&existing.key.equals(item.key)){toast("That desktop already has this card.");return;}store.remove(item);store.pages.get(w).add(item);item.x=item.y=-1;item.clearCell();store.save();desktop.rebuild();pageChanged();closePanel();}).show();
+        new AlertDialog.Builder(this).setTitle(item.card()?"Move desktop card":item.appTile()?"Move app tile":"Move shortcut").setItems(destinations,(d,w)->{if(item.sized()){int previous=store.page;closePanel();desktop.dragPage(w);if(store.pages.get(w).contains(item))return;if(!desktop.placeSized(item,0,dp(24))){desktop.dragPage(previous);toast("No suitable desktop space is available.");}return;}if(store.pages.get(w).size()>=60){toast("That desktop is full.");return;}if(item.card())for(LauncherStore.Item existing:store.pages.get(w))if(existing!=item&&existing.key.equals(item.key)){toast("That desktop already has this card.");return;}store.remove(item);store.pages.get(w).add(item);item.x=item.y=-1;item.clearCell();store.save();desktop.rebuild();pageChanged();closePanel();}).show();
     }
     private void confirmRemove(LauncherStore.Item item){new AlertDialog.Builder(this).setTitle("Remove "+item.label+"?").setMessage("This removes the folder and its shortcuts. Installed apps remain on your device.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{store.remove(item);shortcuts.syncRemoved();desktop.rebuild();pageChanged();closePanel();}).show();}
     private void chooseFolder(LauncherStore.Item source,boolean moving){

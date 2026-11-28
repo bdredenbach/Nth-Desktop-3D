@@ -59,9 +59,29 @@ public final class DesktopSubgridSmoke extends Trial093Support {
                 check(reload.pages.get(0).get(0).halfY==1 && reload.pages.get(0).get(1).halfX==1,"Restored shortcuts lost half steps");
                 check(reload.preferences.getInt("widget_half_y_"+widgetId,0)==1&&reload.preferences.getInt("grid_rows",0)==6,"Widget or row count lost in backup");
             });
+            main(()->{
+                // Simulate a folder position saved by a version with scrollable rows.
+                store.pages.get(0).get(0).cellY=90;
+                model.applyDesktopGrid(5,6,true);
+            });
+            await(this::allOnScreen,"A saved lower row still extends below the dock");
+            main(()->model.applyDesktopGrid(3,1,false));
+            await(this::allOnScreen,"The smallest grid hides items or scrolls");
         } finally {
             try{restore();}finally{if(widgetId>=0)main(()->host.deleteAppWidgetId(widgetId));}
         }
+    }
+    private boolean allOnScreen(){
+        WorkspaceFrame page=(WorkspaceFrame)field(desktop,"workspace");
+        if(page.getHeight()==0||page.getHeight()!=desktop.getHeight()||page.getChildCount()!=3)return false;
+        for(android.view.ViewParent p=page;p!=desktop;p=p.getParent()){
+            if(p==null||p instanceof android.widget.ScrollView)return false;
+        }
+        for(int i=0;i<page.getChildCount();i++){
+            View child=page.getChildAt(i);
+            if(child.getHeight()==0||child.getY()<0||child.getY()+child.getHeight()>page.getHeight()+1)return false;
+        }
+        return hostedWidget()!=null;
     }
     private LauncherWidgetView hostedWidget(){
         // AppWidgetHostView is a root namespace, so a parent's tag search skips it.

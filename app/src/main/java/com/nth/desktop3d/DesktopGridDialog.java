@@ -61,7 +61,7 @@ final class DesktopGridDialog {
         CheckBox half=new CheckBox(context);half.setText("Subgrid positioning");half.setTextColor(Ui.TEXT);half.setMinHeight(control);
         half.setChecked(subgrid);half.setOnCheckedChangeListener((button,on)->{preview.half=on;preview.invalidate();});
         content.addView(half);
-        TextView detail=Ui.text(context,"Place apps, folders and widgets halfway between rows or columns.",14,Ui.MUTED);
+        TextView detail=Ui.text(context,"Place apps, folders and widgets halfway between rows or columns. Crowded desktops use closer rows to keep every item on screen.",14,Ui.MUTED);
         content.addView(detail);
         ScrollView scroll=new ScrollView(context);scroll.addView(content);
         AlertDialog dialog=new AlertDialog.Builder(context).setTitle("Desktop grid").setView(scroll)

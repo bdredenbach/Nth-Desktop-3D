@@ -16,7 +16,7 @@ import android.widget.TextView;
 @android.annotation.SuppressLint("ViewConstructor") // Created with an explicit app identity, never inflated from XML.
 final class IconTile extends LinearLayout {
     final TextView label;
-    private int desiredSize;private final boolean folder;private final String fullName;private boolean menuLabel;
+    private float preferredLabelSize;private int desiredSize;private final boolean folder;private final String fullName;private boolean menuLabel;
     IconTile(Context c,String name,Drawable drawable,String key) {
         super(c);fullName=IconLabel.menu(name);folder="folder".equals(key);desiredSize=Ui.dp(c,60);setOrientation(VERTICAL);setGravity(Gravity.CENTER);setClipChildren(false);setClipToPadding(false);
         setPadding(Ui.dp(c,3),Ui.dp(c,8),Ui.dp(c,3),Ui.dp(c,6));
@@ -28,15 +28,10 @@ final class IconTile extends LinearLayout {
         label.setShadowLayer(Ui.dp(c,2),0,Ui.dp(c,1),0xFF000000);LayoutParams p=new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT);p.topMargin=Ui.dp(c,7);addView(label,p);
         label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);setContentDescription(name);setFocusable(true);setClickable(true);setLongClickable(true);
     }
-    static int desktopRowHeight(Context c,android.content.SharedPreferences prefs){
-        int percent=Math.max(70,Math.min(130,prefs.getInt("icon_size",100)));android.text.TextPaint font=new android.text.TextPaint();font.setTextSize(Math.max(10,Math.min(18,prefs.getInt("label_size",12)))*c.getResources().getDisplayMetrics().scaledDensity);
-        int label=prefs.getBoolean("desktop_labels",true)?(int)Math.ceil(font.getFontSpacing()):0;
-        return Ui.dp(c,60*percent/100f+25)+label;
-    }
     void appearance(android.content.SharedPreferences prefs,String scope){
         menuLabel=!scope.equals("desktop");if(menuLabel){label.setSingleLine(false);label.setMaxLines(Integer.MAX_VALUE);label.setEllipsize(null);label.setText(fullName);setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);setMinimumHeight(Ui.dp(getContext(),132));}
         int size=Math.max(70,Math.min(130,prefs.getInt(scope.equals("desktop")?"icon_size":scope+"_icon_size",100)));desiredSize=Ui.dp(getContext(),60*size/100f);
-        label.setVisibility(prefs.getBoolean(scope+"_labels",true)?VISIBLE:GONE);label.setTextSize(Math.max(10,Math.min(18,prefs.getInt("label_size",12))));int color=Math.max(0,Math.min(3,prefs.getInt("label_color",0)));label.setTextColor(SettingsModel.TEXT_COLORS[color]);
+        label.setVisibility(prefs.getBoolean(scope+"_labels",true)?VISIBLE:GONE);label.setTextSize(Math.max(10,Math.min(18,prefs.getInt("label_size",12))));preferredLabelSize=label.getTextSize();int color=Math.max(0,Math.min(3,prefs.getInt("label_color",0)));label.setTextColor(SettingsModel.TEXT_COLORS[color]);
         FrameLayout plinth=(FrameLayout)getChildAt(0);plinth.setBackground(Ui.iconSurface(getContext(),folder));plinth.setElevation(new CrystalPreferences(getContext()).shadows()&&Ui.iconShell(getContext(),folder)?Ui.dp(getContext(),9):0);plinth.setLayoutParams(new LayoutParams(desiredSize,desiredSize));int icon=Ui.iconShell(getContext(),folder)?desiredSize*3/4:desiredSize;plinth.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams(icon,icon,Gravity.CENTER));
     }
     void light(float x,float y){Drawable shell=getChildAt(0).getBackground();if(shell instanceof IconShellDrawable)((IconShellDrawable)shell).light(x,y);}
@@ -50,6 +45,10 @@ final class IconTile extends LinearLayout {
     void fitCell(int width,int height,boolean countedGrid){
         setClipChildren(true);setClipToPadding(false);
         int lines=1;if(!menuLabel&&label.getMaxLines()!=lines)label.setMaxLines(lines);
+        if(countedGrid && preferredLabelSize>0){
+            float pixels=Math.max(1,Math.min(preferredLabelSize,height*.32f));
+            if(label.getTextSize()!=pixels)label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,pixels);
+        }
         int labelHeight=(int)Math.ceil(label.getVisibility()==GONE?0:label.getPaint().getFontSpacing()*lines);
         int inset=Ui.dp(getContext(),21),minimum=Ui.dp(getContext(),22);
         if(countedGrid){
