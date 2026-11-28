@@ -779,9 +779,18 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private View discoverWaiting;
     private void showDiscoverConnecting(){
         if(discoverWaiting!=null||(!discover.isConnecting()&&!discover.needsAttention()))return;
-        LinearLayout waiting=Ui.row(this);waiting.setPadding(dp(10),dp(6),dp(4),dp(6));waiting.setBackground(Ui.satin(this,0xF02D5268,0xF016273E,18));TextView label=Ui.text(this,"Connecting to Google Discover",13,Ui.TEXT);waiting.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout waiting=Ui.column(this);
+        waiting.setPadding(dp(10),dp(6),dp(4),dp(6));
+        waiting.setBackground(Ui.satin(this,0xF02D5268,0xF016273E,18));
+        LinearLayout controls=Ui.row(this);
+        waiting.addView(controls,new LinearLayout.LayoutParams(-1,-2));
+        TextView label=Ui.text(this,"Connecting to Google Discover",13,Ui.TEXT);
+        controls.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         Button pause=Ui.quiet(this,"Pause",discover::pauseRetries),keep=Ui.quiet(this,"Keep feed open",discover::keepOpen),retry=Ui.quiet(this,"Retry",this::retryDiscover),cancel=Ui.quiet(this,"Close",()->discover.close());
-        for(Button button:new Button[]{pause,keep,retry,cancel}){button.setTextSize(12);button.setPadding(dp(6),0,dp(6),0);waiting.addView(button,new LinearLayout.LayoutParams(-2,dp(44)));}
+        for(Button button:new Button[]{pause,keep,retry,cancel}){button.setTextSize(12);button.setPadding(dp(6),0,dp(6),0);controls.addView(button,new LinearLayout.LayoutParams(-2,dp(44)));}
+        TextView hint=Ui.text(this,getString(R.string.discover_recovery_hint),13,Ui.TEXT);
+        hint.setPadding(0,0,dp(6),dp(4));
+        waiting.addView(hint,new LinearLayout.LayoutParams(-1,-2));
         FrameLayout.LayoutParams place=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);place.setMargins(dp(12),insetTop+dp(12),dp(12),0);root.addView(waiting,place);discoverWaiting=waiting;
         Runnable check=new Runnable(){public void run(){if(destroyed||discoverWaiting!=waiting)return;boolean attention=discover.needsAttention();if(!discover.isConnecting()&&!attention){root.removeView(waiting);discoverWaiting=null;return;}label.setText(attention?"Automatic retries paused":"Connecting to Google Discover");pause.setVisibility(attention?View.GONE:View.VISIBLE);keep.setVisibility(attention?View.VISIBLE:View.GONE);keep.setEnabled(discover.canKeepOpen());retry.setVisibility(attention?View.VISIBLE:View.GONE);handler.postDelayed(this,100);}};check.run();
     }
