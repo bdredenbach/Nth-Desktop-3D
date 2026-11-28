@@ -23,7 +23,7 @@ public final class Nota096Smoke extends Trial093Support {
     public Nota096Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
     public void run()throws Exception{
         snapshot();SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);String original=saved.getString("document","");boolean cloud=store.preferences.getBoolean("cloud_ai",false);String draft=store.preferences.getString("nota_draft","");
-        try{storage();engine();ui();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
+        try{storage();engine();clarification();ui();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
     }
     private void storage()throws Exception{
         NotaConversation saved=new NotaConversation("");String first=saved.current().id;
@@ -54,6 +54,82 @@ public final class Nota096Smoke extends Trial093Support {
     private NotaSettingsClient inject(SettingsStudio studio,Fake fake){NotaSettingsClient old=(NotaSettingsClient)field(studio,"cloud");main(old::close);NotaSettingsClient client=new NotaSettingsClient(store.preferences,studio::pause,allowed->fake,CLOCK);main(()->set(studio,"cloud",client));return client;}
     private NotaChatView chat(){Object studio=field(activity,"settingsStudio");return studio==null?null:(NotaChatView)field(studio,"chat");}
     private void send(String text){main(()->{chat().question.setText(text);chat().send.performClick();});}
+    public void clarification()throws Exception{
+        SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
+        String original=saved.getString("document",null);
+        boolean consent=store.preferences.getBoolean("cloud_ai",false), tilt=store.tilt;
+        String draft=store.preferences.getString("nota_draft","");
+        try{
+            main(()->{
+                saved.edit().clear().apply();
+                store.preferences.edit().putBoolean("cloud_ai",false).apply();
+                call(activity,"showSettings","nota");
+            });
+            Fake offline=new Fake();
+            inject((SettingsStudio)field(activity,"settingsStudio"),offline);
+            send("Make default");
+            check(chat().clarification()==NotaClarification.DEFAULT && button("Home app")!=null,"Missing local default choices with cloud off");
+            send("yes");
+            check(chat().clarification()==NotaClarification.DEFAULT,"Yes chose a default without a target");
+            String first=new NotaConversation(saved.getString("document","")).current().id;
+            click("New conversation");
+            check(chat().clarification()==null && button("Home app")==null,"New chat inherited a pending choice");
+            main(()->{
+                call(activity,"closePanel");
+                NotaConversation chats=new NotaConversation(saved.getString("document",""));
+                chats.select(first);
+                saved.edit().putString("document",chats.save()).apply();
+                call(activity,"showSettings","nota");
+            });
+            check(button("Home page")!=null,"Reopening the saved chat lost its choices");
+            send("the second one");
+            check(find(v->v instanceof DesktopManagerView)!=null,"Home page did not open Manage desktops");
+            check(offline.gets==0 && offline.posts==0,"Cloud-off clarification contacted the network");
+            main(()->{
+                model.set("cloud_ai",1);
+                call(activity,"showSettings","nota");
+            });
+            Fake online=new Fake();
+            inject((SettingsStudio)field(activity,"settingsStudio"),online);
+            send("Make default");
+            click("Home app");
+            check(chat().clarification()==null && chat().answer.getText().toString().contains("Home app picker"),"Home app choice did not use the picker flow");
+            send("make it my default");
+            click("Never mind");
+            check(chat().clarification()==null && button("Home page")==null,"Canceled choices remained active");
+            send("turn it off");
+            check(chat().clarification()==NotaClarification.DISABLE,"No toggle follow-up");
+            click("Tilt");
+            check(!store.tilt && chat().clarification()==null,"Tilt choice was not applied");
+            send("Turn it back on");
+            check(store.tilt && chat().clarification()==null,"The immediately preceding toggle did not resolve it");
+            send("Open it");
+            send("Never mind");
+            check(online.posts==0 && online.gets==0 && chat().context().length()==0,"Local clarifications leaked to the cloud");
+            send("Summarize this");
+            check(chat().clarification()==NotaClarification.SUMMARIZE,"Missing text was not requested");
+            send("Make default");
+            await(()->!chat().busy(),"Clarified writing request did not finish");
+            JSONObject request=new JSONObject(online.payload);
+            check(request.getString("question").equals("Summarize the following text:\n\nMake default")
+                && request.getJSONArray("messages").length()==0,"Pasted content lost its instruction or included local history");
+            send("Make it shorter");
+            await(()->!chat().busy(),"Follow-up to an existing cloud reply did not finish");
+            check(new JSONObject(online.payload).getJSONArray("messages").length()==2,"Existing cloud reply did not supply writing context");
+            send("Make default");
+            send("Explain rainbows.");
+            await(()->!chat().busy(),"New question was stuck in clarification");
+            check(chat().clarification()==null && new JSONObject(online.payload).getString("question").equals("Explain rainbows."),"Topic change did not reach normal routing");
+        }finally{
+            main(()->{
+                call(activity,"closePanel");
+                saved.edit().putString("document",original).apply();
+                store.preferences.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();
+                model.set("tilt",tilt?1:0);
+            });
+        }
+    }
+
     private void ui()throws Exception{
         main(()->{activity.getSharedPreferences("nota_conversations",0).edit().clear().apply();store.preferences.edit().putBoolean("cloud_ai",false).putString("nota_draft","").putBoolean("nota_web_always",false).apply();try{LayeredScene.write(activity,new LayeredScene.Document(),false);}catch(Exception error){throw new AssertionError(error);}store.ambient=false;model.set("reduced_motion",1);store.preferences.edit().putInt("wallpaper_source",3).apply();call(activity,"applySettings",true);call(activity,"showSettings","nota");});
         SettingsStudio studio=(SettingsStudio)field(activity,"settingsStudio");Fake fake=new Fake();inject(studio,fake);

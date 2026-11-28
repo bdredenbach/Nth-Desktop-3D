@@ -20,7 +20,7 @@ import java.util.Locale;
 
 @android.annotation.SuppressLint("ViewConstructor")
 final class SettingsStudio extends LinearLayout {
-    interface Host {default void area(String id){}default void close(){}void setup();void home();void arrange();void recenter();void feed();void reconnectFeed();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}boolean openApp(String query);}
+    interface Host {default void area(String id){}default void close(){}void setup();void home();void defaultApps();void arrange();void recenter();void feed();void reconnectFeed();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}boolean openApp(String query);}
     static final String[][] PAGES={{"look","Look & feel","Desktop, menu and folder effects, glass and color"},{"home","Home screen","Grid, icon size, labels and placement"},{"dock","Dock","Visibility, spacing and material"},{"folders","Folders","Live folder layout and appearance"},{"drawer","App drawer","Icon layout and names"},{"search","Search & Nth Nota AI","Folder search, keyboard and cloud questions"},{"cards","Cards","Media, calendar, weather, photos and reading in crystal"},{"wallpaper","Wallpaper","Photos, your layered scenes and Android wallpapers"},{"motion","Scenes & motion","Aquatic scenes, 3D depth, tilt and motion"},{"shuffle","Scene randomizer","Selected scenes and optional timed shuffle"},{"gestures","Gestures","Actions on empty desktop space"},{"feed","Feed page","Built-in news, interests and edge swipe"},{"presets","Desktop presets","Save and restore complete desktop setups"},{"backup","Backup & restore","Desktops, folders, shortcuts, notes and settings"},{"nota","Nth Nota AI","Conversations, ideas, web answers and local commands"},{"about","Launcher","Default Home and app information"}};
     final SettingsModel model;private final Host host;private final SettingsPreview preview;private final EditText search;private final TextView title;
     private final Button back,ask;private final AppCatalog catalog;private LinearLayout suggestions;private final LinearLayout body;private final ScrollView scroll;private String current="root",parent="root";private boolean advanced,searching;private final NotaSettingsClient cloud;private TextView answer;private Button send,undo;private EditText question;private NotaChatView chat;private NotaWeather weather;private final Button closeChat;private final LinearLayout navigation;
@@ -117,11 +117,105 @@ final class SettingsStudio extends LinearLayout {
     }
     private void syncChat(){if(chat==null)return;chat.syncCloud();question=chat.question;send=chat.send;answer=chat.answer;suggestions=chat.suggestions;}
     private void reply(String text){if(chat!=null){chat.finish(LiveAnswer.plain(text,"On this device"),false);syncChat();}}
+    private void clarify(NotaClarification prompt){
+        String message=prompt.question;
+        if(prompt.writing() && model.value("cloud_ai")==0)
+            message+=" Turn on Cloud questions before sending the text.";
+        chat.finish(LiveAnswer.plain(message,"On this device"),false,prompt);
+        syncChat();
+    }
+
+    private void chooseDefault(NotaClarification.DefaultTarget target){
+        switch(target){
+            case HOME_APP:
+                reply("Choose Nth Desktop 3D in Android’s Home app picker if prompted.");
+                host.home();
+                break;
+            case HOME_PAGE:
+                reply("In Manage desktops, tap Set Home on the page you want.");
+                host.manage();
+                break;
+            case NOTA_ASSISTANT:
+                reply("Nth Nota AI runs inside Nth Desktop 3D. To open it with a gesture, choose Nth Nota AI in the launcher’s gesture settings. Android’s default assistant picker can only offer apps registered as system assistants.");
+                break;
+            case OTHER_APP:
+                reply("Choose the type of app you want to change in Android’s Default apps settings.");
+                host.defaultApps();
+                break;
+        }
+    }
+
+    private void setChatSetting(String id,int value){
+        String result=model.set(id,value);
+        SettingsModel.Spec spec=model.specs.get(id);
+        String lastToggle=spec!=null && spec.toggle && !id.equals("cloud_ai") && model.value(id)==value?id:null;
+        if(chat!=null){
+            chat.finish(LiveAnswer.plain(result,"On this device"),false,null,lastToggle);
+            syncChat();
+        }
+    }
+
+    private String toggleId(String words){
+        String name=words.replaceFirst("^(?:the |my )","");
+        if(name.equals("tilt") || name.equals("parallax"))return "tilt";
+        if(name.equals("dock"))return "show_dock";
+        if(name.equals("cloud questions"))return "cloud_ai";
+        if(name.equals("feed"))return "feed_enabled";
+        for(SettingsModel.Spec spec:model.specs.values())
+            if(spec.toggle && name.equals(spec.title.toLowerCase(Locale.ROOT)))return spec.id;
+        return null;
+    }
+
     private void ask(String input){
         String text=input.trim();if(text.isEmpty()||chat==null||chat.busy())return;
         org.json.JSONArray history=chat.context();boolean searchAlways=chat.alwaysSearch();cloud.cancel();chat.begin(text);syncChat();
+        String words=NotaClarification.words(text);
+        boolean newTopic=chat.clarification()!=null && (words.startsWith("new question:") || words.startsWith("instead,"));
+        if(newTopic){
+            text=text.substring(text.indexOf(words.startsWith("instead,")?',':':')+1).trim();
+            words=NotaClarification.words(text);
+        }
+        NotaClarification pending=newTopic?null:chat.clarification();
+        if(pending!=null && NotaClarification.cancel(words)){reply("Canceled.");return;}
+        if(pending!=null && pending.writing()){
+            if(model.value("cloud_ai")==0){clarify(pending);return;}
+            askCloud(pending.writingRequest(text),history,false);
+            return;
+        }
+        NotaClarification prompt=NotaClarification.request(words,chat.followsCloudReply() && history.length()>0);
+        if(prompt!=null){
+            String previous=chat.lastToggle();
+            SettingsModel.Spec spec=previous==null?null:model.specs.get(previous);
+            if(!newTopic && (prompt==NotaClarification.ENABLE || prompt==NotaClarification.DISABLE)
+                    && words.matches(".*\\b(?:it|this|that)\\b.*") && spec!=null && spec.toggle && !previous.equals("cloud_ai")){
+                setChatSetting(previous,prompt==NotaClarification.ENABLE?1:0);
+                preview.refresh();
+            }else clarify(prompt);
+            return;
+        }
+        if(pending==NotaClarification.DEFAULT || NotaClarification.explicitDefault(words)){
+            NotaClarification.DefaultTarget target=NotaClarification.defaultTarget(words);
+            if(target!=null){chooseDefault(target);return;}
+        }
+        if(pending!=null && NotaClarification.stillUnclear(words)){clarify(pending);return;}
+        if(pending==NotaClarification.ENABLE || pending==NotaClarification.DISABLE){
+            String id=toggleId(words);
+            if(id!=null){
+                if(id.equals("cloud_ai")){reply("Use the Cloud questions switch below to choose whether Nota can go online.");return;}
+                setChatSetting(id,pending==NotaClarification.ENABLE?1:0);preview.refresh();return;
+            }
+        }
+        if((pending==NotaClarification.OPEN || pending==NotaClarification.DEFAULT)
+                && !words.isEmpty() && !catalog.filter(words,false).isEmpty()){
+            if(pending==NotaClarification.DEFAULT)chooseDefault(NotaClarification.DefaultTarget.OTHER_APP);
+            else{
+                reply("Looking for "+text+".");
+                host.openApp(words);
+            }
+            return;
+        }
         SettingsCommands.Command command=explicitCommand(text);if(command==null)command=SettingsCommands.parse(text);
-        if(command!=null){if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);reply(model.set(command.id,value));}preview.refresh();return;}
+        if(command!=null){if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);setChatSetting(command.id,value);}preview.refresh();return;}
         if(text.toLowerCase(Locale.ROOT).startsWith("open ")&&host.openApp(text.substring(5).trim())){reply("Opened "+text.substring(5).trim()+".");return;}
         if(text.matches("(?i)(help|help me|settings|change settings|change something|what can you do|i need help)[.!?]*")){reply("I can explain things, help you write or plan, and work with your launcher. Try a question, or a direct command such as “turn off tilt”. Enable Cloud questions for conversations; local commands work on this device.");return;}
         if(model.value("cloud_ai")==0){for(SettingsModel.Spec spec:model.specs.values())if(text.toLowerCase(Locale.ROOT).contains(spec.title.toLowerCase(Locale.ROOT))){reply(spec.title+": "+spec.value()+". "+spec.help);return;}reply("Cloud questions are off. Turn on the switch below to chat with Nth Nota AI. You can still open apps and change launcher settings with local commands.");return;}
@@ -134,6 +228,9 @@ final class SettingsStudio extends LinearLayout {
             weather.start(weatherCity);
             return;
         }
+        askCloud(text,history,searchAlways);
+    }
+    private void askCloud(String text,org.json.JSONArray history,boolean searchAlways){
         chat.progress("Thinking about your question");cloud.ask(text,model.context(),history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{if(chat!=null){chat.finish(result,!result.searchFallback);syncChat();}});
     }
     private void showChatMenu(){
