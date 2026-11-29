@@ -153,6 +153,29 @@ final class SettingsStudio extends LinearLayout {
         syncChat();
     }
 
+    private void runLauncherAction(NotaLauncherAction action) {
+        if (action.message != null) reply(action.message);
+        switch (action) {
+            case ASK_REPAIR: clarify(NotaClarification.DISCOVER_REPAIR); break;
+            case ASK_FEED: clarify(NotaClarification.FEED_TARGET); break;
+            case RESTORE_SWIPE: reply(model.restoreDiscoverSwipe()); break;
+            case HORIZONTAL: setChatSetting("drawer_scroll",1); break;
+            case VERTICAL: setChatSetting("drawer_scroll",0); break;
+            case DISCOVER: host.reconnectFeed(); break;
+            case FEED_SETTINGS: showPage("feed"); break;
+            case FEED_DETAILS: host.feedDetails(); break;
+            case NTH_FEED: host.feed(); break;
+            case GOOGLE_APP: host.googleApp(); break;
+            case CARDS: host.cards(); break;
+            case APP_DRAWER: host.apps(); break;
+            case WIDGETS: host.widgets(); break;
+            case DOCK_SPACES: host.dockSpaces(); break;
+            case DESKTOPS: host.manage(); break;
+            case GRID: focusSetting("grid_columns"); break;
+            case ROOT_SETTINGS: showPage("root"); break;
+        }
+    }
+
     private void chooseDefault(NotaClarification.DefaultTarget target){
         switch(target){
             case HOME_APP:
@@ -229,6 +252,8 @@ final class SettingsStudio extends LinearLayout {
             askCloud(pending.writingRequest(text),history,false);
             return;
         }
+        NotaLauncherAction followUp=NotaLauncherAction.followUp(words,pending);
+        if(followUp!=null){runLauncherAction(followUp);return;}
         NotaClarification prompt=NotaClarification.request(words,chat.followsCloudReply() && history.length()>0);
         if(prompt!=null){
             String last=chat.lastOfflineAnswer();
@@ -257,6 +282,14 @@ final class SettingsStudio extends LinearLayout {
                 setChatSetting(id,pending==NotaClarification.ENABLE?1:0);preview.refresh();return;
             }
         }
+        if(words.matches("(?s)^(?:don['’]?t|do not|never|please don['’]?t) (?:set|change|switch|make|turn|enable|disable|hide|show|delete|remove|open)\\b.*")){
+            reply("Understood. I kept your settings unchanged.");return;
+        }
+        if(words.matches("(?s)^(?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+ (?:and|then|or) (?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+")){
+            reply("Please give me one action at a time so I can confirm each change.");return;
+        }
+        NotaLauncherAction action=NotaLauncherAction.resolve(words,pending);
+        if(action!=null){runLauncherAction(action);return;}
         if((pending==NotaClarification.OPEN || pending==NotaClarification.DEFAULT)
                 && !words.isEmpty() && !catalog.filter(words,false).isEmpty()){
             if(pending==NotaClarification.DEFAULT)chooseDefault(NotaClarification.DefaultTarget.OTHER_APP);
@@ -266,11 +299,13 @@ final class SettingsStudio extends LinearLayout {
             }
             return;
         }
-        if(words.matches("(?s)^(?:don['’]?t|do not|never|please don['’]?t) (?:set|change|switch|make|turn|enable|disable|hide|show|delete|remove|open)\\b.*")){
-            reply("Understood. I kept your settings unchanged.");return;
-        }
-        if(words.matches("(?s)^(?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+ (?:and|then|or) (?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+")){
-            reply("Please give me one action at a time so I can confirm each change.");return;
+        if(words.startsWith("open ") || words.startsWith("launch ")){
+            String name=words.substring(words.indexOf(' ')+1);
+            for(AppCatalog.Entry entry:catalog.entries){
+                if(entry.component!=null && entry.label.equalsIgnoreCase(name)){
+                    reply("Looking for "+entry.label+".");host.openApp(name);return;
+                }
+            }
         }
         String local=NotaOfflineHelp.answer(text,model,getContext());
         if(local!=null){offlineReply(local);return;}

@@ -42,7 +42,7 @@ public final class SettingsCommands {
             return page("choice:"+id);
         }
         if(navigate){
-            String target=has(s,"scene lighting","scene reflections","match scene")?"look":folder?"folders":has(s,"dock")?"dock":drawer?"drawer":has(s,"grid","home screen","desktop","icon size")?"home":has(s,"glass","transparent","opacity","appearance","look")?"look":has(s,"gesture")?"gestures":has(s,"feed","discover")?"feed":has(s,"backup","restore")?"backup":has(s,"card")?"cards":has(s,"scene","tilt","motion")?"motion":has(s,"search","nota")?"search":null;
+            String target=has(s,"scene lighting","scene reflections","match scene")?"look":folder?"folders":has(s,"dock")?"dock":drawer?"drawer":has(s,"grid","home screen","desktop","icon size")?"home":has(s,"glass","transparent","opacity","appearance","look")?"look":has(s,"gesture")?"gestures":s.matches("(?:open|go to|find|show(?: me)?) (?:the |my )?(?:(?:google )?discover|feed)(?: page)?(?: settings| options)?")?"feed":has(s,"backup","restore")?"backup":has(s,"card")?"cards":has(s,"scene","tilt","motion")?"motion":has(s,"search","nota")?"search":null;
             if(target!=null)return page(target);
         }
         String card=has(s,"media card","music card")?"card_media":has(s,"weather card")?"card_weather":has(s,"calendar card")?"card_calendar":has(s,"photo card","photos card")?"card_photos":has(s,"reading card")?"card_reading":has(s,"notes card")?"card_notes":null;

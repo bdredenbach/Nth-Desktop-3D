@@ -43,6 +43,10 @@ public final class CrystalPreferences {
     public String feedProviderLabel(){return new String[]{"Google Discover","Google App","Nth Feed (built in)","Off"}[feedProvider()];}
     public boolean feedEdgeSwipe(){return prefs.getBoolean("feed_edge_swipe",true);}
     public void setFeedEdgeSwipe(boolean v){put("feed_edge_swipe",v);}
+    void setFeedAccess(boolean enabled, int provider, boolean edgeSwipe) {
+        prefs.edit().putBoolean("feed_enabled", enabled).putInt("feed_provider", provider)
+            .putBoolean("feed_edge_swipe", edgeSwipe).apply();
+    }
     public boolean feed3dTransition(){return prefs.getBoolean("feed_3d_transition",false);}
     public void setFeed3dTransition(boolean v){put("feed_3d_transition",v);}
 }

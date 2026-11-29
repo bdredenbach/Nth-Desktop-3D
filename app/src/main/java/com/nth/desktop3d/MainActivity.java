@@ -833,7 +833,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         closePanel();discover.open();
         handler.postDelayed(()->{if(!destroyed&&discover.isConnecting()&&overlay==null)showDiscoverConnecting();},250);
     }
-    private void retryDiscover(){crystal.setFeedEnabled(true);crystal.setFeedEdgeSwipe(true);crystal.setFeedProvider(0);closePanel();discover.reconnect();openDiscover();}
+    private void retryDiscover(){crystal.setFeedAccess(true,0,true);closePanel();discover.reconnect();openDiscover();}
     private View discoverWaiting;
     private void showDiscoverConnecting(){
         if(discoverWaiting!=null||(!discover.isConnecting()&&!discover.needsAttention()))return;
