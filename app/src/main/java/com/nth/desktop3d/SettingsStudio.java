@@ -148,9 +148,60 @@ final class SettingsStudio extends LinearLayout {
     private void reply(String text){if(chat!=null){chat.finish(LiveAnswer.plain(text,"On this device"),false);syncChat();}}
     private void offlineReply(String text){chat.finish(LiveAnswer.plain(text,"Offline answer"),false);syncChat();}
     private void clarify(NotaClarification prompt){
-        String message=prompt.question;
+        clarify(prompt,prompt.question);
+    }
+
+    private void clarify(NotaClarification prompt,String message) {
         chat.finish(LiveAnswer.plain(message,"On this device"),false,prompt);
         syncChat();
+    }
+
+    private void chooseGuidance(NotaGuidance.Choice choice) {
+        switch(choice) {
+            case HOME_NAMES: guidedToggle("desktop_labels",1,"Names are already on for home screen shortcuts. If the names disappear when you open a folder or the app list, those screens have their own label switches."); break;
+            case LIST_NAMES: guidedToggle("drawer_labels",1,"Names are already on in the full app list. If the problem is on your first screen, choose home screen names instead."); break;
+            case FOLDER_NAMES: guidedToggle("folder_labels",1,"Names are already on inside folders. The name under a closed folder uses the home screen’s label setting."); break;
+            case CAPTIONS: reply("Those words belong to your photo app. Open the picture there and look in its details or information panel for a caption or description."); break;
+            case HOME_SIZE: enlarge("icon_size"); break;
+            case TEXT_SIZE: enlarge("label_size"); break;
+            case LIST_SIZE: enlarge("drawer_icon_size"); break;
+            case PHONE_TEXT: reply("Open your phone’s Android Settings and search for “font size” or “display size.” Use the preview to choose a comfortable size."); break;
+            case FAVORITES: guidedToggle("dock_content",1,"The favorite-app row is already on. In 3D settings → Dock → Manage dock spaces, choose a space to see or change what it holds."); break;
+            case CLOCK: guidedToggle("show_dock",1,"The Start and clock row is already enabled. Close the current panel to see it on the desktop."); break;
+            case NAVIGATION: reply("The Back, Home, and recent-apps buttons belong to Android. Open Android Settings and search for “navigation.” Choose button navigation if you prefer visible buttons."); break;
+            case TILT: guidedToggle("tilt",0,"The tilt effect is already off. If the movement happens when opening screens, Reduced motion is the next setting to try."); break;
+            case ANIMATION: guidedToggle("reduced_motion",1,"Reduced motion is already on. If the background still shifts when you tip the phone, try turning off Tilt parallax."); break;
+            case LOCK: guidedToggle("lock_layout",1,"Your desktop layout is already locked. To move items again, turn off Lock desktop layout under Home screen in 3D settings."); break;
+            case UNDO: reply(model.canUndo()?model.undo():"There’s no launcher change available to undo. If you saved a backup, you can review it in 3D settings → Backup & restore."); break;
+            case BACKUP: reply("Opening Backup & restore. Choose Restore backup to preview a saved file before applying it."); showPage("backup"); break;
+            case FIND_APP: runLauncherAction(NotaLauncherAction.APP_DRAWER); break;
+            case LOST_SHORTCUT: clarify(NotaClarification.MISSING_APP); break;
+            case LOST_ROW: clarify(NotaClarification.MISSING_BAR); break;
+            case LOST_NAMES: clarify(NotaClarification.MISSING_NAMES); break;
+            case REPLACE_SHORTCUT: reply("Open the full app list and find the app. Touch and hold its picture, then choose Add to this desktop. This puts a shortcut on the current page."); break;
+            case CHECK_INSTALL: reply("Open Android Settings → Apps and look for the app by name. If it’s there, open the launcher’s full app list to find its shortcut. If it’s missing from Android’s list too, check the store where you installed it."); break;
+            case PICK_WIDGET: runLauncherAction(NotaLauncherAction.WIDGETS); break;
+            case PLACE_CARD: reply("Choose a crystal card to place on the current desktop."); host.placeCards(); break;
+            case SHORTCUT: reply("Touch and hold the app’s picture on your home screen, then tap Remove shortcut. The app stays installed and you can still open it from the full app list."); break;
+            case UNINSTALL: reply("Open the full app list and touch and hold the app you mean. Choose Uninstall if it’s offered, then review the Android confirmation."); break;
+            case WIDGET: reply("Touch and hold the widget on your desktop until Widget actions appears. Choose Remove to take that widget off the desktop."); break;
+            case READABILITY: clarify(NotaClarification.SMALL_ITEMS); break;
+            case SHORT_TEXT: clarify(NotaClarification.SHORTEN); break;
+            case STEADY: clarify(NotaClarification.UNWANTED_MOTION); break;
+            case RECOVER: clarify(NotaClarification.PREVIOUS_LAYOUT); break;
+        }
+    }
+
+    private void guidedToggle(String id,int value,String already) {
+        if(model.value(id)==value) clarify(chat.clarification(),already);
+        else setChatSetting(id,value);
+    }
+
+    private void enlarge(String id) {
+        SettingsModel.Spec spec=model.specs.get(id);
+        int value=model.value(id);
+        if(value==spec.max) clarify(chat.clarification(),spec.title+" is already at its largest setting ("+spec.value()+").");
+        else setChatSetting(id,Math.min(spec.max,value+spec.step));
     }
 
     private void runLauncherAction(NotaLauncherAction action) {
@@ -252,6 +303,22 @@ final class SettingsStudio extends LinearLayout {
             askCloud(pending.writingRequest(text),history,false);
             return;
         }
+        String description=NotaGuidance.normalize(words);
+        if(pending!=null && pending.guide!=null){
+            NotaGuidance.Choice choice=pending.guide.choice(description);
+            if(choice!=null){chooseGuidance(choice);return;}
+            if(description.matches("none of (?:those|these)|something else|neither|no")){
+                clarify(NotaClarification.GET_STARTED);return;
+            }
+            if(description.matches("what do you mean|whats the difference|can you explain|im not sure|not sure|i dont know|maybe")){
+                clarify(pending,pending.guide.example());return;
+            }
+        }
+        if(NotaGuidance.wantsShortcutHelp(description)){chooseGuidance(NotaGuidance.Choice.SHORTCUT);return;}
+        NotaClarification symptom=NotaClarification.describe(description);
+        if(symptom!=null && !(chat.followsCloudReply() && !newTopic && NotaGuidance.refersToConversation(description))){
+            clarify(symptom);return;
+        }
         NotaLauncherAction followUp=NotaLauncherAction.followUp(words,pending);
         if(followUp!=null){runLauncherAction(followUp);return;}
         NotaClarification prompt=NotaClarification.request(words,chat.followsCloudReply() && history.length()>0);
@@ -320,6 +387,8 @@ final class SettingsStudio extends LinearLayout {
             reply(matches.size()==1?"Opening "+matches.get(0).label+".":"Choose the app from the matching results.");
             host.openApp(name);return;
         }
+        NotaClarification unresolved=NotaGuidance.unresolved(description);
+        if(unresolved!=null){clarify(unresolved);return;}
         if(model.value("cloud_ai")==0){
             NotaStarter starter=NotaStarter.find(text);
             if(starter!=null){chat.finish(starter.builtIn(model),false);syncChat();return;}

@@ -108,6 +108,102 @@ public final class NotaActionChecks {
         }
     }
 
+    public void noviceRequests(boolean online,java.util.List<String> examples) throws Exception {
+        String[] ids={"desktop_labels","drawer_labels","folder_labels","icon_size","drawer_icon_size","label_size",
+            "tilt","lock_layout","reduced_motion","dock_content","show_dock","cloud_ai"};
+        int[] old=new int[ids.length];
+        for(int i=0;i<ids.length;i++) old[i]=model.value(ids[i]);
+        SharedPreferences prefs=activity.getSharedPreferences("nota_conversations",0);
+        String saved=prefs.getString("document",null);
+        try {
+            model.set("cloud_ai",online?1:0);
+            String initial=model.exportSettings().toString();
+            for(String line:examples) {
+                if(line.isEmpty() || line.startsWith("#")) continue;
+                int split=line.indexOf('|');
+                String expected=line.substring(0,split);
+                chat.newChat();
+                send(line.substring(split+1));
+                if(expected.equals("SHORTCUT_HELP")) says("Remove shortcut");
+                else pending(expected);
+                check(initial.equals(model.exportSettings().toString()),"describing a symptom changed settings");
+            }
+
+            model.set("desktop_labels",0);model.set("drawer_labels",0);model.set("folder_labels",0);
+            fresh("The words under my pictures disappeared");
+            send("yes");pending("MISSING_NAMES");
+            send("I'm not sure");says("Unlock the phone");pending("MISSING_NAMES");
+            openChat();pending("MISSING_NAMES");
+            send("inside those little groups");
+            check(model.value("folder_labels")==1 && model.value("desktop_labels")==0 && model.value("drawer_labels")==0,"wrong label scope");
+            send("undo that");check(model.value("folder_labels")==0,"could not undo folder labels");
+            fresh("I just see little pictures and no names");choose("Show names on my home screen");
+            check(model.value("desktop_labels")==1 && model.value("drawer_labels")==0,"home labels missed");
+            fresh("My apps lost their names");send("the second one please");check(model.value("drawer_labels")==1,"list labels missed");
+            fresh("My apps lost their names");send("home");says("already on");pending("MISSING_NAMES");
+            send("actual photos");says("photo app");
+
+            model.set("label_size",12);model.set("icon_size",100);model.set("drawer_icon_size",100);
+            fresh("Can you make this easier to read?");choose("Make things easier to see");send("the words under my icons");
+            check(model.value("label_size")==13 && model.value("icon_size")==100,"wrong readability control");
+            fresh("Everything on here is too tiny");send("the full list");
+            check(model.value("drawer_icon_size")==105 && model.value("icon_size")==100,"wrong icon size scope");
+            fresh("Everything on here is too tiny");send("everywhere");says("Android Settings");
+            model.set("icon_size",130);fresh("Everything on here is too tiny");send("the first one");says("largest");
+            fresh("Make this easier to read");choose("Shorten a piece of writing");pending("SHORTEN");
+
+            model.set("show_dock",0);model.set("dock_content",0);fresh("The thing at the bottom went away");send("the clock");
+            check(model.value("show_dock")==1 && model.value("dock_content")==0,"wrong bottom row");
+            fresh("The thing at the bottom went away");send("my favorites");check(model.value("dock_content")==1,"favorites missed");
+            fresh("The thing at the bottom went away");send("the three buttons");says("Android Settings");
+
+            model.set("tilt",1);model.set("lock_layout",0);model.set("reduced_motion",0);
+            fresh("Why does everything wiggle?");send("when I tip it");
+            check(model.value("tilt")==0 && model.value("lock_layout")==0 && model.value("reduced_motion")==0,"other motion settings changed");
+            fresh("My little squares won't stay put");send("when I touch them");check(model.value("lock_layout")==1,"layout lock missed");
+            fresh("Why does everything wiggle?");send("the menus");check(model.value("reduced_motion")==1,"reduced motion missed");
+            fresh("I want my old layout back");choose("Undo my last launcher change");check(model.value("reduced_motion")==0 && model.value("lock_layout")==1,"undo scope");
+            fresh("I've messed up my home screen");send("my saved file");checkPage("backup");
+
+            fresh("Get rid of that thing");send("keep the app");says("Remove shortcut");
+            fresh("Get rid of that thing");send("the whole app");says("Android confirmation");checkPage("nota");
+            fresh("Get rid of that thing");send("the weather box");says("Widget actions");checkPage("nota");
+            fresh("One of my apps vanished from my first screen");send("put it back");says("Add to this desktop");
+            fresh("I had an app here yesterday and now it's gone");send("the third one");says("Android Settings");
+            fresh("I want the weather right there without opening anything");send("the app one");checkPanel("Widgets");
+            fresh("Can I see my calendar without opening an app?");send("the shiny one");checkPanel("Place Crystal Card");
+
+            openChat();chat.newChat();
+            chooseWelcome();pending("GET_STARTED");choose("Get my previous layout back");pending("PREVIOUS_LAYOUT");
+            choose("Find an app in the full list");checkPanel("App drawer");
+            fresh("Get rid of that thing");send("none of those");pending("GET_STARTED");choose("Never mind");
+            check(chat.clarification()==null,"cancellation left an active choice");
+            fresh("The thing at the bottom went away");chat.newChat();check(chat.clarification()==null,"new chat inherited a choice");
+            fresh("It’s gone");send("the bottom row");pending("MISSING_BAR");send("the back button");says("Android Settings");
+            fresh("Can you put it back?");send("one of my apps");pending("MISSING_APP");choose("Check if it’s still installed");says("Android Settings");
+            fresh("Get rid of that thing");chat.newChat();send("set desktop icon size to 95");
+            check(model.value("icon_size")==95,"expert command got stuck in guidance");
+            fresh("My little squares won't stay put");send("Open my desktop grid");checkPage("home");
+            fresh("The thing at the bottom went away");send("Open Google Discover settings");checkPage("feed");
+            check(requests.get()==0,"local guidance requested a cloud provider");
+        } finally {
+            closePanel();
+            for(int i=0;i<ids.length;i++) model.set(ids[i],old[i]);
+            prefs.edit().putString("document",saved).apply();
+        }
+    }
+
+    private void chooseWelcome() {
+        View button=find(chat,"Help with my home screen");
+        check(button!=null,"missing welcome action");button.performClick();
+    }
+    private void checkPanel(String title) {
+        check(find(activity.getWindow().getDecorView(),"Close "+title)!=null,"missing "+title);
+    }
+    private void says(String part) {
+        check(chat.answer!=null && chat.answer.getText().toString().contains(part),"expected an answer containing "+part);
+    }
+
     private void fresh(String text) throws Exception {openChat();chat.newChat();send(text);}
     private void send(String text) {phrase=text;chat.question.setText(text);chat.send.performClick();check(!chat.busy(),"sent a local request to the cloud");}
     private void choose(String label) { View button=find(chat.suggestions,label);check(button!=null,"missing choice "+label);button.performClick(); }
