@@ -3,12 +3,14 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|nota_intermediate|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
 adb shell wm density 210
-nth_gradle :widgetfixture:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:assembleDebugAndroidTest -PnthCompatibilitySigning=true || exit $?
+if [ "${NTH_PREBUILT_SMOKE:-0}" != 1 ]; then
+    nth_gradle :widgetfixture:assembleDebug :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:assembleDebugAndroidTest -PnthCompatibilitySigning=true || exit $?
+fi
 adb install -r widgetfixture/build/outputs/apk/debug/widgetfixture-debug.apk || exit $?
 adb install -r app/build/outputs/apk/release/app-release.apk || exit $?
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit $?
@@ -34,13 +36,15 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     adb logcat -v threadtime > "$nth_output/logcat.txt" 2>&1 &
     nth_logcat_pid=$!
     trap 'kill "$nth_logcat_pid" 2>/dev/null || true' EXIT INT TERM
-    case "$nth_suite" in
-        workspace) timeout 3m ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.phase=workspace ;;
-        polish) timeout 6m ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.phase=polish ;;
-        core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice) timeout 6m ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.phase="$nth_suite" ;;
-        full) timeout 14m ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m :app:connectedDebugAndroidTest ;;
-    esac
+    adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
+    nth_phase="$nth_suite"
+    nth_timeout=8m
+    if [ "$nth_suite" = full ]; then nth_timeout=14m; fi
+    # Run the same test component against the debug target. Keep Gradle and UTP out of the running AVD.
+    timeout "$nth_timeout" adb shell am instrument -w -r -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
+    cat "$nth_output/instrumentation.log"
+    if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
 fi
 for nth_directory in app/build/reports/androidTests app/build/outputs/androidTest-results app/build/outputs/connected_android_test_additional_output; do
     if [ -d "$nth_directory" ]; then cp -R "$nth_directory" "$nth_output/"; fi

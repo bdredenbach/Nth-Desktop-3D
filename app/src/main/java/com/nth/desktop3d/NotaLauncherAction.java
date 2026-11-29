@@ -4,6 +4,11 @@ import java.util.regex.Pattern;
 
 /** Whole-request matches for actions that have a corresponding launcher control. */
 enum NotaLauncherAction {
+    DISCOVER_ONCE("Opening Google Discover for this visit."),
+    BACKUP_PREVIEW("Choose Restore backup and pick your file to see its preview. You can cancel there."),
+    FOLDER_TO_DOCK("Touch and hold the folder on your desktop. Drag it onto an empty space in the favorites dock and lift your finger."),
+    SORT_ONE_FOLDER("Open that folder, tap its three-dot menu, and choose Sort apps. Pick the A–Z order. Other folders keep their own order."),
+    DISCOVER_GESTURE(null), SUBGRID_HELP(null),
     DISCOVER("Reconnecting Google Discover and opening it from your desktop."),
     FEED_SETTINGS("Opening Feed settings."),
     FEED_DETAILS("Opening Discover connection details."),
@@ -62,6 +67,14 @@ enum NotaLauncherAction {
             String label = control.group(1);
             words = label.startsWith("open ") || label.startsWith("manage ") ? label : "open " + label;
         }
+        if(words.matches("(?:open|show me) (?:google )?discover (?:just this once|once|for now)(?:,? (?:and |but )?(?:leave (?:my|the) swipe alone|without changing (?:my|the) swipe))?"))return DISCOVER_ONCE;
+        if(words.matches("(?:which (?:way|direction) do i swipe|how do i swipe) (?:for|to open) (?:google )?discover"))return DISCOVER_GESTURE;
+        if(words.matches("(?:let me see|show me) (?:what['’]s in|what is in|a preview of) (?:my|the) backup(?: before i (?:replace|restore) anything)?|preview (?:my|a) backup"))return BACKUP_PREVIEW;
+        if(words.matches("(?:can|could|how (?:can|do)) i (?:put|move|drag) (?:this|a|my) folder (?:down )?(?:with my favorites|(?:in|into|to) (?:the|my) dock)"))return FOLDER_TO_DOCK;
+        if(words.matches("(?:i want to |how (?:can|do) i )?(?:alphabetize|alphabetise|sort) (?:what['’]s inside|the apps in) (?:a|this|one) folder(?:,? just this one)?"))return SORT_ONE_FOLDER;
+        if(words.matches("(?:show me where|take me where) i can add (?:another|a) (?:desktop|home screen|page)(?: without adding it yet)?"))return DESKTOPS;
+        if(words.matches("(?:can|could) i (?:put|place|move) an? (?:widget|app|folder) (?:between grid lines|halfway between cells)"))return SUBGRID_HELP;
+        if(words.matches("(?:let me see|show me|preview) (?:the|my) (?:home|home screen|desktop) grid before i (?:change|edit) it"))return GRID;
         if (RESTORE.matcher(words).matches()) return RESTORE_SWIPE;
         if (REPAIR.matcher(words).matches()) return ASK_REPAIR;
         java.util.regex.Matcher direction = DRAWER_DIRECTION.matcher(words);

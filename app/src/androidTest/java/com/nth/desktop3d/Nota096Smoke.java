@@ -150,6 +150,18 @@ public final class Nota096Smoke extends Trial093Support {
         }
     }
 
+    public void intermediateBarrage() throws Exception {
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
+                test.getContext().getAssets().open("nota-intermediate.tsv"),java.nio.charset.StandardCharsets.UTF_8))){
+            List<String> rows=new ArrayList<>();
+            String line;while((line=reader.readLine())!=null)rows.add(line);
+            for(boolean online:new boolean[]{false,true})main(()->{
+                try{new NotaActionChecks(activity).intermediateRequests(online,rows);}
+                catch(Exception error){throw new IllegalStateException(error);}
+            });
+        }
+    }
+
     public void noviceBarrage() throws Exception {
         snapshot();
         try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
@@ -258,7 +270,7 @@ public final class Nota096Smoke extends Trial093Support {
         send("Explain that simply.");await(()->!chat().busy(),"Follow-up reply did not finish");check(new JSONObject(fake.payload).getJSONArray("messages").length()==2,"Follow-up did not include the previous cloud exchange");capture("097-nota-conversation");
         AtomicReference<Intent> opened=new AtomicReference<>();Instrumentation.ActivityMonitor monitor=new Instrumentation.ActivityMonitor(){@Override public Instrumentation.ActivityResult onStartActivity(Intent intent){if(Intent.ACTION_VIEW.equals(intent.getAction())){opened.set(intent);return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null);}return null;}};test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source link did not open");check(opened.get().getDataString().equals("https://science.example/rainbow"),"Source link opened a fabricated URL");}finally{test.removeMonitor(monitor);}
         main(()->{call(activity,"closePanel");check(desktop.isShown(),"Closing chat left the desktop hidden");call(activity,"showSettings","nota");});check(chat().context().length()==4,"Reopening lost the conversation");
-        main(()->activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));await(()->activity.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE,"Landscape did not apply");await(()->chat()!=null&&chat().getWidth()>0,"Landscape chat missing");check(chat().context().length()==4,"Rotation lost conversation history");check(rect(chat().answer).height()>0,"Landscape opens below the latest reply text");capture("097-nota-landscape");
+        main(()->activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));await(()->activity.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE,"Landscape did not apply");await(()->chat()!=null && chat().getWidth()>chat().getHeight() && chat().answer!=null && chat().answer.getGlobalVisibleRect(new Rect()),"Landscape opens below the latest reply text");check(chat().context().length()==4,"Rotation lost conversation history");capture("097-nota-landscape");
         main(()->activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));await(()->activity.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT,"Portrait did not return");await(()->chat()!=null&&chat().getWidth()>0,"Portrait chat missing");
         studio=(SettingsStudio)field(activity,"settingsStudio");Fake blocked=new Fake();blocked.block=true;inject(studio,blocked);send("Tell me more.");check(blocked.entered.await(8,TimeUnit.SECONDS),"Blocked request never started");main(()->model.set("cloud_ai",0));await(()->!chat().busy(),"Opt-out did not stop the reply");SystemClock.sleep(300);check(chat().answer.getText().toString().contains("stopped"),"Late reply replaced the stopped state");check(chat().context().length()==4,"Stopped request entered model context");
         main(()->chat().newChat());check(chat().context().length()==0,"New chat inherited context");capture("097-nota-new-chat");

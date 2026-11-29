@@ -87,7 +87,30 @@ final class SettingsSmoke {
     }
     private View control(String text){return find(v->android.text.TextUtils.equals(text,v.getContentDescription())||(v instanceof TextView&&text.contentEquals(((TextView)v).getText())));}
     private void click(String text){await(()->{View view=control(text);return view!=null&&view.isAttachedToWindow()&&view.getWidth()>0&&view.getHeight()>0;},"Settings control missing or not laid out: "+text);AtomicReference<View> target=new AtomicReference<>();main(()->target.set(control(text)));View view=target.get();check(view!=null,"Settings control disappeared: "+text);scrollTo(view);tap(view);idle(350);}
-    private void rotate(int orientation){main(()->activity.setRequestedOrientation(orientation));await(()->{View root=activity.getWindow().getDecorView();boolean landscape=orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;return (root.getWidth()>root.getHeight())==landscape&&activity.getResources().getConfiguration().orientation==(landscape?android.content.res.Configuration.ORIENTATION_LANDSCAPE:android.content.res.Configuration.ORIENTATION_PORTRAIT)&&studio()!=null&&control("Ask Nth Nota AI")!=null;},"Settings were lost after rotation");idle(400);}
+    private void rotate(int orientation){
+        boolean landscape=orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(MainActivity.class.getName(),null,false);
+        try{
+            main(()->{
+                Object model=field(activity,"settingsModel");
+                try{
+                    java.lang.reflect.Method set=model.getClass().getDeclaredMethod("set",String.class,int.class);
+                    set.setAccessible(true);set.invoke(model,"home_rotation",landscape?3:2);
+                }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            });
+            await(()->{
+                android.app.Activity replacement=monitor.getLastActivity();
+                if(replacement instanceof MainActivity)activity=(MainActivity)replacement;
+                View root=activity.getWindow().getDecorView();
+                return root.isAttachedToWindow() && (root.getWidth()>root.getHeight())==landscape
+                    && activity.getResources().getConfiguration().orientation==(landscape?android.content.res.Configuration.ORIENTATION_LANDSCAPE:android.content.res.Configuration.ORIENTATION_PORTRAIT);
+            },"Android did not finish rotating the active settings window");
+            await(()->studio()!=null && control("Ask Nth Nota AI")!=null && control("Desktop icon size")!=null,
+                "Home screen settings controls disappeared after rotation");
+            check(prefs().getInt("icon_size",0)==120,"Rotation changed the saved icon size");
+        }finally{instrumentation.removeMonitor(monitor);}
+        idle(400);
+    }
     private void scrollTo(View view){main(()->view.requestRectangleOnScreen(new Rect(0,0,Math.max(1,view.getWidth()),Math.max(1,view.getHeight())),true));idle(250);}
     private int[] position(View view){AtomicReference<int[]> result=new AtomicReference<>();main(()->{int[] p=new int[2];view.getLocationOnScreen(p);result.set(p);});return result.get();}
     private void tap(View view){int[] p=position(view);long t=SystemClock.uptimeMillis();pointer(t,MotionEvent.ACTION_DOWN,p[0]+view.getWidth()/2f,p[1]+view.getHeight()/2f);pointer(t,MotionEvent.ACTION_UP,p[0]+view.getWidth()/2f,p[1]+view.getHeight()/2f);}

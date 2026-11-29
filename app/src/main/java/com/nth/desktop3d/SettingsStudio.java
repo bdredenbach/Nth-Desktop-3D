@@ -20,7 +20,7 @@ import java.util.Locale;
 
 @android.annotation.SuppressLint("ViewConstructor")
 final class SettingsStudio extends LinearLayout {
-    interface Host {default void area(String id){}default void close(){}void setup();void home();void defaultApps();void arrange();void recenter();void feed();void reconnectFeed();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void importLauncher(){}default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}default int visibleGridRows(){return 6;}boolean openApp(String query);}
+    interface Host {default void area(String id){}default void close(){}void setup();void home();void defaultApps();void arrange();void recenter();void feed();void reconnectFeed();void openDiscoverOnce();void feedDetails();String feedStatus();void googleApp();void cards();void widgets();void folder();void overview();void manage();void autoSort();String desktop(boolean add);void apps();void about();void backup(boolean restore);default void importLauncher(){}default void undoDesktopRestore(){}default void restoreWidgets(){}default void photoWallpaper(){}default void androidWallpaper(boolean live){}default void sceneWallpaper(){}default void createScene(){}default void importScene(){}default void exportScene(){}default void removeScene(){}default void dockSpaces(){}default void placeCards(){}default void randomizer(LinearLayout body){}default Runnable presets(LinearLayout body){return ()->{};}default int visibleGridRows(){return 6;}boolean openApp(String query);}
     static final String[][] PAGES={{"look","Look & feel","Desktop, menu and folder effects, glass and color"},{"home","Home screen","Grid, icon size, labels and placement"},{"dock","Dock","Visibility, spacing and material"},{"folders","Folders","Live folder layout and appearance"},{"drawer","App drawer","Icon layout and names"},{"search","Search & Nth Nota AI","Folder search, keyboard and cloud questions"},{"cards","Cards","Media, calendar, weather, photos and reading in crystal"},{"wallpaper","Wallpaper","Photos, your layered scenes and Android wallpapers"},{"motion","Scenes & motion","Aquatic scenes, 3D depth, tilt and motion"},{"shuffle","Scene randomizer","Selected scenes and optional timed shuffle"},{"gestures","Gestures","Actions on empty desktop space"},{"feed","Feed page","Built-in news, interests and edge swipe"},{"presets","Desktop presets","Save and restore complete desktop setups"},{"backup","Backup & restore","Desktops, folders, shortcuts, notes and settings"},{"nota","Nth Nota AI","Conversations, ideas, web answers and local commands"},{"about","Launcher","Default Home and app information"}};
     final SettingsModel model;private final Host host;private final SettingsPreview preview;private final EditText search;private final TextView title;
     private final AppCatalog catalog;private LinearLayout suggestions;private final LinearLayout body;private final ScrollView scroll;private String current="root",parent="root";private boolean advanced,searching;private final NotaSettingsClient cloud;private TextView answer;private Button send,undo;private EditText question;private NotaChatView chat;private NotaWeather weather;private final LinearLayout navigation;
@@ -213,6 +213,14 @@ final class SettingsStudio extends LinearLayout {
             case RESTORE_SWIPE: reply(model.restoreDiscoverSwipe()); break;
             case HORIZONTAL: setChatSetting("drawer_scroll",1); break;
             case VERTICAL: setChatSetting("drawer_scroll",0); break;
+            case DISCOVER_ONCE: host.openDiscoverOnce(); break;
+            case BACKUP_PREVIEW: showPage("backup"); break;
+            case FOLDER_TO_DOCK: case SORT_ONE_FOLDER: break;
+            case DISCOVER_GESTURE:
+                boolean active=model.crystal.feedEnabled() && model.crystal.feedProvider()==0 && model.crystal.feedEdgeSwipe();
+                reply("Swipe right from your first desktop. "+(active?"Your swipe is set to Google Discover.":"To use Google Discover there, open 3D settings → Feed page and select Google Discover with the edge swipe enabled."));break;
+            case SUBGRID_HELP:
+                reply("Yes. In 3D settings → Home screen → Desktop grid, turn on Subgrid positioning. Then drag the widget, app or folder halfway between grid positions. Subgrid positioning is currently "+model.specs.get("grid_subgrid").value()+".");break;
             case DISCOVER: host.reconnectFeed(); break;
             case FEED_SETTINGS: showPage("feed"); break;
             case FEED_DETAILS: host.feedDetails(); break;
@@ -256,6 +264,38 @@ final class SettingsStudio extends LinearLayout {
             chat.finish(LiveAnswer.plain(result,"On this device"),false,null,lastToggle);
             syncChat();
         }
+    }
+
+    private void scopedSetting(NotaScopedSetting request,String area){
+        if(request.operation==NotaScopedSetting.Operation.CONFLICT){
+            reply("Which single change would you like first? Give the area and the value you want for it.");
+            return;
+        }
+        if(request.operation==NotaScopedSetting.Operation.FOLDER_NAMES){clarify(NotaClarification.DESKTOP_FOLDER_NAMES);return;}
+        if(request.operation==NotaScopedSetting.Operation.WRONG_UNIT){
+            reply(request.setting.equals("icons")?"Icon size uses a percentage. Give the area and percentage, such as “set drawer icons to 110%”.":"Label text size uses sp. Give the size and the area to change.");return;
+        }
+        if(area==null){clarify(NotaClarification.ICON_AREA);return;}
+        String id=request.id(area);
+        SettingsModel.Spec spec=model.specs.get(id);
+        int value=model.value(id);
+        String unit=id.endsWith("icon_size")?"%":id.equals("label_size")?" sp":"";
+        boolean sharedText=id.equals("label_size");
+        String sharedEffect=sharedText?" It applies on Home, in the drawer, and inside folders.":"";
+        if(request.operation==NotaScopedSetting.Operation.READ){reply(spec.title+" is currently "+spec.value()+unit+"."+sharedEffect);return;}
+        if(request.operation==NotaScopedSetting.Operation.EXPLAIN){
+            String page=sharedText||area.equals("home")?"Home screen":area.equals("drawer")?"App drawer":"Folders";
+            String effect=spec.toggle?" Hiding names leaves the app icons in place.":" Move the slider to adjust the size.";
+            reply("Open 3D settings → "+page+" → "+spec.title+"."+effect+" The current value is "+spec.value()+unit+"."+sharedEffect);
+            return;
+        }
+        int target=request.operation==NotaScopedSetting.Operation.STEP?Math.min(spec.max,Math.max(spec.min,value+request.amount*spec.step)):request.amount;
+        if(sharedText && target!=value && target>=spec.min && target<=spec.max){
+            chat.pendingLabelSize(target);
+            clarify(NotaClarification.SHARED_LABEL_SIZE,"Changing label text from "+value+" sp to "+target+" sp affects Home, the drawer, and folders. Apply it to all three?");
+            return;
+        }
+        setChatSetting(id,target);preview.refresh();
     }
 
     private String toggleId(String words){
@@ -315,6 +355,27 @@ final class SettingsStudio extends LinearLayout {
                 clarify(pending,pending.guide.example());return;
             }
         }
+        if((pending==NotaClarification.SHARED_LABEL_SIZE || pending==NotaClarification.DESKTOP_FOLDER_NAMES) && words.matches("no|nope|keep it as it is")){
+            reply("Canceled.");return;
+        }
+        if(pending==NotaClarification.SHARED_LABEL_SIZE && words.matches("yes|all three|apply to all three")){
+            Integer target=chat.pendingLabelSize();
+            if(target!=null){setChatSetting("label_size",target);preview.refresh();return;}
+            reply("Which label text size would you like?");return;
+        }
+        if(pending==NotaClarification.DESKTOP_FOLDER_NAMES && words.matches("yes|both|turn on desktop labels")){
+            setChatSetting("desktop_labels",1);return;
+        }
+        if(pending==NotaClarification.ICON_AREA){
+            String area=NotaScopedSetting.scope(words);
+            NotaScopedSetting original=area==null?null:chat.unscopedIconRequest();
+            if(original!=null){scopedSetting(original,area);return;}
+        }
+        NotaScopedSetting scoped=NotaScopedSetting.parse(words);
+        if(scoped!=null){scopedSetting(scoped,scoped.area);return;}
+        if(words.matches("make (?:it|this|that) (?:a (?:notch|bit|little) )?bigger") && !chat.followsCloudReply()){
+            clarify(NotaClarification.SMALL_ITEMS);return;
+        }
         if(NotaGuidance.wantsShortcutHelp(description)){chooseGuidance(NotaGuidance.Choice.SHORTCUT);return;}
         NotaClarification symptom=NotaClarification.describe(description);
         if(symptom!=null && !(chat.followsCloudReply() && !newTopic && NotaGuidance.refersToConversation(description))){
@@ -350,7 +411,7 @@ final class SettingsStudio extends LinearLayout {
                 setChatSetting(id,pending==NotaClarification.ENABLE?1:0);preview.refresh();return;
             }
         }
-        if(words.matches("(?s)^(?:don['’]?t|do not|never|please don['’]?t) (?:set|change|switch|make|turn|enable|disable|hide|show|delete|remove|open)\\b.*")){
+        if(words.matches("(?s)^(?:don['’]?t|do not|never|please don['’]?t) (?:set|change|switch|make|turn|enable|disable|hide|show|delete|remove|open|shrink|enlarge|increase|decrease|reduce|bump|nudge)\\b.*")){
             reply("Understood. I kept your settings unchanged.");return;
         }
         if(words.matches("(?s)^(?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+ (?:and|then|or) (?:turn|set|enable|disable|switch|change|hide|show|delete|remove|open) .+")){
@@ -368,7 +429,7 @@ final class SettingsStudio extends LinearLayout {
             return;
         }
         if(words.startsWith("open ") || words.startsWith("launch ")){
-            String name=words.substring(words.indexOf(' ')+1);
+            String name=words.substring(words.indexOf(' ')+1).replaceFirst("^(?:an? |the )?app (?:called|named) ","");
             for(AppCatalog.Entry entry:catalog.entries){
                 if(entry.component!=null && entry.label.equalsIgnoreCase(name)){
                     reply("Looking for "+entry.label+".");host.openApp(name);return;
@@ -382,7 +443,7 @@ final class SettingsStudio extends LinearLayout {
         SettingsCommands.Command command=explicitCommand(text);if(command==null)command=SettingsCommands.parse(text);
         if(command!=null){if("cloud_ai".equals(command.id)){reply("Use the Cloud questions switch below to choose whether Nota can go online.");return;}if(command.id!=null&&command.id.startsWith("gesture_")&&command.value!=null&&(command.value==16||command.value==17)){reply("Choose the app or shortcut for that gesture.");gestureTargets(model.specs.get(command.id),command.value==17);return;}if(command.page!=null){reply("Opening the requested launcher settings.");showPage(command.page);return;}if(command.id.equals("undo"))reply(model.undo());else if(command.id.equals("add_desktop")||command.id.equals("remove_desktop"))reply(host.desktop(command.id.equals("add_desktop")));else{int value=command.value;if(value==Integer.MIN_VALUE+1)value=Math.min(model.specs.get(command.id).max,model.value(command.id)+10);if(value==Integer.MIN_VALUE+2)value=Math.max(model.specs.get(command.id).min,model.value(command.id)-10);setChatSetting(command.id,value);}preview.refresh();return;}
         if(words.startsWith("open ") || words.startsWith("launch ")){
-            String name=words.substring(words.indexOf(' ')+1).trim();
+            String name=words.substring(words.indexOf(' ')+1).trim().replaceFirst("^(?:an? |the )?app (?:called|named) ","");
             List<AppCatalog.Entry> matches=catalog.filter(name,false);
             if(matches.isEmpty()){reply("I couldn’t find an installed app named “"+name+"”. Check its name in the app drawer.");return;}
             reply(matches.size()==1?"Opening "+matches.get(0).label+".":"Choose the app from the matching results.");

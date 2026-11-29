@@ -19,7 +19,7 @@ final class NotaSettingsClient {
     NotaSettingsClient(SharedPreferences preferences,Runnable revoked){this(preferences,revoked,LiveQuestionHttp::new,Clock.systemDefaultZone());}
     NotaSettingsClient(SharedPreferences preferences,Runnable revoked,Factory factory,Clock clock){
         this.preferences=preferences;this.factory=factory;this.clock=clock;
-        consent=(values,key)->{if("cloud_ai".equals(key)&&!enabled()){cancel();handler.post(()->{if(!closed)revoked.run();});}};
+        consent=(values,key)->{if("cloud_ai".equals(key)&&!enabled()){cancel();handler.post(()->{if(!closed&&!enabled())revoked.run();});}};
         preferences.registerOnSharedPreferenceChangeListener(consent);
     }
     private boolean enabled(){return preferences.getBoolean("cloud_ai",false);}

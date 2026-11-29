@@ -40,6 +40,17 @@ final class NotaChatView extends LinearLayout {
     JSONArray context(){return conversations.current().context();}
     NotaClarification clarification(){return conversations.current().clarification;}
     String lastToggle(){return conversations.current().lastToggle;}
+    void pendingLabelSize(int target){conversations.current().pendingLabelSize=target;}
+    Integer pendingLabelSize(){return conversations.current().pendingLabelSize;}
+    NotaScopedSetting unscopedIconRequest(){
+        java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
+        for(int i=turns.size()-1;i>=0;i--){
+            NotaScopedSetting request=NotaScopedSetting.parse(NotaClarification.words(turns.get(i).question));
+            if(request==null)continue;
+            if(request.area==null && request.setting.equals("icons"))return request;
+        }
+        return null;
+    }
     String lastOfflineAnswer() {
         java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
         if(turns.isEmpty())return null;
@@ -131,16 +142,25 @@ final class NotaChatView extends LinearLayout {
 
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
         int oldHeight=scroll.getHeight();
+        int oldWidth=scroll.getWidth();
+        View last=transcript.getChildAt(transcript.getChildCount()-1);
+        boolean latestVisible=last!=null && last.getTop()<scroll.getScrollY()+oldHeight;
         boolean atEnd=oldHeight>0 && scroll.getScrollY()==bottomY();
         super.onLayout(changed,left,top,right,bottom);
         // The transcript and the composer now have their final bounds for this frame.
         Anchor anchor=anchorAfterLayout;
         anchorAfterLayout=null;
+        if(anchor==null && oldWidth>0 && oldWidth!=scroll.getWidth() && latestVisible && !busy)anchor=Anchor.LATEST_REPLY;
         if(anchor==Anchor.BOTTOM || (anchor==null && atEnd && scroll.getHeight()!=oldHeight)){
             scroll.scrollTo(0,bottomY());
         }else if(anchor==Anchor.LATEST_REPLY){
-            View reply=transcript.getChildAt(transcript.getChildCount()-1);
-            scroll.scrollTo(0,reply==null?0:Math.max(0,reply.getTop()-Ui.dp(getContext(),8)));
+            int target=last==null?0:last.getTop();
+            if(answer!=null && answer.isAttachedToWindow()){
+                android.graphics.Rect textBounds=new android.graphics.Rect();
+                answer.getDrawingRect(textBounds);transcript.offsetDescendantRectToMyCoords(answer,textBounds);
+                target=textBounds.top;
+            }
+            scroll.scrollTo(0,Math.max(0,target-Ui.dp(getContext(),8)));
         }else if(anchor==Anchor.TOP){
             scroll.scrollTo(0,0);
         }
