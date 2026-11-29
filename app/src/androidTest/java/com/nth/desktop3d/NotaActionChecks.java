@@ -1,0 +1,144 @@
+package com.nth.desktop3d;
+
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import java.lang.reflect.Field;
+import java.time.Clock;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Drive the native composer and inspect the destination, reconnect session or saved value. */
+public final class NotaActionChecks {
+    private final MainActivity activity;
+    private final SettingsModel model;
+    private final CrystalPreferences crystal;
+    private final AtomicInteger requests = new AtomicInteger();
+    private SettingsStudio studio;
+    private NotaChatView chat;
+    private String phrase;
+
+    public NotaActionChecks(MainActivity activity) throws Exception {
+        this.activity = activity;
+        openChat();
+        model = studio.model;
+        crystal = model.crystal;
+    }
+
+    public void run(boolean online) throws Exception {
+        int oldMode=model.value("drawer_scroll");
+        int oldConsent=model.value("cloud_ai");
+        boolean oldFeed=crystal.feedEnabled(), oldEdge=crystal.feedEdgeSwipe();
+        int oldProvider=crystal.feedProvider();
+        SharedPreferences prefs=activity.getSharedPreferences("nota_conversations",0);
+        String saved=prefs.getString("document",null);
+        try {
+            model.set("cloud_ai",online?1:0);
+            for(String[] example:new String[][]{
+                {"Take me to my apps","App drawer"}, {"Let me pick a widget","Widgets"},
+                {"Manage my dock slots","Dock spaces"}, {"Show my home pages","Manage desktops"},
+                {"Pull up the crystal cards","Crystal cards"}, {"Open Nth Feed","Nth Feed"},
+                {"Show me Discover connection details","Discover connection"}
+            }) {
+                fresh(example[0]);
+                check(find(activity.getWindow().getDecorView(),"Close "+example[1])!=null,"missing destination "+example[1]);
+            }
+            fresh("Open launcher settings"); checkPage("root");
+            fresh("Open 3D settings"); checkPage("root");
+            fresh("Open Google Discover settings"); checkPage("feed");
+            fresh("Open my desktop grid"); checkPage("home");
+            AlertDialog grid=(AlertDialog)field(studio,"gridDialog").get(studio);
+            check(grid!=null && grid.isShowing(),"missing grid editor"); grid.dismiss();
+
+            model.set("drawer_scroll",0);
+            fresh("Make my app drawer scroll sideways");
+            check(model.value("drawer_scroll")==1,"drawer did not turn horizontal");
+            send("Switch my app drawer to vertical");
+            check(model.value("drawer_scroll")==0,"drawer did not return to vertical");
+
+            crystal.setFeedAccess(false,2,false);
+            fresh("Restore my Google discover"); pending("DISCOVER_REPAIR");
+            send("yes"); pending("DISCOVER_REPAIR");
+            check(feed(false,2,false),"ambiguous confirmation changed the feed");
+            choose("Restore the Discover swipe");
+            check(feed(true,0,true),"swipe settings were not restored");
+            send("undo that"); check(feed(false,2,false),"undo did not restore all three preferences");
+
+            fresh("When I swipe right on my home screen I used to get the Google Discover feed.");
+            pending("DISCOVER_REPAIR"); choose("Never mind");
+            check(chat.clarification()==null && feed(false,2,false),"cancel changed the feed");
+
+            fresh("Open the feed"); pending("FEED_TARGET"); send("the second one");
+            check(find(activity.getWindow().getDecorView(),"Close Nth Feed")!=null,"second feed choice did not open Nth Feed");
+            crystal.setFeedAccess(false,1,false);
+            fresh("I want Google Discover back when I swipe right");
+            check(feed(true,0,true),"explicit restoration did not set the swipe");
+            send("undo that");check(feed(false,1,false),"undo lost Google app provider");
+            String before=session();
+            int attempts=attempts();
+            fresh("Open Google Discover");
+            check(!before.equals(session()) && attempts()>attempts && feed(true,0,true),"did not start Discover reconnect");
+            crystal.setFeedAccess(false,2,false); before=session();
+            fresh("Bring back my Google Discover"); pending("DISCOVER_REPAIR"); choose("Open Google Discover");
+            check(!before.equals(session()) && feed(true,0,true),"repair choice did not start Discover reconnect");
+
+            before=session();
+            fresh("Tap the Open Google Discover option in settings");
+            check(!before.equals(session()),"named control did not reconnect Discover");
+            before=session();
+            fresh("Google Discover disappeared"); pending("DISCOVER_REPAIR");
+            send("open it");check(!before.equals(session()),"open it lost the Discover target");
+            before=session();
+            fresh("My Google Discover feed is blank after updating. What can I try?");
+            check(chat.answer.getText().toString().contains("Force stop") && session().equals(before),"troubleshooting opened Discover");
+            fresh("Don't open Google Discover"); checkPage("nota"); check(session().equals(before),"negation opened Discover");
+            fresh("Open Google Discover and then open the app drawer"); checkPage("nota");
+            check(session().equals(before),"compound request opened Discover");
+            fresh("How do I add a widget to my desktop?"); checkPage("nota");
+            check(chat.answer.getText().toString().contains("Widgets"),"widget question did not get instructions");
+            fresh("Open Discover Bank");
+            check(!"feed".equals(field(studio,"current").get(studio)) && session().equals(before),"bank name opened Discover settings");
+            check(requests.get()==0,"launcher command contacted cloud");
+        } finally {
+            closePanel();
+            model.set("drawer_scroll",oldMode);model.set("cloud_ai",oldConsent);
+            crystal.setFeedAccess(oldFeed,oldProvider,oldEdge);
+            prefs.edit().putString("document",saved).apply();
+        }
+    }
+
+    private void fresh(String text) throws Exception {openChat();chat.newChat();send(text);}
+    private void send(String text) {phrase=text;chat.question.setText(text);chat.send.performClick();check(!chat.busy(),"sent a local request to the cloud");}
+    private void choose(String label) { View button=find(chat.suggestions,label);check(button!=null,"missing choice "+label);button.performClick(); }
+    private void pending(String kind){check(chat.clarification()!=null && kind.equals(chat.clarification().name()),"missing clarification "+kind);}
+    private void checkPage(String page) throws Exception {
+        check(field(activity,"settingsStudio").get(activity)==studio && page.equals(field(studio,"current").get(studio)),"expected settings page "+page);
+    }
+    private String session() throws Exception {Object client=field(activity,"discover").get(activity);return (String)field(client,"bindingSession").get(client);}
+    private int attempts() throws Exception {Object client=field(activity,"discover").get(activity);return field(client,"attempt").getInt(client);}
+    private boolean feed(boolean enabled,int provider,boolean edge){return enabled==crystal.feedEnabled() && provider==crystal.feedProvider() && edge==crystal.feedEdgeSwipe();}
+    private void openChat() throws Exception {
+        java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("showSettings",String.class);open.setAccessible(true);open.invoke(activity,"nota");
+        studio=(SettingsStudio)field(activity,"settingsStudio").get(activity);
+        chat=(NotaChatView)field(studio,"chat").get(studio);
+        Field cloud=field(studio,"cloud");((NotaSettingsClient)cloud.get(studio)).close();
+        cloud.set(studio,new NotaSettingsClient(studio.model.store.preferences,studio::pause,allowed->{
+            requests.incrementAndGet();throw new IllegalStateException("Unexpected cloud request");
+        },Clock.systemUTC()));
+    }
+    private void closePanel() throws Exception {
+        java.lang.reflect.Method close=MainActivity.class.getDeclaredMethod("closePanel");close.setAccessible(true);close.invoke(activity);
+    }
+    private static Field field(Object object,String name)throws Exception{Field f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f;}
+    private void check(boolean ok,String failure){if(!ok)throw new AssertionError(phrase+" — "+failure);}
+    private static View find(View view,String label){
+        if(view==null)return null;
+        if(label.contentEquals(view.getContentDescription()==null?"":view.getContentDescription()))return view;
+        if(view instanceof Button && label.contentEquals(((Button)view).getText()))return view;
+        if(view instanceof ViewGroup)for(int i=0;i<((ViewGroup)view).getChildCount();i++){
+            View hit=find(((ViewGroup)view).getChildAt(i),label);if(hit!=null)return hit;
+        }
+        return null;
+    }
+}

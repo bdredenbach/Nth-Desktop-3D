@@ -139,6 +139,10 @@ public final class Nota096Smoke extends Trial093Support {
             send("Today's top headlines");send("World news");
             await(()->!chat().busy(),"Scoped news did not finish");
             check(chat().answer.getText().toString().contains("BBC News") && new NotaConversation(saved.getString("document","")).current().turns.get(1).answer.sources.size()==1,"News scope or article link was dropped");
+            for(boolean online:new boolean[]{false,true}) main(()->{
+                try { new NotaActionChecks(activity).run(online); }
+                catch(Exception failure){throw new IllegalStateException(failure);}
+            });
         } finally {
             main(()->{call(activity,"closePanel");saved.edit().putString("document",previous).apply();
                 prefs.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();});

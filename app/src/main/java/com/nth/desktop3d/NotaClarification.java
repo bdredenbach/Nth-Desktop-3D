@@ -8,6 +8,8 @@ enum NotaClarification {
     OPEN("Which app would you like to open? Type its name."),
     ENABLE("Which launcher setting would you like to turn on?", "Tilt", "Desktop labels", "Dock"),
     DISABLE("Which launcher setting would you like to turn off?", "Tilt", "Desktop labels", "Dock"),
+    DISCOVER_REPAIR("Would you like to reconnect and open Google Discover now, restore the swipe on your first desktop, or review Feed settings?", "Open Google Discover", "Restore the Discover swipe", "Open Feed settings"),
+    FEED_TARGET("Which feed would you like to open?", "Open Google Discover", "Open Nth Feed", "Open Feed settings"),
     NEWS("Which headlines would you like: world news, U.S. news, or news for a particular place or topic?", "World news", "U.S. news", "Technology news"),
     SUMMARIZE("What would you like me to summarize? Paste the text here."),
     REWRITE("What would you like me to rewrite? Paste the text here."),

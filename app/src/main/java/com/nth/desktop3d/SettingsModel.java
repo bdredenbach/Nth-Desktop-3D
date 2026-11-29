@@ -139,6 +139,17 @@ final class SettingsModel {
         int old=s.get.getAsInt();int previousRows=store.preferences.getInt("grid_rows",0);if(old==value&&!(id.equals("grid_row_dp")&&previousRows!=0))return s.title+" is already "+s.value()+".";
         Runnable layout=layoutUndo();Runnable before=()->{s.put.accept(old);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",previousRows).apply();layout.run();store.save();changed.apply(true);};if(gesture&&gestureUndo==null)gestureUndo=before;s.put.accept(value);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",0).apply();store.save();if(gesture&&s.rebuild)pendingRebuild=true;changed.apply(s.rebuild&&!gesture);undo=gesture?gestureUndo:before;lastChange=s.title+" set to "+s.value()+".";return lastChange;
     }
+    String restoreDiscoverSwipe() {
+        boolean enabled = crystal.feedEnabled();
+        int provider = crystal.feedProvider();
+        boolean edge = crystal.feedEdgeSwipe();
+        if (enabled && provider == 0 && edge)
+            return "Your right swipe already uses Google Discover. Choose Open Google Discover to reconnect it.";
+        crystal.setFeedAccess(true, 0, true);
+        changed.apply(false);
+        undo = () -> { crystal.setFeedAccess(enabled, provider, edge); changed.apply(false); };
+        return lastChange = "Google Discover is set to open when you swipe right from the first desktop.";
+    }
     void beginGesture(){gesture=true;gestureUndo=null;pendingRebuild=false;}
     void endGesture(){gesture=false;gestureUndo=null;if(pendingRebuild){pendingRebuild=false;changed.apply(true);}}
     boolean canUndo(){return undo!=null;}
