@@ -48,6 +48,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 passed(s,"Drawer controls and the native export, preview, cancellation and restore flows passed.");return;
             }
             if(phase.equals("folders")){new com.nth.desktop3d.DockFolderMoveSmoke(this,activity,outputDirectory).run();new com.nth.desktop3d.DesktopSubgridSmoke(this,activity,outputDirectory).run();com.nth.desktop3d.LauncherImportChecks.run(getTargetContext());com.nth.desktop3d.FolderBatchChecks.run(getTargetContext());new com.nth.desktop3d.PhysicalFolders090Smoke(this,activity).run();passed(s,"Fresh defaults, Look & feel placement, native folder controls, reverse close, interruption and reduced motion checks passed.");return;}
+            if(phase.equals("nota_novice")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).noviceBarrage();passed(s,"Plain-language launcher requests passed.");return;}
             if(phase.equals("nota_offline")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).offlineBarrage();passed(s,"Offline and online question regression passed.");return;}
             if(phase.equals("nota_clarify")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).clarification();passed(s,"Clarification checks passed.");return;}
             if(phase.equals("nota")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).run();passed(s,"Conversation persistence, bounded history, local/cloud isolation, source links, keyboard, rotation and opt-out cancellation passed.");return;}

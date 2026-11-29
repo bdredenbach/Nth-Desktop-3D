@@ -1,0 +1,50 @@
+# Expected on-device response | message entered in a fresh chat
+MISSING_NAMES|The words under my pictures disappeared.
+MISSING_NAMES|I just see little pictures and no names.
+MISSING_NAMES|Where did the writing under my apps go?
+SMALL_ITEMS|Everything on here is too tiny.
+SMALL_ITEMS|I keep hitting the wrong little square.
+EASIER_READING|Can you make this easier to read?
+MISSING_BAR|The thing at the bottom went away.
+MISSING_BAR|My usual row at the bottom is gone.
+MISSING_BAR|Where did that strip along the bottom go?
+UNWANTED_MOTION|Why does everything wiggle?
+UNWANTED_MOTION|The screen moves when I tip my phone.
+UNWANTED_MOTION|My little squares won't stay put.
+UNWANTED_MOTION|Every time I touch them they end up somewhere else.
+PREVIOUS_LAYOUT|Can you put everything back the way it was?
+PREVIOUS_LAYOUT|I've messed up my home screen.
+PREVIOUS_LAYOUT|I want my old layout back.
+REMOVE_TARGET|Get rid of that thing.
+SHORTCUT_HELP|Can I take it off my screen but still keep it?
+GET_STARTED|I don't know what to ask.
+GET_STARTED|I'm lost. What can you help me do?
+GET_STARTED|Help me find my way around.
+MISSING_APP|I had an app here yesterday and now it's gone.
+MISSING_APP|I can't find the thing I use for music.
+MISSING_APP|One of my apps vanished from my first screen.
+DESKTOP_INFO|I want the weather right there without opening anything.
+DESKTOP_INFO|Can I see my calendar without opening an app?
+DESKTOP_INFO|Can I see the weather on my first screen?
+MISSING_NAMES|All my apps look the same now. The names underneath are gone.
+MISSING_BAR|What happened to the line of apps I usually have down there?
+UNWANTED_MOTION|Those little pictures scoot around when I pick up the phone.
+UNWANTED_MOTION|Every time I try to open something, I accidentally move it.
+PREVIOUS_LAYOUT|I want it like yesterday, before I fiddled with it.
+MISSING_NAMES|Um, I can't remember what it's called, but where did the words below my pictures go?
+SMALL_ITEMS|I keep missing what I want to tap on my home screen because everything is so tiny.
+MISSING_NAMES|I can't figure out why the names look different on my first screen.
+GET_STARTED|Something about my home screen looks wrong and I don't know where to start.
+DESKTOP_INFO|Could I have the calendar on the main screen without having to open it?
+MISSING_THING|It's gone.
+MISSING_THING|Can you put it back?
+SMALL_ITEMS|Make it a little bigger.
+GET_STARTED|Can you fix it?
+MISSING_NAMES|The little words that tell me which app is which are gone.
+MISSING_BAR|My usual buttons at the very bottom aren't there anymore.
+UNWANTED_MOTION|Those pictures for my apps slide about whenever I lean the phone.
+MISSING_THING|Can I get my stuff back?
+DESKTOP_INFO|I want something on my first screen that shows the temperature at a glance.
+REMOVE_TARGET|I don't want to erase it. Just take the picture off the first screen.
+SMALL_ITEMS|I need a magnifying glass just to see the names of my apps.
+UNWANTED_MOTION|How do I make it stop following my hand?

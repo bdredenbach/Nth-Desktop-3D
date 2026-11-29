@@ -150,6 +150,28 @@ public final class Nota096Smoke extends Trial093Support {
         }
     }
 
+    public void noviceBarrage() throws Exception {
+        snapshot();
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
+                test.getContext().getAssets().open("nota-novice.tsv"),java.nio.charset.StandardCharsets.UTF_8))) {
+            List<String> examples=new ArrayList<>();
+            String line;
+            while((line=reader.readLine())!=null) examples.add(line);
+            for(boolean online:new boolean[]{false,true}) main(()->{
+                try { new NotaActionChecks(activity).noviceRequests(online,examples); }
+                catch(Exception failure){throw new IllegalStateException(failure);}
+            });
+            main(()->{call(activity,"showSettings","nota");model.set("cloud_ai",1);chat().newChat();});
+            Fake fake=new Fake();inject((SettingsStudio)field(activity,"settingsStudio"),fake);
+            send("Tell me a bedtime story about a sailboat.");
+            await(()->!chat().busy(),"Cloud response did not finish");
+            int posts=fake.posts;
+            send("Can you make this easier to read?");
+            await(()->!chat().busy(),"Cloud writing follow-up did not finish");
+            check(fake.posts>posts && chat().clarification()==null,"Writing follow-up switched to launcher settings");
+        } finally {restore();}
+    }
+
     public void clarification()throws Exception{
         SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
         String original=saved.getString("document",null);

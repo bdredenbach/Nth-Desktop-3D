@@ -4,6 +4,10 @@ import java.util.Locale;
 
 /** Missing pieces of user requests that the launcher can ask for on-device. */
 enum NotaClarification {
+    MISSING_NAMES(NotaGuidance.NAMES), EASIER_READING(NotaGuidance.READING), SMALL_ITEMS(NotaGuidance.SIZE), MISSING_BAR(NotaGuidance.BOTTOM),
+    UNWANTED_MOTION(NotaGuidance.MOVEMENT), PREVIOUS_LAYOUT(NotaGuidance.RECOVERY),
+    MISSING_THING(NotaGuidance.MISSING), MISSING_APP(NotaGuidance.LOST_APP), DESKTOP_INFO(NotaGuidance.LIVE_INFO),
+    REMOVE_TARGET(NotaGuidance.REMOVE), GET_STARTED(NotaGuidance.START),
     DEFAULT("Do you mean Nth Desktop 3D as your Home app, a home page within the launcher, or another default app?", "Home app", "Home page", "Another default app"),
     OPEN("Which app would you like to open? Type its name."),
     ENABLE("Which launcher setting would you like to turn on?", "Tilt", "Desktop labels", "Dock"),
@@ -15,9 +19,24 @@ enum NotaClarification {
     REWRITE("What would you like me to rewrite? Paste the text here."),
     SHORTEN("What would you like me to shorten? Paste the text here.");
 
+    final NotaGuidance guide;
+    NotaClarification(NotaGuidance guide) {
+        this.guide=guide;
+        question=guide.question;
+        choices=new String[guide.choices.length];
+        for(int i=0;i<choices.length;i++) choices[i]=guide.choices[i].label;
+    }
+
+    static NotaClarification describe(String normalized) {
+        for(NotaClarification prompt:values())
+            if(prompt.guide!=null && prompt.guide.matches(normalized)) return prompt;
+        return null;
+    }
+
     final String question;
     final String[] choices;
     NotaClarification(String question, String... choices) {
+        guide=null;
         this.question = question;
         this.choices = choices;
     }
