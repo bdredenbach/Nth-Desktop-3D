@@ -1,0 +1,54 @@
+# thread	question	expected answer / observed Android fact	expected setting changes
+D01	My phone says storage is almost full.	Settings.*Storage	-
+D01	How much do I have left?	DEVICE_SPACE	-
+D01	Which app is using the most?	(can.t|cannot).*see.*(breakdown|app).*Storage	-
+D01	Would clearing its cache help?	temporary.*(Clear storage|app data)	-
+D02	How much free space is on my phone?	DEVICE_SPACE	-
+D02	[reopen]What about now?	DEVICE_SPACE	-
+D02	Would removing a home screen shortcut free that space?	shortcut.*(installed|space)	-
+D03	Why did my battery drain overnight?	(can.t|cannot).*see.*Battery usage	-
+D03	Which app used the most?	(can.t|cannot).*see.*Battery usage	-
+D03	How much charge do I have right now?	DEVICE_BATTERY	-
+D03	Is Battery Saver on?	DEVICE_SAVER	-
+D04	What's my current battery percentage?	DEVICE_BATTERY	-
+D04	[reopen]How much is left now?	DEVICE_BATTERY	-
+D04	Is it charging?	DEVICE_CHARGING	-
+D05	Which Android version is my phone running?	DEVICE_VERSION	-
+D05	What model is this phone?	DEVICE_MODEL	-
+D05	How do I check for a system update?	Settings.*(update|Update)	-
+D06	Can my camera app use the microphone?	(can.t|cannot).*see.*Permissions	-
+D06	How do I turn that permission off?	Permissions.*(don.t allow|deny)	-
+D06	Did you change it?	(didn.t|did not|haven.t).*change	-
+D07	Please enable Bluetooth.	Quick Settings	-
+D07	Is it on now?	(can.t|cannot).*confirm.*Bluetooth	-
+D07	What size are my drawer icons right now?	100%	-
+D08	My phone is running out of space.	Settings.*Storage	-
+D08	Different question: what percentage is my battery at?	DEVICE_BATTERY	-
+D08	How much do I have left?	DEVICE_BATTERY	-
+D09	Is Battery Saver turned on right now?	DEVICE_SAVER	-
+D09	Can you turn it on?	Battery Saver.*(switch|turn)	-
+D09	Did you change it?	(didn.t|did not|haven.t).*change	-
+D10	How do I take a scrolling screenshot?	Capture more	-
+D10	How do I change my default browser on Android?	Default apps	-
+D10	How do I record my screen on my Pixel?	Screen record	-
+D11	What Android version am I on?	DEVICE_VERSION	-
+D11	What is the latest Android version available today?	ANDROID_RELEASE	-
+D11	What Android version am I on?	DEVICE_VERSION	-
+D12	How much storage is free on this device?	DEVICE_SPACE	-
+D12	[new]What size are my drawer icons right now?	100%	-
+D12	Only one notch bigger.	105	drawer_icon_size=105
+D12	Undo that.	undone	drawer_icon_size=100
+H01	How much room is left on this phone?	DEVICE_SPACE	-
+H01	What takes up the most room?	(can.t|cannot).*see.*Storage	-
+H01	Can you clear it for me?	(haven.t|didn.t|cannot|can.t).*clear.*[Ss]torage	-
+H02	My battery was almost empty when I woke up. Why?	(can.t|cannot).*see.*Battery usage	-
+H02	What percent is it at now?	DEVICE_BATTERY	-
+H02	Am I plugged in and charging?	DEVICE_CHARGING	-
+H03	Is Spotify allowed to use my microphone?	(can.t|cannot).*see.*Permissions	-
+H03	Where do I revoke it?	Permissions.*(don.t allow|deny)	-
+H04	How much do I have left?	(battery.*storage|storage.*battery)	-
+H04	Storage, please.	DEVICE_SPACE	-
+H04	[new]How much do I have left?	(battery.*storage|storage.*battery)	-
+H04	Battery, please.	DEVICE_BATTERY	-
+H05	How long did the Pixel 10 battery last in a recent review?	ANDROID_REVIEW	-
+H05	What's my own battery level?	DEVICE_BATTERY	-

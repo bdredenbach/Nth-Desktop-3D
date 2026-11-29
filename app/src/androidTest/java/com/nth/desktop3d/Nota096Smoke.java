@@ -26,6 +26,13 @@ public final class Nota096Smoke extends Trial093Support {
         try{storage();engine();welcomeStarters();clarification();ui();autoScroll();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
     }
     private void storage()throws Exception{
+        NotaConversation memory=new NotaConversation("");
+        memory.append("I called my cat Willow.",LiveAnswer.plain("OK","On this device"),false);
+        memory.append("I never said the cat was named Acorn.",LiveAnswer.plain("OK","On this device"),false);
+        check(memory.current().recalledName("What did I call my cat?").contains("Willow"),"Quoted a negated naming statement");
+        check(memory.current().recalledName("What did I call my dog?")==null,"Recalled a different subject");
+        memory.newChat();
+        check(memory.current().recalledName("What did I name my cat?")==null,"Recalled a name from another chat");
         NotaConversation saved=new NotaConversation("");String first=saved.current().id;
         saved.append("Explain a rainbow.",LiveAnswer.plain("Sunlight bends in water droplets.","AI answer"),true);
         saved.append("turn off tilt",LiveAnswer.plain("Tilt off.","On this device"),false);
@@ -90,6 +97,81 @@ public final class Nota096Smoke extends Trial093Support {
         }
         main(() -> call(activity, "closePanel"));
     }
+    public void multiTurn(boolean novice) throws Exception {
+        runConversations("nota-multiturn.tsv", novice ? "novice-turns" : "intermediate-turns", novice);
+    }
+
+    public void deviceConversations() throws Exception {
+        runConversations("nota-device.tsv", "android-device-turns", null);
+    }
+
+    private void runConversations(String asset, String logName, Boolean novice) throws Exception {
+        snapshot();
+        SharedPreferences transcripts=activity.getSharedPreferences("nota_conversations",0);
+        String saved=transcripts.getString("document",null);
+        boolean consent=store.preferences.getBoolean("cloud_ai",false);
+        String draft=store.preferences.getString("nota_draft",null);
+        File folder=output==null?new File(activity.getExternalFilesDir(null),"verification"):new File(output);
+        folder.mkdirs();
+        List<String> rows=new ArrayList<>();
+        List<String> misses=new ArrayList<>();
+        try(java.io.BufferedReader input=new java.io.BufferedReader(new java.io.InputStreamReader(
+                test.getContext().getAssets().open(asset),java.nio.charset.StandardCharsets.UTF_8));
+            java.io.BufferedWriter log=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new FileOutputStream(
+                new File(folder,logName+".jsonl")),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;
+            while((line=input.readLine())!=null){
+                if(line.isEmpty()||line.startsWith("#"))continue;
+                if(novice==null || line.startsWith("N")==novice)rows.add(line);
+            }
+            check(!rows.isEmpty(),"No multi-turn cases found");
+            NotaThreadChecks checks=new NotaThreadChecks(activity,new NotaThreadChecks.Driver(){
+                public void main(Runnable task){Nota096Smoke.this.main(task);}
+                public void pump(){/* The instrumentation thread and Android main looper run independently. */}
+                public void record(JSONObject row)throws Exception{
+                    log.write(row.toString());log.newLine();
+                    if(!row.getString("error").isEmpty()&&misses.size()<5)misses.add(row.toString());
+                }
+            },false);
+            int failed=checks.run(rows,"",false)+checks.run(rows,"",true);
+            check(failed==0,failed+" multi-turn misses. "+misses);
+            if (novice == null) checkAndroidSettingsHandoff();
+        }finally{
+            restore();
+            main(()->{
+                transcripts.edit().putString("document",saved).apply();
+                store.preferences.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();
+            });
+        }
+    }
+    private void checkAndroidSettingsHandoff() throws Exception {
+        main(()->chat().newChat());
+        send("How much free space is on my phone?");
+        android.app.UiAutomation ui=test.getUiAutomation();
+        android.view.accessibility.AccessibilityEvent opened=ui.executeAndWaitForEvent(
+            ()->send("Open it."),
+            event->event.getEventType()==android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && "com.android.settings".contentEquals(event.getPackageName()==null?"":event.getPackageName()),
+            15000);
+        opened.recycle();
+        long end=android.os.SystemClock.uptimeMillis()+15000;
+        boolean focused=false;
+        while(android.os.SystemClock.uptimeMillis()<end && !focused){
+            for(android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()){
+                android.view.accessibility.AccessibilityNodeInfo root=window.getRoot();
+                if(window.isFocused() && root!=null && android.text.TextUtils.equals("com.android.settings",root.getPackageName())){
+                    focused=true;break;
+                }
+            }
+            if(!focused)android.os.SystemClock.sleep(100);
+        }
+        check(focused,"Android Storage did not obtain input focus");
+        try (android.os.ParcelFileDescriptor back=ui.executeShellCommand("input keyevent KEYCODE_BACK");
+             java.io.InputStream result=new android.os.ParcelFileDescriptor.AutoCloseInputStream(back)) {
+            while(result.read()!=-1) { /* Wait for Android to finish the Back command. */ }
+        }
+        await(()->activity.hasWindowFocus(),"Returning from Android Storage did not restore the launcher");
+    }
     /** Replays the same questions through the native composer with consent off and on. */
     public void offlineBarrage() throws Exception {
         snapshot();
@@ -121,7 +203,9 @@ public final class Nota096Smoke extends Trial093Support {
                         check(current.turns.size()==1,"Unexpected history for "+question);
                         LiveAnswer answer=current.turns.get(0).answer;
                         boolean matched=remote ? (LiveQuestionPolicy.measuredBatteryReview(question)
-                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : answer.text.equals(fixture))
+                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : LiveQuestionPolicy.latestAndroidRelease(question)
+                                ? answer.searchFallback && answer.text.contains("verify the latest stable Android release")
+                                : answer.text.equals(fixture))
                             : java.util.regex.Pattern.compile(fields[2],java.util.regex.Pattern.CASE_INSENSITIVE|java.util.regex.Pattern.DOTALL)
                                 .matcher(answer.text).find();
                         check(matched && (fake.gets>before)==remote,"Wrong route or answer (cloud "+on+") for "+question+": "+answer.text);
@@ -383,6 +467,61 @@ public final class Nota096Smoke extends Trial093Support {
         await(()->!viewport.isLayoutRequested() && viewport.getScrollY()==0,"New chat retained a queued scroll");
     }
 
+    private void helpAndHistory() throws Exception {
+        main(()->{chat().newChat();model.set("cloud_ai",0);model.set("scene",8);model.set("wallpaper_source",0);chat().syncCloud();});
+        capture("120-nota-welcome-ice");
+        click("Help with my Android");
+        check(chat().clarification()==NotaClarification.ANDROID_HELP,"Android help did not open its device topics");
+        click("How much storage is free on this device?");
+        check(chat().answer.getText().toString().contains("available to apps"),"Android storage choice missed the local device route");
+        SharedPreferences prefs=activity.getSharedPreferences("nota_conversations",0);
+        NotaConversation.Chat previous=new NotaConversation(prefs.getString("document","")).current();
+        main(()->chat().newChat());
+        send("What Android version am I on?");
+        String current=new NotaConversation(prefs.getString("document","")).current().id;
+        main(()->chat().draft("Keep this draft"));
+        click("Conversation menu");
+        check(field(activity,"areaMenuBody")!=null,"Nota overflow did not use the scene menu presenter");
+        check(find((View)field(activity,"areaMenuBody"),v->v instanceof TextView && "Launcher settings".contentEquals(((TextView)v).getText()))==null,"Duplicate settings shortcut in overflow");
+        capture("120-nota-overflow-ice");
+        main(()->model.set("scene",9));
+        capture("120-nota-overflow-lava");
+        systemClick("Command examples");
+        systemClick("Android and device");
+        capture("120-nota-command-examples");
+        systemClick("Is Battery Saver turned on right now?");
+        check("Is Battery Saver turned on right now?".contentEquals(chat().question.getText()),"Device example did not fill the composer");
+        check(new NotaConversation(prefs.getString("document","")).current().turns.size()==1,"Device example sent itself");
+        main(()->chat().draft("Keep this draft"));
+        click("Recent chats");
+        capture("120-nota-history");
+        clickHistoryTrash(previous.id);
+        systemClick("Cancel");
+        check(new NotaConversation(prefs.getString("document","")).chats.stream().anyMatch(c->previous.id.equals(c.id)),"Cancel removed the chat");
+        clickHistoryTrash(previous.id);
+        systemClick("Delete");
+        await(()->new NotaConversation(prefs.getString("document","")).chats.stream().noneMatch(c->previous.id.equals(c.id)),
+                "Confirmed history deletion did not remove its saved ID");
+        NotaConversation remaining=new NotaConversation(prefs.getString("document",""));
+        check(remaining.chats.stream().noneMatch(c->previous.id.equals(c.id)) && current.equals(remaining.current().id)
+                && "Keep this draft".contentEquals(chat().question.getText()),"Deleting an older conversation changed the active chat or draft");
+        clickHistoryTrash(current);
+        systemClick("Delete");
+        await(()->!current.equals(new NotaConversation(prefs.getString("document","")).current().id) && chat().question.length()==0,
+                "Deleting the selected chat did not restore a valid chat");
+        main(()->((AlertDialog)field(activity,"areaMenu")).dismiss());
+        await(()->field(activity,"areaMenu")==null,"Recent conversations did not close");
+    }
+
+    private void clickHistoryTrash(String id) {
+        main(()->{
+            View sheet=(View)field(activity,"areaMenuBody");
+            View trash=sheet.findViewWithTag("nota-delete:"+id);
+            check(trash!=null&&trash.getContentDescription().toString().startsWith("Delete conversation:"),"Missing accessible history delete action");
+            trash.performClick();
+        });
+    }
+
     private void studioPolish()throws Exception{
         main(()->{((android.view.inputmethod.InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(chat().question.getWindowToken(),0);chat().newChat();});
         String code="  int count = 3;\n  System.out.println(count);";
@@ -396,9 +535,9 @@ public final class Nota096Smoke extends Trial093Support {
         main(()->button("Edit question without sending").performClick());check(chat().question.getText().toString().equals("Help me shape a calmer day."),"Edit question did not restore its draft");
         main(()->{chat().question.setText("");ScrollView transcript=(ScrollView)find(v->"nota-transcript".equals(v.getTag()));transcript.scrollTo(0,0);});SystemClock.sleep(1500);capture("097-nota-formatted");
         main(()->((ScrollView)find(v->"nota-transcript".equals(v.getTag()))).fullScroll(View.FOCUS_DOWN));capture("097-nota-code-table");
-        main(()->chat().recent());systemClick("Close");
+        helpAndHistory();
         main(()->chat().draft("A draft for the previous conversation."));click("New conversation");check(chat().context().length()==0&&chat().question.length()==0,"Header new chat kept the prior draft or context");
-        click("Conversation menu");systemClick("Launcher settings");check(((SettingsStudio)field(activity,"settingsStudio")).page().equals("root"),"Chat menu cannot return to launcher settings");check(desktop.isShown(),"Returning to Settings left the desktop hidden");
+        click("Conversation menu");systemClick("Command examples");systemClick("Launcher settings");await(()->((SettingsStudio)field(activity,"settingsStudio")).page().equals("root"),"Chat menu cannot return to launcher settings");check(desktop.isShown(),"Returning to Settings left the desktop hidden");
     }
 
 }

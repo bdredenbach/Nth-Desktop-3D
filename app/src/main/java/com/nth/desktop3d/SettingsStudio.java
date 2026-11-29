@@ -179,11 +179,11 @@ final class SettingsStudio extends LinearLayout {
             case LOST_SHORTCUT: clarify(NotaClarification.MISSING_APP); break;
             case LOST_ROW: clarify(NotaClarification.MISSING_BAR); break;
             case LOST_NAMES: clarify(NotaClarification.MISSING_NAMES); break;
-            case REPLACE_SHORTCUT: reply("Open the full app list and find the app. Touch and hold its picture, then choose Add to this desktop. This puts a shortcut on the current page."); break;
+            case REPLACE_SHORTCUT: focusReply("Open the full app list and find the app. Touch and hold its picture, then choose Add to this desktop. This puts a shortcut on the current page.",new NotaTurnFocus("shortcut_help")); break;
             case CHECK_INSTALL: reply("Open Android Settings → Apps and look for the app by name. If it’s there, open the launcher’s full app list to find its shortcut. If it’s missing from Android’s list too, check the store where you installed it."); break;
             case PICK_WIDGET: runLauncherAction(NotaLauncherAction.WIDGETS); break;
             case PLACE_CARD: reply("Choose a crystal card to place on the current desktop."); host.placeCards(); break;
-            case SHORTCUT: reply("Touch and hold the app’s picture on your home screen, then tap Remove shortcut. The app stays installed and you can still open it from the full app list."); break;
+            case SHORTCUT: focusReply("Touch and hold the app’s picture on your home screen, then tap Remove shortcut. The app stays installed and you can still open it from the full app list.",new NotaTurnFocus("shortcut_help")); break;
             case UNINSTALL: reply("Open the full app list and touch and hold the app you mean. Choose Uninstall if it’s offered, then review the Android confirmation."); break;
             case WIDGET: reply("Touch and hold the widget on your desktop until Widget actions appears. Choose Remove to take that widget off the desktop."); break;
             case READABILITY: clarify(NotaClarification.SMALL_ITEMS); break;
@@ -202,7 +202,7 @@ final class SettingsStudio extends LinearLayout {
         SettingsModel.Spec spec=model.specs.get(id);
         int value=model.value(id);
         if(value==spec.max) clarify(chat.clarification(),spec.title+" is already at its largest setting ("+spec.value()+").");
-        else setChatSetting(id,Math.min(spec.max,value+spec.step));
+        else setChatSetting(id,Math.min(spec.max,value+spec.step),1);
     }
 
     private void runLauncherAction(NotaLauncherAction action) {
@@ -210,7 +210,9 @@ final class SettingsStudio extends LinearLayout {
         switch (action) {
             case ASK_REPAIR: clarify(NotaClarification.DISCOVER_REPAIR); break;
             case ASK_FEED: clarify(NotaClarification.FEED_TARGET); break;
-            case RESTORE_SWIPE: reply(model.restoreDiscoverSwipe()); break;
+            case RESTORE_SWIPE:
+                String oldToken=model.undoToken(),restored=model.restoreDiscoverSwipe();
+                focusReply(restored,oldToken.equals(model.undoToken())?null:new NotaTurnFocus("last_launcher_change",0,0,0,model.undoToken()));break;
             case HORIZONTAL: setChatSetting("drawer_scroll",1); break;
             case VERTICAL: setChatSetting("drawer_scroll",0); break;
             case DISCOVER_ONCE: host.openDiscoverOnce(); break;
@@ -218,7 +220,7 @@ final class SettingsStudio extends LinearLayout {
             case FOLDER_TO_DOCK: case SORT_ONE_FOLDER: break;
             case DISCOVER_GESTURE:
                 boolean active=model.crystal.feedEnabled() && model.crystal.feedProvider()==0 && model.crystal.feedEdgeSwipe();
-                reply("Swipe right from your first desktop. "+(active?"Your swipe is set to Google Discover.":"To use Google Discover there, open 3D settings → Feed page and select Google Discover with the edge swipe enabled."));break;
+                focusReply("Swipe right from your first desktop. "+(active?"Your swipe is set to Google Discover.":"To use Google Discover there, open 3D settings → Feed page and select Google Discover with the edge swipe enabled."),new NotaTurnFocus("discover_help"));break;
             case SUBGRID_HELP:
                 reply("Yes. In 3D settings → Home screen → Desktop grid, turn on Subgrid positioning. Then drag the widget, app or folder halfway between grid positions. Subgrid positioning is currently "+model.specs.get("grid_subgrid").value()+".");break;
             case DISCOVER: host.reconnectFeed(); break;
@@ -256,12 +258,26 @@ final class SettingsStudio extends LinearLayout {
         }
     }
 
-    private void setChatSetting(String id,int value){
+    private void focusReply(String text,NotaTurnFocus focus){
+        chat.finish(LiveAnswer.plain(text,"On this device"),false,null,null,focus);syncChat();
+    }
+    private void setChatSetting(String id,int value){setChatSetting(id,value,0);}
+    private void setChatSetting(String id,int value,int step){
+        int before=model.value(id);
+        NotaTurnFocus previous=chat==null?null:chat.focus();
         String result=model.set(id,value);
         SettingsModel.Spec spec=model.specs.get(id);
         String lastToggle=spec!=null && spec.toggle && !id.equals("cloud_ai") && model.value(id)==value?id:null;
         if(chat!=null){
-            chat.finish(LiveAnswer.plain(result,"On this device"),false,null,lastToggle);
+            NotaTurnFocus focus=null;
+            if(NotaTurnFocus.supported(id)){
+                focus=new NotaTurnFocus(id);
+                if(model.value(id)==value && value!=before)focus=new NotaTurnFocus(id,before,value,step,model.undoToken());
+                else if(previous!=null && previous.id.equals(id))focus=previous;
+            }
+            if(focus==null && spec!=null && model.value(id)==value && value!=before)
+                focus=new NotaTurnFocus("last_launcher_change",0,0,0,model.undoToken());
+            chat.finish(LiveAnswer.plain(result,"On this device"),false,null,lastToggle,focus);
             syncChat();
         }
     }
@@ -282,11 +298,11 @@ final class SettingsStudio extends LinearLayout {
         String unit=id.endsWith("icon_size")?"%":id.equals("label_size")?" sp":"";
         boolean sharedText=id.equals("label_size");
         String sharedEffect=sharedText?" It applies on Home, in the drawer, and inside folders.":"";
-        if(request.operation==NotaScopedSetting.Operation.READ){reply(spec.title+" is currently "+spec.value()+unit+"."+sharedEffect);return;}
+        if(request.operation==NotaScopedSetting.Operation.READ){readFocus(id,sharedEffect);return;}
         if(request.operation==NotaScopedSetting.Operation.EXPLAIN){
             String page=sharedText||area.equals("home")?"Home screen":area.equals("drawer")?"App drawer":"Folders";
             String effect=spec.toggle?" Hiding names leaves the app icons in place.":" Move the slider to adjust the size.";
-            reply("Open 3D settings → "+page+" → "+spec.title+"."+effect+" The current value is "+spec.value()+unit+"."+sharedEffect);
+            focusReply("Open 3D settings → "+page+" → "+spec.title+"."+effect+" The current value is "+spec.value()+unit+"."+sharedEffect,new NotaTurnFocus(id));
             return;
         }
         int target=request.operation==NotaScopedSetting.Operation.STEP?Math.min(spec.max,Math.max(spec.min,value+request.amount*spec.step)):request.amount;
@@ -295,7 +311,98 @@ final class SettingsStudio extends LinearLayout {
             clarify(NotaClarification.SHARED_LABEL_SIZE,"Changing label text from "+value+" sp to "+target+" sp affects Home, the drawer, and folders. Apply it to all three?");
             return;
         }
-        setChatSetting(id,target);preview.refresh();
+        setChatSetting(id,target,request.operation==NotaScopedSetting.Operation.STEP?request.amount:0);preview.refresh();
+    }
+
+    private void readFocus(String id,String detail){
+        SettingsModel.Spec spec=model.specs.get(id);
+        String unit=NotaTurnFocus.iconId(id)?"%":id.equals("label_size")?" sp":"";
+        NotaTurnFocus focus=chat.focus();
+        if(focus==null || !focus.id.equals(id))focus=new NotaTurnFocus(id);
+        String verb=id.endsWith("_labels")?" are currently ":" is currently ";
+        focusReply(spec.title+verb+spec.value()+unit+"."+detail,focus);
+    }
+    private static final java.util.regex.Pattern FOLLOW_VALUE=java.util.regex.Pattern.compile(
+        "(?:(?:set|make|change) (?:it|them|those|that) (?:to )?)?(-?[0-9]{1,6})(%| percent| sp)?(?: then| instead)?");
+    private static final java.util.regex.Pattern FOLLOW_AREA=java.util.regex.Pattern.compile(
+        "(what about|and|i meant|change that to|use) (.+?)( instead| too| as well)?");
+    private static final java.util.regex.Pattern FOLLOW_STEP=java.util.regex.Pattern.compile(
+        "(?:(?:only |just )?(?:make (?:them|it|those) )?(?:one (?:notch|step)|a notch|a little|a bit) (bigger|larger|smaller)(?: again)?|(?:one more (?:step|notch)|a little more|another (?:step|notch)))");
+    private boolean threadReply(String words,NotaClarification pending){
+        String phrase=words.replaceFirst("^actually[, ]+","").replaceAll(",","").replaceFirst(" please$","");
+        NotaTurnFocus focus=chat.focus();
+        if(pending!=null && NotaClarification.cancel(phrase)){reply("Canceled.");return true;}
+        if(phrase.matches("(?:then )?leave (?:it|them|both) alone|no leave both alone") && (pending!=null||focus!=null)){
+            reply("I kept your settings unchanged.");return true;
+        }
+        if(pending==NotaClarification.SHARED_LABEL_SIZE && phrase.matches("(?:what about )?(?:only|just) (?:on |in )?(?:home|the drawer|folders)")){
+            clarify(pending,"This slider is shared by all three areas. You can apply it to all three or leave the size as it is.");return true;
+        }
+        if(pending!=null)return false;
+        boolean undo=phrase.matches("undo (?:that|it)|put (?:it|them|those|that) back(?: the way (?:it was|they were))?");
+        if(undo && focus!=null && !focus.undoToken.isEmpty()){
+            if(focus.canUndo(model))focusReply(model.undo(),new NotaTurnFocus(focus.id));
+            else reply("The setting has changed since that conversation. Ask for its current value before choosing what to change.");
+            return true;
+        }
+        if(undo && ((focus!=null && NotaTurnFocus.supported(focus.id)) || phrase.startsWith("undo"))){
+            reply("There is no setting change from this conversation to undo.");return true;
+        }
+        if(focus==null){
+            if(FOLLOW_STEP.matcher(phrase).matches() && !chat.followsCloudReply()){clarify(NotaClarification.SMALL_ITEMS);return true;}
+            return false;
+        }
+        if(focus.id.equals("shortcut_help") && phrase.matches("will (?:the app|it) still be (?:there|installed)|will (?:it|that) (?:delete|uninstall|remove) (?:my |the )?app")){
+            focusReply("The app stays installed. Removing its Home shortcut leaves the app available in your app drawer.",focus);return true;
+        }
+        if(focus.id.equals("discover_help") && phrase.matches("(?:just )?open it (?:this|just this) once")){
+            runLauncherAction(NotaLauncherAction.DISCOVER_ONCE);return true;
+        }
+        SettingsModel.Spec spec=model.specs.get(focus.id);
+        if(spec==null)return false;
+        if(phrase.matches("what (?:is|size (?:is|are)) (?:it|they|them|those)(?: set to)?(?: now)?|how (?:big|large) (?:is|are) (?:it|they)(?: now)?|which way is it(?: now)?|(?:is it|are they|are those) (?:still )?(?:on|off)(?: now)?")){
+            readFocus(focus.id,"");return true;
+        }
+        java.util.regex.Matcher area=FOLLOW_AREA.matcher(phrase);
+        if((focus.icons()||focus.labels()) && (area.matches()||phrase.endsWith(" instead"))){
+            boolean matched=area.matches();
+            String scope=NotaScopedSetting.scope(matched?area.group(2):phrase.substring(0,phrase.length()-8));
+            if(scope!=null){
+                String id=focus.icons()?(scope.equals("home")?"icon_size":scope+"_icon_size"):(scope.equals("home")?"desktop":scope)+"_labels";
+                boolean correct=phrase.endsWith(" instead")||(matched&&area.group(1).equals("i meant"));
+                boolean also=phrase.matches(".* (?:too|as well)");
+                if(!correct&&!also){readFocus(id,"");return true;}
+                if(!focus.canUndo(model)){focusReply("Which change would you like to make there? Give the area and value.",focus);return true;}
+                if(id.equals(focus.id)){readFocus(id,"");return true;}
+                SettingsModel.Spec destination=model.specs.get(id);
+                int old=model.value(id),target=focus.step==0?focus.applied:Math.max(destination.min,Math.min(destination.max,old+focus.step*destination.step));
+                if(correct){
+                    String result=model.correctArea(focus,id,target);
+                    if(result==null)focusReply("Which setting should I change? You can undo the previous change first.",focus);
+                    else focusReply(result,new NotaTurnFocus(id,old,target,focus.step,model.undoToken()));
+                }else setChatSetting(id,target,focus.step);
+                return true;
+            }
+        }
+        if(focus.icons()){
+            java.util.regex.Matcher value=FOLLOW_VALUE.matcher(phrase),step=FOLLOW_STEP.matcher(phrase);
+            if(value.matches()){
+                if(" sp".equals(value.group(2))){focusReply("Icon sizes use a percentage. Which percentage would you like?",focus);return true;}
+                setChatSetting(focus.id,Integer.parseInt(value.group(1)));return true;
+            }
+            if(step.matches()){
+                boolean smaller="smaller".equals(step.group(1)) || (step.group(1)==null && focus.step<0);
+                int delta=smaller?-1:1;
+                setChatSetting(focus.id,Math.max(spec.min,Math.min(spec.max,model.value(focus.id)+delta*spec.step)),delta);return true;
+            }
+        }
+        if(spec.toggle && phrase.matches("(?:just )?turn (?:it|them|those) (?:back )?(?:on|off)(?: again)?")){
+            setChatSetting(focus.id,phrase.matches(".* on(?: again)?")?1:0);return true;
+        }
+        if(focus.id.equals("drawer_scroll") && phrase.matches("(?:make it|switch it to|back to) (?:sideways|horizontal|vertical|up and down)")){
+            setChatSetting(focus.id,phrase.matches(".*(?:sideways|horizontal)")?1:0);return true;
+        }
+        return false;
     }
 
     private String toggleId(String words){
@@ -320,12 +427,14 @@ final class SettingsStudio extends LinearLayout {
         String text=input.trim();if(text.isEmpty()||chat==null||chat.busy())return;
         org.json.JSONArray history=chat.context();boolean searchAlways=chat.alwaysSearch();cloud.cancel();chat.begin(text);syncChat();
         String words=NotaClarification.words(text);
-        boolean newTopic=chat.clarification()!=null && (words.startsWith("new question:") || words.startsWith("instead,"));
+        boolean dropTopic=words.startsWith("never mind,") || words.startsWith("nevermind,");
+        boolean newTopic=dropTopic || words.startsWith("new question:") || words.startsWith("different question:") || (chat.clarification()!=null && words.startsWith("instead,"));
         if(newTopic){
-            text=text.substring(text.indexOf(words.startsWith("instead,")?',':':')+1).trim();
+            text=text.substring(text.indexOf(dropTopic||words.startsWith("instead,")?',':':')+1).trim();
             words=NotaClarification.words(text);
         }
         NotaClarification pending=newTopic?null:chat.clarification();
+        if (LiveQuestionPolicy.words(text).equals("help with my android")) { clarify(NotaClarification.ANDROID_HELP);return; }
         if(pending!=null && NotaClarification.cancel(words)){reply("Canceled.");return;}
         if(pending==NotaClarification.NEWS && words.matches("[\\p{L}][\\p{L} .,'’&-]{0,60}")
                 && !words.matches("^(?:what|how|when|where|why|who|can|could|please|make|set|open|turn|explain|tell|write|summarize)\\b.*")){
@@ -345,6 +454,12 @@ final class SettingsStudio extends LinearLayout {
             return;
         }
         String description=NotaGuidance.normalize(words);
+        NotaDeviceHelp.Reply device = NotaDeviceHelp.answer(getContext(), text, newTopic ? null : chat.focus());
+        if (device != null && (device.topic != NotaDeviceHelp.AMOUNT || newTopic || !chat.followsCloudReply())) {
+            focusReply(device.text, new NotaTurnFocus(device.topic.id()));
+            return;
+        }
+        if(!newTopic && threadReply(words,pending))return;
         if(pending!=null && pending.guide!=null){
             NotaGuidance.Choice choice=pending.guide.choice(description);
             if(choice!=null){chooseGuidance(choice);return;}
@@ -455,6 +570,8 @@ final class SettingsStudio extends LinearLayout {
             NotaStarter starter=NotaStarter.find(text);
             if(starter!=null){chat.finish(starter.builtIn(model),false);syncChat();return;}
             if(NotaHeadlines.match(text)!=null){offlineHeadlines(text);return;}
+            String remembered=chat.recalledName(text);
+            if(remembered!=null){offlineReply(remembered);return;}
             reply(NotaOfflineHelp.offlineLimit(text));return;
         }
         String weatherCity=CurrentWeather.cityInQuestion(text);
@@ -477,23 +594,84 @@ final class SettingsStudio extends LinearLayout {
         cloud.ask(text,context,history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{
             if(chat==null)return;
             LiveAnswer answer=starter==null?result:starter.complete(result,model);
+            if(answer.searchFallback){
+                String remembered=chat.recalledName(text);
+                if(remembered!=null){offlineReply(remembered);return;}
+            }
             chat.finish(answer,answer==result && !result.searchFallback);
             syncChat();
         });
     }
     private void showChatMenu(){
-        String[] choices={"New conversation","Recent conversations","Command examples","Undo last setting change","Cloud questions settings","Delete this conversation","Launcher settings"};
-        Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Nth Nota AI").setItems(choices,(d,which)->{switch(which){case 0:chat.newChat();syncChat();break;case 1:chat.recent();break;case 2:showExamples();break;case 3:pause();chat.begin("Undo last setting change");reply(model.undo());preview.refresh();break;case 4:showPage("search");break;case 5:chat.delete();break;case 6:showPage("root");break;default:break;}}).setNegativeButton("Close",null).create());
+        SceneMenu menu=new SceneMenu(getContext(),"Nth Nota AI",null);
+        menu.action("New conversation",()->{chat.newChat();syncChat();});
+        menu.action("Recent conversations",chat::recent);
+        menu.action("Command examples",this::showExamples);
+        menu.action("Undo last setting change",()->{pause();chat.begin("Undo last setting change");reply(model.undo());preview.refresh();});
+        menu.action("Cloud questions settings",()->showPage("search"));
+        menu.action("Delete this conversation",chat::delete);
+        menu.show();
     }
     private void openSource(String url){if(!LiveAnswer.safeLink(url))return;try{getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(android.content.ActivityNotFoundException|SecurityException unavailable){android.widget.Toast.makeText(getContext(),"A browser is unavailable.",android.widget.Toast.LENGTH_SHORT).show();}}
     void restored(){showPage("backup");}
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);int desired=Ui.dp(getContext(),getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE?96:172);LayoutParams p=(LayoutParams)preview.getLayoutParams();if(p.height!=desired){p.height=desired;preview.setLayoutParams(p);}}
     private SettingsCommands.Command explicitCommand(String input){String value=input.toLowerCase(Locale.ROOT).trim().replaceAll("[.!?]+$","");for(String[] page:PAGES)if(value.equals("open "+page[1].toLowerCase(Locale.ROOT)+" settings"))return new SettingsCommands.Command(null,null,page[0]);for(SettingsModel.Spec spec:model.specs.values()){String prefix="set "+spec.title.toLowerCase(Locale.ROOT)+" to ";if(!value.startsWith(prefix))continue;String target=value.substring(prefix.length());if(spec.toggle&&(target.equals("on")||target.equals("off")))return new SettingsCommands.Command(spec.id,target.equals("on")?1:0,null);if(spec.options!=null){for(int i=0;i<spec.options.length;i++)if(target.equals(spec.options[i].toLowerCase(Locale.ROOT)))return new SettingsCommands.Command(spec.id,i,null);return null;}try{return new SettingsCommands.Command(spec.id,Integer.parseInt(target),null);}catch(NumberFormatException e){return null;}}return null;}
-    private void showExamples(){LinearLayout list=Ui.column(getContext());android.widget.ScrollView sc=new android.widget.ScrollView(getContext());sc.addView(list);LinearLayout surface=Ui.column(getContext());surface.setPadding(Ui.dp(getContext(),12),Ui.dp(getContext(),12),Ui.dp(getContext(),12),Ui.dp(getContext(),16));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(getContext()).create();dialog.setView(surface,0,0,0,0);LinearLayout heading=Ui.row(getContext());heading.addView(Ui.text(getContext(),"Command examples",20,Ui.TEXT),new LayoutParams(0,-2,1));heading.addView(Ui.icon(getContext(),"close","Close command examples",dialog::dismiss),new LayoutParams(Ui.dp(getContext(),46),Ui.dp(getContext(),46)));surface.addView(heading);surface.addView(sc,new LayoutParams(-1,0,1));
-        java.util.function.Consumer<String> add=example->{Button b=Ui.quiet(getContext(),example,()->{if(question!=null){question.setText(example);question.setSelection(example.length());question.requestFocus();}dialog.dismiss();});b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);list.addView(b,new LayoutParams(-1,-2));};
-        for(String[] page:PAGES)if(!page[0].equals("nota"))add.accept("open "+page[1]+" settings");
-        for(SettingsModel.Spec spec:model.specs.values()){list.addView(Ui.text(getContext(),spec.title,15,Ui.ACCENT));if(spec.id.startsWith("gesture_")){add.accept("open gesture settings");continue;}if(spec.toggle){add.accept("set "+spec.title+" to on");add.accept("set "+spec.title+" to off");}else if(spec.options!=null){for(String option:spec.options)add.accept("set "+spec.title+" to "+option);}else{add.accept("set "+spec.title+" to "+spec.min);add.accept("set "+spec.title+" to "+spec.max);}}
-        for(String command:new String[]{"add desktop","remove this desktop","undo","open Calculator","What causes a rainbow?","Help me write a thank-you message.","Explain that in a simpler way.","What are the latest technology headlines?"})add.accept(command);if(getContext() instanceof MainActivity)((MainActivity)getContext()).presentAreaMenu(dialog,surface,"Command examples");else Ui.themeDialog(dialog);
+    private void showExamples(){
+        SceneMenu menu=new SceneMenu(getContext(),"Command examples",null);
+        menu.action("Launcher settings",()->showPage("root"));
+        exampleGroup(menu,"Home screen",list->exampleRows(menu,list,
+            "Help with my home screen","What size are my drawer icons right now?","Only one notch bigger.","Undo that.",
+            "open Home screen settings","add desktop","remove this desktop","open Calculator"));
+        exampleGroup(menu,"Android and device",list->exampleRows(menu,list,
+            "Help with my Android","How much room is left on this phone?","Which app is using the most space?",
+            "Open storage settings","What’s my battery percentage?","Am I plugged in and charging?",
+            "Is Battery Saver turned on right now?","What Android version am I on?","What model is this phone?",
+            "How do I take a scrolling screenshot?","How do I change my default browser on Android?"));
+        exampleGroup(menu,"Writing and planning",list->exampleRows(menu,list,
+            "What causes a rainbow?","Help me write a warm thank-you message.","Help me plan a relaxed, productive day.",
+            "Explain that in a simpler way."));
+        exampleGroup(menu,"Web and weather",list->exampleRows(menu,list,
+            "What are the latest technology headlines?","What is the latest Android version available today?",
+            "What's the weather in Buffalo?"));
+        exampleGroup(menu,"Launcher setting commands",list->{
+            for(String[] page:PAGES)if(!page[0].equals("nota"))exampleRows(menu,list,"open "+page[1]+" settings");
+            for(SettingsModel.Spec spec:model.specs.values()){
+                list.addView(Ui.text(getContext(),spec.title,15,Ui.accent(getContext())));
+                if(spec.id.startsWith("gesture_"))exampleRows(menu,list,"open gesture settings");
+                else if(spec.toggle)exampleRows(menu,list,"set "+spec.title+" to on","set "+spec.title+" to off");
+                else if(spec.options!=null)for(String option:spec.options)exampleRows(menu,list,"set "+spec.title+" to "+option);
+                else exampleRows(menu,list,"set "+spec.title+" to "+spec.min,"set "+spec.title+" to "+spec.max);
+            }
+        });
+        menu.show();
+    }
+    private void exampleGroup(SceneMenu menu,String title,java.util.function.Consumer<LinearLayout> populate){
+        Context c=getContext();
+        LinearLayout group=Ui.column(c);
+        group.setPaddingRelative(Ui.dp(c,12),0,0,0);
+        group.setVisibility(GONE);
+        Button toggle=Ui.quiet(c,title,null);
+        toggle.setContentDescription(title);toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        setGroupArrow(toggle,false);
+        toggle.setOnClickListener(v->{
+            boolean expand=group.getVisibility()!=VISIBLE;
+            if(expand && group.getChildCount()==0)populate.accept(group);
+            group.setVisibility(expand?VISIBLE:GONE);setGroupArrow(toggle,expand);
+            if(android.os.Build.VERSION.SDK_INT>=30)toggle.setStateDescription(expand?"Expanded":"Collapsed");
+        });
+        menu.rows.addView(toggle,new LayoutParams(-1,-2));menu.rows.addView(group,new LayoutParams(-1,-2));
+    }
+    private void setGroupArrow(Button button,boolean expanded){
+        GlyphDrawable arrow=new GlyphDrawable(expanded?"down":"right",Ui.accent(getContext()));
+        int size=Ui.dp(getContext(),20);arrow.setBounds(0,0,size,size);
+        button.setCompoundDrawablesRelative(null,null,arrow,null);
+    }
+    private void exampleRows(SceneMenu menu,LinearLayout group,String... examples){
+        for(String example:examples){
+            Button button=Ui.quiet(getContext(),example,()->{menu.dialog.dismiss();if(chat!=null)chat.draft(example);});
+            button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            group.addView(button,new LayoutParams(-1,-2));
+        }
     }
     private void gestureTargets(SettingsModel.Spec spec,boolean shortcuts){navigation.setVisibility(VISIBLE);scroll.setVisibility(VISIBLE);preview.setVisibility(VISIBLE);host.area(spec.page);parent=spec.page;current="choice:"+spec.id;search.setVisibility(VISIBLE);preview.page("gestures");clear();title.setText(spec.title+" · "+(shortcuts?"Shortcuts":"Apps"));if(shortcuts){java.util.List<LauncherStore.Item> items=new ArrayList<>();for(java.util.List<LauncherStore.Item> page:model.store.pages)for(LauncherStore.Item item:page){items.add(item);if(item.folder())items.addAll(item.children);}if(items.isEmpty())paragraph("Add a shortcut to a desktop first.");for(LauncherStore.Item item:items)row(item.label,item.folder()?"Open saved folder":"Open saved shortcut",()->{model.store.preferences.edit().putString(spec.id+"_target",item.id).apply();model.set(spec.id,17);choice(spec);});}else for(AppCatalog.Entry app:catalog.entries)row(app.label,"Launch app",()->{model.store.preferences.edit().putString(spec.id+"_target",app.key).apply();model.set(spec.id,16);choice(spec);});row("Launcher actions","Choose a built-in action",()->choice(spec));}
 }

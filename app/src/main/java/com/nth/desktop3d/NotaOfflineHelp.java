@@ -1,7 +1,6 @@
 package com.nth.desktop3d;
 
 import android.content.Context;
-import android.os.Build;
 import java.util.Date;
 import java.util.regex.Pattern;
 
@@ -109,8 +108,6 @@ final class NotaOfflineHelp {
             return "Your device time is " + android.text.format.DateFormat.getTimeFormat(context).format(new Date()) + ".";
         if (q.matches("(?:what(?: s| is) (?:today s|the current|the) date|what date is it)(?: today)?"))
             return java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(new Date());
-        if (q.matches("(?:(?:which|what) (?:android version|version of android) (?:is (?:my|this) (?:phone|device) running|am i (?:on|running)|do i have)|what s my android version)"))
-            return "This device is running Android " + Build.VERSION.RELEASE + ". You can check it under Android Settings → About phone → Android version.";
         String subject = q.replaceFirst("^(?:how (?:do|can|would|should) i |how to |show me how to |tell me how to |what (?:happens|would happen) if i |what if i |where (?:do|can) i |can i |can you |could you |please |help me (?:to )?)+", "")
             .replaceFirst(" (?:on|with) (?:my |a |an |this )?(?:pixel(?: [0-9]+(?: pro)?)?(?: phone)?|android(?: phone)?)$", "");
         for (Guide guide : GUIDES) if (guide.subject.matcher(subject).matches()) return guide.answer;

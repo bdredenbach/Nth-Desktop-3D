@@ -12,13 +12,19 @@ import android.widget.TextView;
 
 /** Separate-UID browser-style pin request and a distinct, verifiable shortcut destination. */
 public final class FixtureShortcutActivity extends Activity {
+    private TextView title;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);render();
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);render();}
+    @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        super.dump(prefix, fd, writer, args);
+        if (title != null && title.isShown() && title.hasWindowFocus())
+            writer.println(prefix + "Visible shortcut destination: " + title.getText());
+    }
     private void render(){
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(24,72,24,24);
-        TextView title=new TextView(this);body.addView(title);
+        title=new TextView(this);body.addView(title);
         if(Intent.ACTION_VIEW.equals(getIntent().getAction()))title.setText("Opened recipe: "+getIntent().getDataString());
         else{
             title.setText("Browser shortcut fixture: "+getIntent().getStringExtra("shortcutId"));

@@ -24,14 +24,15 @@ final class NotaScopedSetting {
         this.area=area;this.setting=setting;operation=op;amount=value;
     }
     private static String normalize(String text){
-        return text.replace("home screen","home").replace("desktop","home").replace("app drawer","drawer")
+        return text.replace("first screen","home").replace("home screen","home").replace("desktop","home").replace("app drawer","drawer")
             .replace("full app list","drawer").replace("folders","folder").replaceAll("\\b(?:my|the) ","")
             .replaceAll("(names|words|text|labels) under (?:apps|icons) (?:in|on) ", "$1 in ")
             .replaceAll("(names|words|text|labels) under (home|drawer|folder) icons","$2 $1")
             .replaceAll("\\s+"," ").trim();
     }
     static String scope(String words){
-        String area=normalize(words).replaceFirst("^(?:in|inside|on) ","");
+        String area=normalize(words).replaceFirst("^i meant ","").replaceFirst("^(?:only |just )?(?:the )?(?:ones |icons )?","")
+            .replaceFirst("^(?:in|inside|on) ","");
         if(area.matches("1|first(?: one)?"))return "home";
         if(area.matches("2|second(?: one)?"))return "drawer";
         if(area.matches("3|third(?: one)?"))return "folder";
@@ -66,7 +67,7 @@ final class NotaScopedSetting {
         Operation op;
         int amount=0;
         Matcher number=NUMBER.matcher(frame),adjust=ADJUST.matcher(frame);
-        if(frame.matches("(?:what size (?:are|is)|how (?:big|large) (?:are|is)) @(?: (?:right now|currently))?"))op=Operation.READ;
+        if((what.equals("icon size") && frame.matches("what is @(?: right now| currently)?")) || frame.matches("(?:what size (?:are|is)|how (?:big|large) (?:are|is)) @(?: (?:right now|currently))?"))op=Operation.READ;
         else if(!icons && frame.matches("are @ on")){op=Operation.READ;setting="visibility";}
         else if(frame.matches("(?:can i|how (?:do|can) i) (?:make|change|resize|enlarge|shrink) @(?: (?:bigger|larger|smaller))?"))op=Operation.EXPLAIN;
         else if(!icons && frame.matches("what would happen if i (?:hid|hide|showed|show) @")){op=Operation.EXPLAIN;setting="visibility";}

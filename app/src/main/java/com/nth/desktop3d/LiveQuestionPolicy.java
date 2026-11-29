@@ -16,6 +16,9 @@ final class LiveQuestionPolicy {
         return q.matches(".*\\b(next|upcoming|again)\\b.*")
             && q.matches(".*\\b(play|plays|playing|game|games|match|opponent|schedule)\\b.*");
     }
+    static boolean latestAndroidRelease(String question) {
+        return words(question).matches("(?:what(?: s| is)|which is|tell me) the (?:latest|newest|current) (?:stable )?(?:android (?:release|version)|version of android)(?: available| released)?(?: today| now)?");
+    }
     static boolean measuredBatteryReview(String question) {
         String q=words(question);
         return !q.matches("^(?:write|draft|summari[sz]e|rewrite|explain how to improve|how (?:can|do) i improve)\\b.*")
@@ -25,6 +28,9 @@ final class LiveQuestionPolicy {
     static boolean hasBatteryDuration(String reply) {
         return reply.toLowerCase(Locale.ROOT).matches("(?s).*\\b(?:[0-9]+(?:[.,][0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|half a|a full)\\s*[-– ]?\\s*(?:hours?|hrs?|h|minutes?|mins?|days?)\\b.*")
             || reply.matches("(?s).*\\b[0-9]{1,2}:[0-5][0-9]\\b.*");
+    }
+    static boolean hasBatteryTestConditions(String reply) {
+        return hasBatteryDuration(reply) && words(reply).matches(".*\\b(?:browsing|surfing|streaming|playback|gaming|mixed use|video loop|battery drain test|smooth display|refresh rate|hz|nits)\\b.*");
     }
     static boolean creative(String question) {
         String q = words(question);

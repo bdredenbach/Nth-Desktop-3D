@@ -12,11 +12,45 @@ import org.json.*;
 /** Actual Android drags from the drawer, edge dwell, cancellation, overflow and app resizing. */
 public final class CardsPlacement093Smoke extends Trial093Support {
     public CardsPlacement093Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
-    public void run()throws Exception {snapshot();try{fixture();drawerAndEdges();appTiles();overflow();}finally{main(()->((DrawerDragController)field(activity,"drawerDrags")).cancel());restore();}}
+    public void run()throws Exception {snapshot();try{fixture();delayedCardInput();drawerAndEdges();appTiles();overflow();}finally{main(()->((DrawerDragController)field(activity,"drawerDrags")).cancel());restore();}}
     private void fixture(){main(()->{try{call(activity,"closePanel");for(List<LauncherStore.Item> page:store.pages)page.clear();store.page=0;store.setHomePage(0);for(int p=0;p<store.pageCount();p++)store.preferences.edit().putBoolean("folder_pattern_page_"+p,false).putBoolean(AutoGrid.key("enabled",p),false).apply();LayeredScene.write(activity,new LayeredScene.Document(),false);store.preferences.edit().putInt("wallpaper_source",3).putBoolean("lock_layout",false).putInt("grid_columns",4).putInt("grid_row_dp",112).putBoolean("shuffle_enabled",false).apply();store.ambient=false;store.mode=0;store.save();call(activity,"applySettings",true);}catch(Exception e){throw new AssertionError(e);}});}
     private LauncherStore.Item card(String type,int page){for(LauncherStore.Item item:store.pages.get(page))if(item.key.equals("card:"+type))return item;return null;}
     private DrawerDragController drag(){return (DrawerDragController)field(activity,"drawerDrags");}
-    private long begin(View view){SystemClock.sleep(750);test.waitForIdleSync();Rect bounds=rect(view);float x=bounds.centerX(),y=bounds.top+Ui.dp(activity,18);long start=SystemClock.uptimeMillis();pointer(start,MotionEvent.ACTION_DOWN,x,y);SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+180);pointer(start,MotionEvent.ACTION_MOVE,x+Ui.dp(activity,20),y);await(()->drag().active(),"Holding and moving did not start Android's drag: "+view.getContentDescription()+" on desktop "+store.page);return start;}
+    private void delayedCardInput(){
+        main(()->{
+            int[] drags={0},menus={0};
+            HoldDragFrame sample=new HoldDragFrame(activity,(view,x,y)->{drags[0]++;return true;},()->menus[0]++);
+            android.view.ViewGroup root=activity.findViewById(android.R.id.content);root.addView(sample,200,100);
+            try{
+                long down=SystemClock.uptimeMillis(),held=down+ViewConfiguration.getLongPressTimeout()+25;
+                int[] actions={MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP};
+                for(int i=0;i<actions.length;i++){
+                    MotionEvent event=MotionEvent.obtain(down,i==0?down:held+i,actions[i],i==0?20:100,20,0);
+                    try{sample.dispatchTouchEvent(event);}finally{event.recycle();}
+                }
+                check(drags[0]==1 && menus[0]==0,"A delayed long-press callback turned a card drag into a menu");
+            }finally{root.removeView(sample);}
+        });
+    }
+    private long begin(View view){
+        test.waitForIdleSync();
+        final Object tag=view.getTag();final CharSequence label=view.getContentDescription();
+        Rect bounds=new Rect();
+        await(()->{
+            View target=view.isAttachedToWindow()?view:find(v->
+                (tag!=null && !"crystal-card".equals(tag) && tag.equals(v.getTag()))
+                || (label!=null && android.text.TextUtils.equals(label,v.getContentDescription())));
+            return target!=null && target.hasWindowFocus() && target.isLaidOut() && target.getGlobalVisibleRect(bounds)
+                && bounds.height()>Ui.dp(activity,18);
+        },"Card did not become visible and focused for its drag");
+        float x=bounds.centerX(),y=bounds.top+Ui.dp(activity,18);
+        long start=SystemClock.uptimeMillis();
+        pointer(start,MotionEvent.ACTION_DOWN,x,y);
+        SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+180);
+        pointer(start,MotionEvent.ACTION_MOVE,x+Ui.dp(activity,20),y);
+        await(()->drag().active(),"Holding and moving did not start Android's drag: "+label+" on desktop "+store.page);
+        return start;
+    }
     private void finish(long start,float x,float y){pointer(start,MotionEvent.ACTION_MOVE,x,y);SystemClock.sleep(100);pointer(start,MotionEvent.ACTION_UP,x,y);await(()->!drag().active(),"Android drag did not finish");}
     private void drawerAndEdges()throws Exception {
         main(()->call(activity,"showStart"));main(()->((EditText)find(v->"Search installed apps".contentEquals(Objects.toString(v.getContentDescription(),"")))).setText("notes"));click("Matching cards");await(()->find(v->"Notes card. Hold and drag to a desktop.".contentEquals(Objects.toString(v.getContentDescription(),"")))!=null,"Drawer did not show a draggable Notes card");

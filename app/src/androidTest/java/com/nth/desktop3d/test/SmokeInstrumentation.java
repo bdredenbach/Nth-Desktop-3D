@@ -48,6 +48,14 @@ public final class SmokeInstrumentation extends Instrumentation {
                 passed(s,"Drawer controls and the native export, preview, cancellation and restore flows passed.");return;
             }
             if(phase.equals("folders")){new com.nth.desktop3d.DockFolderMoveSmoke(this,activity,outputDirectory).run();new com.nth.desktop3d.DesktopSubgridSmoke(this,activity,outputDirectory).run();com.nth.desktop3d.LauncherImportChecks.run(getTargetContext());com.nth.desktop3d.FolderBatchChecks.run(getTargetContext());new com.nth.desktop3d.PhysicalFolders090Smoke(this,activity).run();passed(s,"Fresh defaults, Look & feel placement, native folder controls, reverse close, interruption and reduced motion checks passed.");return;}
+            if(phase.equals("nota_device")){
+                new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).deviceConversations();
+                passed(s,"Android device conversations passed on API "+android.os.Build.VERSION.SDK_INT+".");return;
+            }
+            if(phase.equals("nota_threads_novice")||phase.equals("nota_threads_intermediate")){
+                new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).multiTurn(phase.equals("nota_threads_novice"));
+                passed(s,"Multi-turn composer, setting changes, undo and context passed with cloud off and on.");return;
+            }
             if(phase.equals("nota_intermediate")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).intermediateBarrage();passed(s,"Scoped commands, previews and clarification passed with cloud off and on.");return;}
             if(phase.equals("nota_novice")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).noviceBarrage();passed(s,"Plain-language launcher requests passed.");return;}
             if(phase.equals("nota_offline")){new com.nth.desktop3d.Nota096Smoke(this,activity,outputDirectory).offlineBarrage();passed(s,"Offline and online question regression passed.");return;}

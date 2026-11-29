@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [workspace, polish, core, settings, widgets, crystal, interaction, anchors, realism, folders, presets, cards, placement, packs, drawer, adaptive, live, nota, nota_offline, nota_novice, nota_intermediate]
+        suite: [workspace, polish, core, settings, widgets, crystal, interaction, anchors, realism, folders, presets, cards, placement, packs, drawer, adaptive, live, nota, nota_offline, nota_novice, nota_intermediate, nota_threads_novice, nota_threads_intermediate]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -78,7 +78,7 @@ jobs:
           name: native-smoke-apks
           path: .
       - name: Prepare Mesa for Android 14 and 15 graphics
-        if: contains(fromJSON('["workspace","polish","core","widgets","settings"]'), matrix.suite)
+        if: contains(fromJSON('["workspace","polish","core","widgets","settings","anchors","cards","realism","nota_novice","nota_intermediate"]'), matrix.suite)
         run: |
           Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > "$RUNNER_TEMP/nth-xvfb.log" 2>&1 &
           nth_xvfb_pid=$!
@@ -103,7 +103,7 @@ jobs:
           emulator-build: 12414864
           # Exercise optical-card screenshots on Android 11 after API 35 software-GPU disconnects.
           # Settings/recreation stays on Android 14; other suites cover Android 15.
-          api-level: ${{ (matrix.suite == 'crystal' || matrix.suite == 'interaction' || matrix.suite == 'anchors' || matrix.suite == 'realism' || matrix.suite == 'folders' || matrix.suite == 'presets' || matrix.suite == 'cards' || matrix.suite == 'placement' || matrix.suite == 'packs' || matrix.suite == 'drawer' || matrix.suite == 'adaptive' || matrix.suite == 'live' || matrix.suite == 'nota' || matrix.suite == 'nota_offline' || matrix.suite == 'nota_novice' || matrix.suite == 'nota_intermediate') && 30 || matrix.suite == 'settings' && 34 || 35 }}
+          api-level: ${{ (matrix.suite == 'crystal' || matrix.suite == 'interaction' || matrix.suite == 'anchors' || matrix.suite == 'realism' || matrix.suite == 'folders' || matrix.suite == 'presets' || matrix.suite == 'cards' || matrix.suite == 'placement' || matrix.suite == 'packs' || matrix.suite == 'drawer' || matrix.suite == 'adaptive' || matrix.suite == 'live' || matrix.suite == 'nota' || matrix.suite == 'nota_offline' || startsWith(matrix.suite, 'nota_threads_')) && 30 || (matrix.suite == 'settings' || matrix.suite == 'nota_novice' || matrix.suite == 'nota_intermediate') && 34 || 35 }}
           target: default
           arch: x86_64
           profile: pixel_7
@@ -120,3 +120,44 @@ jobs:
           path: |
             app/build/native-verification/
             app/build/replacement-check.log
+
+  android-device-help:
+    needs: smoke-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, image: '36', battery: 73 }
+          - { api: 37, image: '37.0', battery: 42 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-smoke-apks
+          path: .
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check phone facts and Android follow-ups
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: ${{ matrix.image }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
+          script: |
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = ${{ matrix.api }}
+            adb shell dumpsys battery set level ${{ matrix.battery }}
+            NTH_PREBUILT_SMOKE=1 sh tools/android-smoke.sh nota_device
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-device-help-api-${{ matrix.api }}
+          path: app/build/native-verification/

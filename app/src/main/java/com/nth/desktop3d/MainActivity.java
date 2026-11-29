@@ -270,10 +270,45 @@ public final class MainActivity extends Activity implements MotionController.Lis
             if(!(areaMenuBody.getBackground() instanceof AdaptiveMenuDrawable)){areaMenuGlass=new AdaptiveMenuDrawable(this);areaMenuBody.setBackground(areaMenuGlass);}else areaMenuGlass=(AdaptiveMenuDrawable)areaMenuBody.getBackground();areaMenuGlass.radius(26);
         }else{areaMenuGlass=null;areaMenuBody.setBackground(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));}
     }
+    private void updateGlass(AdaptiveMenuDrawable glass,java.util.List<android.graphics.RectF> boxes,float dt){
+        glass.update(boxes,store.preferences.getInt("glass_strength",90),store.preferences.getInt("glass_feather",80),
+            store.preferences.getInt("glass_empty",0),store.reducedMotion||systemReduced,dt);
+    }
+    void styleModalWindow(android.view.Window window){
+        if(store==null || desktop==null || !store.preferences.getBoolean("adaptive_glass",true)){
+            window.setBackgroundDrawable(Ui.modalMaterial(this));
+            return;
+        }
+        View decor=window.getDecorView();
+        AdaptiveMenuDrawable glass=new AdaptiveMenuDrawable(this);
+        window.setBackgroundDrawable(glass);
+        android.view.ViewTreeObserver.OnPreDrawListener draw=new android.view.ViewTreeObserver.OnPreDrawListener(){
+            long last;
+            public boolean onPreDraw(){
+                long now=System.nanoTime();
+                if(last==0 || now-last>=32_000_000L){
+                    java.util.List<android.graphics.RectF> boxes=new java.util.ArrayList<>(menuBackdrops(decor));
+                    BackdropGeometry.append(boxes,panel,decor);
+                    BackdropGeometry.append(boxes,areaMenuBody,decor);
+                    updateGlass(glass,boxes,last==0?1f:Math.min(.1f,(now-last)/1_000_000_000f));
+                    last=now;
+                }
+                return true;
+            }
+        };
+        decor.getViewTreeObserver().addOnPreDrawListener(draw);
+        decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View view){}
+            public void onViewDetachedFromWindow(View view){
+                if(view.getViewTreeObserver().isAlive())view.getViewTreeObserver().removeOnPreDrawListener(draw);
+                view.removeOnAttachStateChangeListener(this);
+            }
+        });
+    }
     void presentAreaMenu(AlertDialog dialog,View body,String title){
         if(areaMenu!=null&&areaMenu.isShowing())areaMenu.dismiss();View covered=panel;if(covered!=null)covered.setVisibility(View.INVISIBLE);areaMenu=dialog;areaMenuBody=body;styleAreaMenu();
         body.setTag("fading-area-menu");body.setCameraDistance(dp(2400));if(Build.VERSION.SDK_INT>=28)body.setAccessibilityPaneTitle(title);
-        dialog.setOnDismissListener(d->{if(covered!=null&&panel==covered)covered.setVisibility(View.VISIBLE);if(areaMenu==dialog){areaMenu=null;areaMenuBody=null;areaMenuGlass=null;}});
+        dialog.setOnDismissListener(d->{if(areaMenu==dialog){if(covered!=null&&panel==covered)covered.setVisibility(View.VISIBLE);areaMenu=null;areaMenuBody=null;areaMenuGlass=null;}});
         dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);window.getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility());window.setTitle(title);
             PanelGeometry.Bounds bounds=PanelGeometry.place(root.getWidth(),root.getHeight(),insetLeft,insetTop,insetRight,Math.max(insetBottom,imeBottom),dp(420),dp(540),dp(10),imeBottom==0?dp(84):0);
             window.setGravity(Gravity.TOP|Gravity.LEFT);window.setLayout(bounds.width,bounds.height);android.view.WindowManager.LayoutParams attributes=window.getAttributes();attributes.x=bounds.left;attributes.y=flyoutTop(bounds.height);window.setAttributes(attributes);
@@ -282,8 +317,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void updateMenuGlass(){
         if((menuGlass==null||panel==null)&&areaMenuGlass==null)return;long now=System.nanoTime();if(now-lastGlassUpdate<33_000_000L)return;float dt=lastGlassUpdate==0?.05f:Math.min(.1f,(now-lastGlassUpdate)/1_000_000_000f);lastGlassUpdate=now;
-        if(menuGlass!=null&&panel!=null)menuGlass.update(menuBackdrops(panel),store.preferences.getInt("glass_strength",90),store.preferences.getInt("glass_feather",80),store.preferences.getInt("glass_empty",0),store.reducedMotion||systemReduced,dt);
-        if(areaMenuGlass!=null&&areaMenuBody!=null)areaMenuGlass.update(menuBackdrops(areaMenuBody),store.preferences.getInt("glass_strength",90),store.preferences.getInt("glass_feather",80),store.preferences.getInt("glass_empty",0),store.reducedMotion||systemReduced,dt);
+        if(menuGlass!=null&&panel!=null)updateGlass(menuGlass,menuBackdrops(panel),dt);
+        if(areaMenuGlass!=null&&areaMenuBody!=null)updateGlass(areaMenuGlass,menuBackdrops(areaMenuBody),dt);
     }
     private void updateClock(){
         Date now=new Date();String pattern=android.text.format.DateFormat.is24HourFormat(this)?"HH:mm":"h:mm";
@@ -760,13 +795,13 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void rename(LauncherStore.Item item){
         EditText edit=new EditText(this);edit.setText(item.label);edit.setSingleLine(true);edit.setSelectAllOnFocus(true);edit.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});Ui.pad(edit,16);
-        new AlertDialog.Builder(this).setTitle("Rename").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String s=edit.getText().toString().trim();if(!s.isEmpty()){item.label=s;store.save();desktop.rebuild();pageChanged();closePanel();}}).show();
+        Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Rename").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String s=edit.getText().toString().trim();if(!s.isEmpty()){item.label=s;store.save();desktop.rebuild();pageChanged();closePanel();}}).create());
     }
     private void move(LauncherStore.Item item){
         String[] destinations=new String[store.pageCount()];for(int n=0;n<destinations.length;n++)destinations[n]="Desktop "+(n+1);
-        new AlertDialog.Builder(this).setTitle(item.card()?"Move desktop card":item.appTile()?"Move app tile":"Move shortcut").setItems(destinations,(d,w)->{if(item.sized()){int previous=store.page;closePanel();desktop.dragPage(w);if(store.pages.get(w).contains(item))return;if(!desktop.placeSized(item,0,dp(24))){desktop.dragPage(previous);toast("No suitable desktop space is available.");}return;}if(store.pages.get(w).size()>=60){toast("That desktop is full.");return;}if(item.card())for(LauncherStore.Item existing:store.pages.get(w))if(existing!=item&&existing.key.equals(item.key)){toast("That desktop already has this card.");return;}store.remove(item);store.pages.get(w).add(item);item.x=item.y=-1;item.clearCell();store.save();desktop.rebuild();pageChanged();closePanel();}).show();
+        Ui.themeDialog(new AlertDialog.Builder(this).setTitle(item.card()?"Move desktop card":item.appTile()?"Move app tile":"Move shortcut").setItems(destinations,(d,w)->{if(item.sized()){int previous=store.page;closePanel();desktop.dragPage(w);if(store.pages.get(w).contains(item))return;if(!desktop.placeSized(item,0,dp(24))){desktop.dragPage(previous);toast("No suitable desktop space is available.");}return;}if(store.pages.get(w).size()>=60){toast("That desktop is full.");return;}if(item.card())for(LauncherStore.Item existing:store.pages.get(w))if(existing!=item&&existing.key.equals(item.key)){toast("That desktop already has this card.");return;}store.remove(item);store.pages.get(w).add(item);item.x=item.y=-1;item.clearCell();store.save();desktop.rebuild();pageChanged();closePanel();}).create());
     }
-    private void confirmRemove(LauncherStore.Item item){new AlertDialog.Builder(this).setTitle("Remove "+item.label+"?").setMessage("This removes the folder and its shortcuts. Installed apps remain on your device.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{store.remove(item);shortcuts.syncRemoved();desktop.rebuild();pageChanged();closePanel();}).show();}
+    private void confirmRemove(LauncherStore.Item item){Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Remove "+item.label+"?").setMessage("This removes the folder and its shortcuts. Installed apps remain on your device.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{store.remove(item);shortcuts.syncRemoved();desktop.rebuild();pageChanged();closePanel();}).create());}
     private void chooseFolder(LauncherStore.Item source,boolean moving){
         LauncherStore.Item origin=moving?store.folderContaining(source):null;List<LauncherStore.Item> destinations=new ArrayList<>(store.folders());destinations.remove(origin);
         if(destinations.isEmpty()){toast("Create another folder first.");return;}
@@ -935,7 +970,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         LinearLayout body=scrollBody(openSettingsPanel("Restore widgets"));try{org.json.JSONArray pending=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]"));
             if(pending.length()==0){paragraph(body,"All saved widget placements are restored.");return;}
             paragraph(body,"Android may ask you to approve or configure each widget. Its saved desktop position and padding will be used.");
-            for(int i=0;i<pending.length();i++){org.json.JSONObject record=pending.getJSONObject(i);String label=record.optString("label","Widget");action(body,"Restore "+label,()->restoreWidget(record));body.getChildAt(body.getChildCount()-1).setOnLongClickListener(v->{new android.app.AlertDialog.Builder(this).setTitle("Remove saved widget placement?").setMessage(label).setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{removeSavedWidget(record.optString("token"));showRestoreWidgets();}).show();return true;});}
+            for(int i=0;i<pending.length();i++){org.json.JSONObject record=pending.getJSONObject(i);String label=record.optString("label","Widget");action(body,"Restore "+label,()->restoreWidget(record));body.getChildAt(body.getChildCount()-1).setOnLongClickListener(v->{Ui.themeDialog(new android.app.AlertDialog.Builder(this).setTitle("Remove saved widget placement?").setMessage(label).setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{removeSavedWidget(record.optString("token"));showRestoreWidgets();}).create());return true;});}
         }catch(org.json.JSONException invalid){paragraph(body,"No valid saved widget placements are available.");}
     }
     private void removeSavedWidget(String token){try{org.json.JSONArray list=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]")),keep=new org.json.JSONArray();for(int i=0;i<list.length();i++)if(!token.equals(list.getJSONObject(i).optString("token")))keep.put(list.getJSONObject(i));else if(list.getJSONObject(i).optString("location").equals("dock")){int slot=list.getJSONObject(i).optInt("slot",-1);if(slot>=0&&slot<DockStore.MAX)store.dock.clear(slot);}store.preferences.edit().putString("restore_widgets",keep.toString()).apply();}catch(org.json.JSONException ignored){}}
@@ -1040,7 +1075,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         store.page=page;store.save();closePanel();desktop.rebuild();pageChanged();
         toast(desktop.revealWidget(id)?"Widget placed on Desktop "+(page+1):"Widget saved, but its provider is unavailable. Hold the placeholder to retry or remove it.");
     }
-    private void newFolder(){EditText edit=new EditText(this);edit.setSingleLine(true);edit.setHint("Folder name");Ui.pad(edit,16);new AlertDialog.Builder(this).setTitle("New folder").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{String name=edit.getText().toString().trim();if(!name.isEmpty()&&store.pages.get(store.page).size()<60){store.pages.get(store.page).add(new LauncherStore.Item("folder",name));store.save();desktop.rebuild();pageChanged();closePanel();}}).show();}
+    private void newFolder(){EditText edit=new EditText(this);edit.setSingleLine(true);edit.setHint("Folder name");Ui.pad(edit,16);Ui.themeDialog(new AlertDialog.Builder(this).setTitle("New folder").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{String name=edit.getText().toString().trim();if(!name.isEmpty()&&store.pages.get(store.page).size()<60){store.pages.get(store.page).add(new LauncherStore.Item("folder",name));store.save();desktop.rebuild();pageChanged();closePanel();}}).create());}
     private String editDesktop(boolean add){
         if(store.preferences.getBoolean("lock_layout",false))return desktopMessage("Unlock desktop layout first.");
         if(pendingWidgetId>=0)return desktopMessage("Finish placing the widget first.");
@@ -1193,7 +1228,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void beginBackupWork(String title){
         backupProgress=new AlertDialog.Builder(this).setMessage(title).setCancelable(false).create();
-        backupProgress.show();
+        Ui.themeDialog(backupProgress);
     }
     private void finishBackupWork(String message,Runnable done){
         handler.post(()->{
@@ -1238,7 +1273,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
                 }catch(Exception error){toast("Could not restore this backup.");}
             }).create();
         restoreConfirmation.setOnDismissListener(d->{restoreConfirmation=null;if(!applying[0])archive.close();});
-        restoreConfirmation.show();
+        Ui.themeDialog(restoreConfirmation);
     }
     private void restoreFullDesktop(DesktopArchive archive,boolean undoing){
         desktop.savePositions();store.save();

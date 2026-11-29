@@ -39,6 +39,8 @@ final class NotaChatView extends LinearLayout {
     private void persist(){storage.edit().putString("document",conversations.save()).apply();}
     JSONArray context(){return conversations.current().context();}
     NotaClarification clarification(){return conversations.current().clarification;}
+    String recalledName(String question){return conversations.current().recalledName(question);}
+    NotaTurnFocus focus(){return conversations.current().focus;}
     String lastToggle(){return conversations.current().lastToggle;}
     void pendingLabelSize(int target){conversations.current().pendingLabelSize=target;}
     Integer pendingLabelSize(){return conversations.current().pendingLabelSize;}
@@ -79,13 +81,57 @@ final class NotaChatView extends LinearLayout {
     }
     void finish(LiveAnswer reply,boolean context){finish(reply,context,null);}
     void finish(LiveAnswer reply,boolean context,NotaClarification clarification){finish(reply,context,clarification,null);}
-    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){
+        finish(reply,context,clarification,lastToggle,null);
+    }
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle,NotaTurnFocus focus){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;conversations.current().focus=focus;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
     void stop(){if(pending!=null)finish(LiveAnswer.plain("Reply stopped. You can send another message whenever you’re ready.","Stopped"),false);}
     void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(Anchor.TOP);status();}
-    void recent(){host.stop();Context c=getContext();LinearLayout sheet=Ui.column(c);sheet.setPadding(Ui.dp(c,12),Ui.dp(c,8),Ui.dp(c,12),0);TextView local=label("Saved only on this device",12,NotaDesign.MUTED);local.setPadding(Ui.dp(c,10),0,0,Ui.dp(c,10));sheet.addView(local);ScrollView list=new ScrollView(c);LinearLayout rows=Ui.column(c);list.addView(rows);sheet.addView(list,new LayoutParams(-1,Ui.dp(c,Math.min(340,conversations.chats.size()*64))));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Recent conversations").setView(sheet).setNegativeButton("Close",null).create();
-        for(NotaConversation.Chat saved:conversations.chats){String title=(saved.id.equals(conversations.current().id)?"●  ":"")+saved.title();Button row=NotaDesign.action(c,title+"\n"+(saved.turns.isEmpty()?"No messages yet":saved.turns.size()+" exchanges · "+java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(saved.updated))),()->{host.stop();conversations.select(saved.id);persist();question.setText("");renderSavedChat();status();dialog.dismiss();});row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setTextColor(saved.id.equals(conversations.current().id)?NotaDesign.ACCENT:NotaDesign.TEXT);rows.addView(row,new LayoutParams(-1,-2));}Ui.themeDialog(dialog);
+    void recent(){
+        SceneMenu menu=new SceneMenu(getContext(),"Recent conversations",null);
+        historyRows(menu);
+        menu.show();
     }
-    void delete(){Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Delete this conversation?").setMessage("This removes its messages from this device.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{host.stop();conversations.deleteCurrent();persist();question.setText("");renderSavedChat();status();}).create());}
+    private void historyRows(SceneMenu menu){
+        menu.rows.removeAllViews();
+        Context c=getContext();
+        if(conversations.chats.size()==1 && conversations.current().turns.isEmpty()){
+            TextView empty=Ui.text(c,"No saved conversations yet.",14,Ui.MUTED);
+            Ui.pad(empty,12);menu.rows.addView(empty);return;
+        }
+        for(NotaConversation.Chat saved:conversations.chats){
+            boolean selected=saved==conversations.current();
+            String title=saved.title();
+            String detail=saved.turns.isEmpty()?"No messages yet":saved.turns.size()+" exchanges · "+
+                java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(saved.updated));
+            LinearLayout row=Ui.row(c);
+            Button open=Ui.quiet(c,(selected?"●  ":"")+title+"\n"+detail,()->{
+                if(saved!=conversations.current()){
+                    host.stop();conversations.select(saved.id);persist();question.setText("");renderSavedChat();status();
+                }
+                menu.dialog.dismiss();
+            });
+            open.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            row.addView(open,new LayoutParams(0,-2,1));
+            Button trash=Ui.icon(c,"trash","Delete conversation: "+title,()->confirmDelete(saved,menu));
+            trash.setTag("nota-delete:"+saved.id);
+            int size=Ui.dp(c,48);
+            row.addView(trash,new LayoutParams(size,size));
+            menu.rows.addView(row,new LayoutParams(-1,-2));
+        }
+    }
+    void delete(){confirmDelete(conversations.current(),null);}
+    private void confirmDelete(NotaConversation.Chat saved,SceneMenu history){
+        Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Delete this conversation?")
+            .setMessage("Remove “"+saved.title()+"” and its messages from this device?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)->{
+                boolean selected=saved==conversations.current();
+                if(selected)host.stop();
+                conversations.delete(saved.id);persist();
+                if(selected){question.setText("");renderSavedChat();status();}
+                if(history!=null && history.dialog.isShowing())historyRows(history);
+            }).create());
+    }
     private TextView label(String text,int size,int color){return NotaReplyView.text(getContext(),text,size,color);}
     private void renderSavedChat(){
         render(conversations.current().turns.isEmpty()?Anchor.TOP:Anchor.LATEST_REPLY);
@@ -116,11 +162,35 @@ final class NotaChatView extends LinearLayout {
         introParams.setMargins(0,Ui.dp(c,12),0,Ui.dp(c,16));
         welcome.addView(intro,introParams);
         TextView heading=label("Where shall we begin?",29,NotaDesign.TEXT);heading.setGravity(Gravity.CENTER);heading.setTypeface(Typeface.create("serif",Typeface.NORMAL));intro.addView(heading,new LayoutParams(-2,-2));TextView detail=label("Describe what you see, even if you don’t know its name.",13,NotaDesign.MUTED);detail.setGravity(Gravity.CENTER);detail.setPadding(0,Ui.dp(c,6),0,0);intro.addView(detail);
-        NotaStarter[] prompts=NotaStarter.values();
-        for(int row=0;row<2;row++){LinearLayout pair=Ui.row(c);pair.setGravity(Gravity.TOP);for(int column=0;column<2;column++){NotaStarter prompt=prompts[row*2+column];Button b=NotaDesign.action(c,prompt.title+"  ↗\n"+prompt.detail,()->draft(prompt.question));b.setTag("nota-prompt:"+(row*2+column));b.setContentDescription(prompt.title+"  ↗");SpannableString card=new SpannableString(prompt.title+"  ↗\n"+prompt.detail);int detailStart=card.toString().indexOf('\n')+1;card.setSpan(new android.text.style.ForegroundColorSpan(NotaDesign.MUTED),detailStart,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);card.setSpan(new android.text.style.RelativeSizeSpan(.92f),detailStart,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);card.setSpan(new android.text.style.TypefaceSpan("sans-serif"),detailStart,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);b.setText(card);b.setMinHeight(Ui.dp(c,80));b.setMinimumHeight(Ui.dp(c,80));b.setTextColor(NotaDesign.TEXT);b.setTextSize(13);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setBackground(Ui.touch(c,NotaDesign.surface(c,0xDF20242F,16),16));b.setPadding(Ui.dp(c,12),Ui.dp(c,13),Ui.dp(c,10),Ui.dp(c,13));LayoutParams bp=new LayoutParams(0,-2,1);bp.setMargins(0,0,Ui.dp(c,column==0?8:0),Ui.dp(c,8));pair.addView(b,bp);}welcome.addView(pair,new LayoutParams(-1,-2));}
-        Button help=NotaDesign.action(c,"Help with my home screen",()->host.send("Help with my home screen"));
+        LinearLayout pair=null;
+        for(NotaStarter starter:NotaStarter.values()){
+            if(starter.ordinal()%2==0){pair=Ui.row(c);welcome.addView(pair,new LayoutParams(-1,-2));}
+            addWelcomeCard(pair,starter.title,starter.detail,"nota-prompt:"+starter.ordinal(),()->draft(starter.question),true);
+        }
+        LinearLayout help=Ui.row(c);
         welcome.addView(help,new LayoutParams(-1,-2));
+        addWelcomeCard(help,"Help with my home screen","Find apps, widgets and settings","nota-home-help",()->host.send("Help with my home screen"),false);
+        addWelcomeCard(help,"Help with my Android","Check storage, battery and more","nota-android-help",()->host.send("Help with my Android"),false);
         transcript.addView(welcome,new LayoutParams(-1,-2));
+    }
+    private void addWelcomeCard(LinearLayout pair,String title,String detail,String tag,Runnable action,boolean editable){
+        Context c=getContext();
+        String heading=title+"  ↗";
+        SpannableString card=new SpannableString(heading+"\n"+detail);
+        int start=heading.length()+1;
+        card.setSpan(new android.text.style.ForegroundColorSpan(NotaDesign.MUTED),start,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        card.setSpan(new android.text.style.RelativeSizeSpan(.92f),start,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        card.setSpan(new android.text.style.TypefaceSpan("sans-serif"),start,card.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        Button b=NotaDesign.action(c,title,action);
+        b.setText(card);b.setTag(tag);b.setContentDescription(editable?heading:title);
+        b.setMinHeight(Ui.dp(c,80));b.setMinimumHeight(Ui.dp(c,80));b.setTextColor(NotaDesign.TEXT);b.setTextSize(13);
+        b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        b.setBackground(Ui.touch(c,NotaDesign.surface(c,0xDF20242F,16),16));
+        b.setPadding(Ui.dp(c,12),Ui.dp(c,13),Ui.dp(c,10),Ui.dp(c,13));
+        LayoutParams params=new LayoutParams(0,LayoutParams.MATCH_PARENT,1);
+        params.setMarginEnd(pair.getChildCount()==0?Ui.dp(c,8):0);
+        params.bottomMargin=Ui.dp(c,8);
+        pair.addView(b,params);
     }
     private void user(String text){Context c=getContext();TextView user=label(text,16,NotaDesign.TEXT);user.setTextIsSelectable(true);user.setLineSpacing(Ui.dp(c,3),1.03f);user.setPadding(Ui.dp(c,16),Ui.dp(c,13),Ui.dp(c,16),Ui.dp(c,13));user.setBackground(NotaDesign.surface(c,0xE1303443,20));LayoutParams p=new LayoutParams(-2,-2);p.gravity=Gravity.END;p.leftMargin=Ui.dp(c,32);p.topMargin=Ui.dp(c,6);p.bottomMargin=Ui.dp(c,24);transcript.addView(user,p);}
     private void assistant(LiveAnswer reply,String query,boolean pendingReply){

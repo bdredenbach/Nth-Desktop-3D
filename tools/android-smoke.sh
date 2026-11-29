@@ -3,7 +3,7 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|nota_intermediate|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
@@ -12,8 +12,16 @@ if [ "${NTH_PREBUILT_SMOKE:-0}" != 1 ]; then
     nth_gradle :widgetfixture:assembleDebug :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:assembleDebugAndroidTest -PnthCompatibilitySigning=true || exit $?
 fi
 adb install -r widgetfixture/build/outputs/apk/debug/widgetfixture-debug.apk || exit $?
-adb install -r app/build/outputs/apk/release/app-release.apk || exit $?
+if [ "$nth_suite" = workspace ]; then
+    adb install -r app/build/outputs/apk/release/app-release.apk || exit $?
+else
+    adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
+fi
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit $?
+# Package installs can finish while a cold image is still delivering boot and replacement
+# broadcasts to System UI, Settings and the fixture. Let Android finish that work before input.
+timeout 55s adb shell am wait-for-broadcast-idle > "$nth_output/boot-readiness.txt" 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 nth_smoke_status=0
 if [ "$nth_suite" = workspace ]; then
     for nth_phase in compat_seed compat_normal compat_discover compat_google compat_normal; do
@@ -36,12 +44,17 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     adb logcat -v threadtime > "$nth_output/logcat.txt" 2>&1 &
     nth_logcat_pid=$!
     trap 'kill "$nth_logcat_pid" 2>/dev/null || true' EXIT INT TERM
-    adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
+    if [ "$nth_suite" = workspace ]; then adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?; fi
     nth_phase="$nth_suite"
     nth_timeout=8m
     if [ "$nth_suite" = full ]; then nth_timeout=14m; fi
     # Run the same test component against the debug target. Keep Gradle and UTP out of the running AVD.
-    timeout "$nth_timeout" adb shell am instrument -w -r -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
+    set -- -e phase "$nth_phase"
+    if [ "$nth_suite" = nota ]; then
+        # Keep UI evidence accessible even on images with restricted shared storage.
+        set -- "$@" -e additionalTestOutputDir /data/user/0/com.nth.desktop3d/files/nota-ui-captures
+    fi
+    timeout "$nth_timeout" adb shell am instrument -w -r "$@" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
     cat "$nth_output/instrumentation.log"
     if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
@@ -50,6 +63,10 @@ for nth_directory in app/build/reports/androidTests app/build/outputs/androidTes
     if [ -d "$nth_directory" ]; then cp -R "$nth_directory" "$nth_output/"; fi
 done
 mkdir -p "$nth_output/screenshots"
+if [ "$nth_suite" = nota ]; then
+    adb exec-out run-as com.nth.desktop3d tar -C files/nota-ui-captures -cf - . |
+        tar -C "$nth_output/screenshots" -xf - || true
+fi
 timeout 15s adb pull /sdcard/Android/data/com.nth.desktop3d/files/verification "$nth_output/screenshots" 2>/dev/null || true
 timeout 15s adb pull /sdcard/Android/media/com.nth.desktop3d/additional_test_output "$nth_output/screenshots" 2>/dev/null || true
 if [ "$nth_smoke_status" -ne 0 ]; then timeout 10s adb exec-out screencap -p > "$nth_output/screenshots/timeout-or-failure.png" || true; fi
