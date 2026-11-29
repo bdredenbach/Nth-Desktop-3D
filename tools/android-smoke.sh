@@ -18,6 +18,10 @@ else
     adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
 fi
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit $?
+# Package installs can finish while a cold image is still delivering boot and replacement
+# broadcasts to System UI, Settings and the fixture. Let Android finish that work before input.
+timeout 55s adb shell am wait-for-broadcast-idle > "$nth_output/boot-readiness.txt" 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 nth_smoke_status=0
 if [ "$nth_suite" = workspace ]; then
     for nth_phase in compat_seed compat_normal compat_discover compat_google compat_normal; do

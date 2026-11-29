@@ -41,6 +41,14 @@ enum NotaDeviceHelp {
     static Reply answer(Context context, String request, NotaTurnFocus focus) {
         String q = LiveQuestionPolicy.words(request).replaceFirst("^(?:please |can you tell me |could you tell me )", "");
         NotaDeviceHelp previous = focus == null ? null : fromFocus(focus.id);
+        switch (q) {
+            case "open storage settings": return STORAGE.open(context);
+            case "open battery settings": return BATTERY.open(context);
+            case "open battery saver settings": return SAVER.open(context);
+            case "open bluetooth settings": return BLUETOOTH.open(context);
+            case "open app permissions settings": return PERMISSION.open(context);
+            case "open about phone": return PHONE.open(context);
+        }
         if (previous == AMOUNT && q.matches("(?:free )?(?:storage|space)(?: please)?")) return freeSpace(context);
         if (previous == AMOUNT && q.matches("(?:my )?(?:battery|charge)(?: please)?")) return BATTERY.say(battery(context, false));
         boolean readAgain = q.matches("what about now|how much (?:is left|do i have left)(?: now)?|check again");

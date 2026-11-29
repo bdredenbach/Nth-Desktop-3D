@@ -154,6 +154,18 @@ public final class Nota096Smoke extends Trial093Support {
                 && "com.android.settings".contentEquals(event.getPackageName()==null?"":event.getPackageName()),
             15000);
         opened.recycle();
+        long end=android.os.SystemClock.uptimeMillis()+15000;
+        boolean focused=false;
+        while(android.os.SystemClock.uptimeMillis()<end && !focused){
+            for(android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()){
+                android.view.accessibility.AccessibilityNodeInfo root=window.getRoot();
+                if(window.isFocused() && root!=null && android.text.TextUtils.equals("com.android.settings",root.getPackageName())){
+                    focused=true;break;
+                }
+            }
+            if(!focused)android.os.SystemClock.sleep(100);
+        }
+        check(focused,"Android Storage did not obtain input focus");
         try (android.os.ParcelFileDescriptor back=ui.executeShellCommand("input keyevent KEYCODE_BACK");
              java.io.InputStream result=new android.os.ParcelFileDescriptor.AutoCloseInputStream(back)) {
             while(result.read()!=-1) { /* Wait for Android to finish the Back command. */ }
