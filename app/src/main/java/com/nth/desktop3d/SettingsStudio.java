@@ -171,6 +171,7 @@ final class SettingsStudio extends LinearLayout {
             case NAVIGATION: reply("The Back, Home, and recent-apps buttons belong to Android. Open Android Settings and search for “navigation.” Choose button navigation if you prefer visible buttons."); break;
             case TILT: guidedToggle("tilt",0,"The tilt effect is already off. If the movement happens when opening screens, Reduced motion is the next setting to try."); break;
             case ANIMATION: guidedToggle("reduced_motion",1,"Reduced motion is already on. If the background still shifts when you tip the phone, try turning off Tilt parallax."); break;
+            case INSIDE_APP: reply("The launcher’s motion settings affect the desktop and its menus. For movement inside an app, look in that app’s display or motion settings. Include the app name and what moves if you ask for more help."); break;
             case LOCK: guidedToggle("lock_layout",1,"Your desktop layout is already locked. To move items again, turn off Lock desktop layout under Home screen in 3D settings."); break;
             case UNDO: reply(model.canUndo()?model.undo():"There’s no launcher change available to undo. If you saved a backup, you can review it in 3D settings → Backup & restore."); break;
             case BACKUP: reply("Opening Backup & restore. Choose Restore backup to preview a saved file before applying it."); showPage("backup"); break;

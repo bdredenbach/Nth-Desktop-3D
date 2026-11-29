@@ -28,7 +28,7 @@ enum NotaGuidance {
         "i used to have (?:the time|my (?:apps|favorites)|three buttons) (?:down there|at the bottom)(?: how do i get (?:it|them) back)?",
         "(?:i lost|bring back) (?:my |the )?(?:row|strip|bar|buttons) (?:at|along) the bottom"),
     MOVEMENT("What is moving? I can steady the background when you tip the phone, reduce menu animations, or lock icons in place when you touch them.",
-        new Choice[]{Choice.TILT, Choice.ANIMATION, Choice.LOCK},
+        new Choice[]{Choice.TILT, Choice.ANIMATION, Choice.LOCK, Choice.INSIDE_APP},
         "(?:why (?:does|is) )?(?:everything|my screen|the screen|the background|my wallpaper) (?:keep |keeps )?(?:wiggle|wiggles|wiggling|wobble|wobbles|wobbling|moving|sliding around)",
         "(?:the |my )?(?:screen|background|wallpaper|pictures|icons) (?:moves?|shifts?|slides?|wobbles?|tilts?) (?:around )?(?:when|whenever|as) i (?:tip|tilt|move|turn) (?:my |the )?(?:phone|device)",
         "(?:my |the )?(?:little )?(?:squares|icons|apps|pictures) (?:wont stay put|keep moving around|keep ending up (?:somewhere else|in the wrong place))",
@@ -44,7 +44,7 @@ enum NotaGuidance {
         "(?:i want|give me|bring back|i miss) (?:my |the )?(?:old|previous) (?:layout|home screen)(?: back)?"),
     MISSING("What disappeared? Choose what you remember seeing and I’ll help you find it.",
         new Choice[]{Choice.LOST_SHORTCUT,Choice.LOST_ROW,Choice.LOST_NAMES,Choice.RECOVER},
-        "(?:it|that thing|something) (?:disappeared|is missing|is gone|went away)|its gone|(?:put|bring) (?:it|that) back|where did (?:it|that thing) go"),
+        "(?:it|that thing|something) (?:disappeared|is missing|is gone|went away)|its gone|(?:put|bring) (?:it|that) back|where did (?:it|that thing) go|(?:can i |help me )?get (?:my |that )?stuff back"),
     LOST_APP("Do you want to look through your installed apps, put a shortcut back on your first screen, or check whether the app is still installed?",
         new Choice[]{Choice.FIND_APP,Choice.REPLACE_SHORTCUT,Choice.CHECK_INSTALL},
         "i (?:had|used to have) (?:an? app|it) (?:here|on (?:my |the )?(?:first|home) screen)(?: yesterday)? (?:and |but )?(?:now )?(?:its|it is) (?:gone|missing)",
@@ -76,6 +76,7 @@ enum NotaGuidance {
         NAVIGATION("Android back and home buttons", "(?:android buttons|the (?:three|3) buttons|(?:the )?back button|(?:the )?back and home(?: buttons)?|little white line|gesture bar)"),
         TILT("Steady the background when I tilt", "(?:(?:when|whenever) i (?:tip|tilt|move) (?:it|my phone|the phone)|the background|wallpaper|tilting)"),
         ANIMATION("Reduce motion when menus open", "(?:the menus|animations|when (?:the )?menus open|when i open (?:a )?menus?)"),
+        INSIDE_APP("Something inside another app", "(?:inside (?:an|another) app|in the app|a different app)"),
         LOCK("Lock icons where I put them", "(?:when i (?:touch|drag|tap|hold) (?:them|an icon)|the (?:icons|little squares)|by (?:touch|accident))"),
         UNDO("Undo my last launcher change", "(?:(?:just |only )?(?:the |my )?(?:last|most recent) (?:one|change)|undo(?: that)?)"),
         BACKUP("Review my saved backup", "(?:(?:my |a |the )?(?:saved |old )?(?:file|backup|copy)|i saved a copy)"),
@@ -129,8 +130,32 @@ enum NotaGuidance {
     private static final Pattern LAUNCHER_SCOPE=Pattern.compile("\\b(?:home screen|first screen|desktop icons|app drawer|this launcher|nth desktop(?: 3d)?)\\b");
     private static final Pattern TROUBLE=Pattern.compile("^(?:i (?:cant|cannot|lost|dont know|cant figure out|used to|struggle|keep|messed|changed)|something |(?:my|the|this) .{0,46} (?:is missing|is gone|disappeared|used to|looks wrong|keeps |wont |doesnt )).*");
 
+    private static final Pattern APP_OBJECT=Pattern.compile("\\b(?:my apps|my icons|app icons|which app is which|app shortcuts|desktop icons)\\b");
+    private static final Pattern ABSENT=Pattern.compile("\\b(?:gone|missing|disappeared|vanished|lost|no longer|cant find|dont see|not there|arent there|isnt there)\\b");
+    private static final Pattern READ=Pattern.compile("\\b(?:writing|words|names|labels|lettering)\\b");
+    private static final Pattern HARD_TO_SEE=Pattern.compile("\\b(?:magnifying glass|squint|too small|too tiny|hard to read|hard to see|barely (?:read|see))\\b");
+    private static final Pattern BOTTOM_ROW=Pattern.compile("\\b(?:strip|row|buttons|bar|favorite apps)\\b");
+    private static final Pattern MOTION=Pattern.compile("\\b(?:wiggle|wobble|shift|slide|sliding|scoot|drift|moves? around)\\b");
+    private static final Pattern TIPPING=Pattern.compile("\\b(?:tilt|lean|tip|turn|pick up) (?:my |the )?(?:phone|device)\\b");
+    private static final Pattern OTHER_SUBJECT=Pattern.compile("\\b(?:in (?:my|the|a) (?:presentation|document|photo|image|video|story|game|browser)|if|suppose|imagine)\\b");
+
     static NotaClarification unresolved(String text) {
-        if(text.length()>220 || !LAUNCHER_SCOPE.matcher(text).find() || !TROUBLE.matcher(text).matches()) return null;
+        if(text.length()>220 || OTHER_SUBJECT.matcher(text).find()) return null;
+        if(!text.matches("^(?:i|my|the|those|this|something|everything|there|where|why|how|can i|could i|help)\\b.*")) return null;
+        boolean scoped=LAUNCHER_SCOPE.matcher(text).find();
+        boolean apps=APP_OBJECT.matcher(text).find();
+        boolean missing=ABSENT.matcher(text).find();
+        if((scoped||apps) && HARD_TO_SEE.matcher(text).find()) return NotaClarification.SMALL_ITEMS;
+        if((scoped||apps) && missing && READ.matcher(text).find()) return NotaClarification.MISSING_NAMES;
+        if(missing && text.contains("bottom") && BOTTOM_ROW.matcher(text).find()) return NotaClarification.MISSING_BAR;
+        if((scoped||apps) && MOTION.matcher(text).find() && TIPPING.matcher(text).find()) return NotaClarification.UNWANTED_MOTION;
+        if(text.matches("how (?:do|can) i (?:make|get) (?:it|that) (?:to )?stop following (?:my|the) (?:hand|finger)")) return NotaClarification.UNWANTED_MOTION;
+        if(!scoped) return null;
+        if(text.matches(".*\\b(?:weather|temperature|calendar)\\b.*") && text.contains("at a glance")
+                && text.matches("^(?:i (?:want|wish|would like)|how (?:can|do) i|can i|could i).*")) return NotaClarification.DESKTOP_INFO;
+        if(text.matches(".*\\b(?:take|remove) (?:the |that |this )?(?:picture|icon|app|shortcut) (?:off|from) .*")
+                && text.matches(".*\\b(?:keep|dont want to (?:erase|delete|uninstall))\\b.*")) return NotaClarification.REMOVE_TARGET;
+        if(!TROUBLE.matcher(text).matches()) return null;
         if(text.matches(".*\\b(?:names|labels|writing under|words under)\\b.*")) return NotaClarification.MISSING_NAMES;
         if(text.matches(".*\\b(?:wiggl\\w*|wobbl\\w*|shifting|sliding|moving around|tilting)\\b.*")) return NotaClarification.UNWANTED_MOTION;
         if(text.contains("bottom")) return NotaClarification.MISSING_BAR;
