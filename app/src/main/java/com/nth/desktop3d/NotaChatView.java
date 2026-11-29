@@ -139,16 +139,25 @@ final class NotaChatView extends LinearLayout {
 
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
         int oldHeight=scroll.getHeight();
+        int oldWidth=scroll.getWidth();
+        View last=transcript.getChildAt(transcript.getChildCount()-1);
+        boolean latestVisible=last!=null && last.getTop()<scroll.getScrollY()+oldHeight;
         boolean atEnd=oldHeight>0 && scroll.getScrollY()==bottomY();
         super.onLayout(changed,left,top,right,bottom);
         // The transcript and the composer now have their final bounds for this frame.
         Anchor anchor=anchorAfterLayout;
         anchorAfterLayout=null;
+        if(anchor==null && oldWidth>0 && oldWidth!=scroll.getWidth() && latestVisible && !busy)anchor=Anchor.LATEST_REPLY;
         if(anchor==Anchor.BOTTOM || (anchor==null && atEnd && scroll.getHeight()!=oldHeight)){
             scroll.scrollTo(0,bottomY());
         }else if(anchor==Anchor.LATEST_REPLY){
-            View reply=transcript.getChildAt(transcript.getChildCount()-1);
-            scroll.scrollTo(0,reply==null?0:Math.max(0,reply.getTop()-Ui.dp(getContext(),8)));
+            int target=last==null?0:last.getTop();
+            if(answer!=null && answer.isAttachedToWindow()){
+                android.graphics.Rect textBounds=new android.graphics.Rect();
+                answer.getDrawingRect(textBounds);transcript.offsetDescendantRectToMyCoords(answer,textBounds);
+                target=textBounds.top;
+            }
+            scroll.scrollTo(0,Math.max(0,target-Ui.dp(getContext(),8)));
         }else if(anchor==Anchor.TOP){
             scroll.scrollTo(0,0);
         }

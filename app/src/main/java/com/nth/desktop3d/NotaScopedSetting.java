@@ -32,6 +32,9 @@ final class NotaScopedSetting {
     }
     static String scope(String words){
         String area=normalize(words).replaceFirst("^(?:in|inside|on) ","");
+        if(area.matches("1|first(?: one)?"))return "home";
+        if(area.matches("2|second(?: one)?"))return "drawer";
+        if(area.matches("3|third(?: one)?"))return "folder";
         return area.matches(AREA)?area:null;
     }
     static NotaScopedSetting parse(String words){
@@ -68,7 +71,8 @@ final class NotaScopedSetting {
         else if(frame.matches("(?:can i|how (?:do|can) i) (?:make|change|resize|enlarge|shrink) @(?: (?:bigger|larger|smaller))?"))op=Operation.EXPLAIN;
         else if(!icons && frame.matches("what would happen if i (?:hid|hide|showed|show) @")){op=Operation.EXPLAIN;setting="visibility";}
         else if(number.matches()){String unit=number.group(2);
-            op=unit!=null && (icons==unit.trim().equals("sp"))?Operation.WRONG_UNIT:Operation.SET;
+            boolean wrongUnit=unit!=null && (icons?unit.trim().equals("sp"):!unit.trim().equals("sp"));
+            op=wrongUnit?Operation.WRONG_UNIT:Operation.SET;
             amount=Integer.parseInt(number.group(1));}
         else if(adjust.matches()){
             op=Operation.STEP;

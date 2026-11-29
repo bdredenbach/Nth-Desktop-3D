@@ -16,6 +16,8 @@ import android.widget.TextView;
 @android.annotation.SuppressLint("ViewConstructor") // Created with an explicit app identity, never inflated from XML.
 final class IconTile extends LinearLayout {
     final TextView label;
+    private boolean fitDesktopCell;
+    private int desktopCaptionSpace;
     private float preferredLabelSize;private int desiredSize;private final boolean folder;private final String fullName;private boolean menuLabel;
     IconTile(Context c,String name,Drawable drawable,String key) {
         super(c);fullName=IconLabel.menu(name);folder="folder".equals(key);desiredSize=Ui.dp(c,60);setOrientation(VERTICAL);setGravity(Gravity.CENTER);setClipChildren(false);setClipToPadding(false);
@@ -43,6 +45,7 @@ final class IconTile extends LinearLayout {
         setBackground(Ui.touch(getContext(),Ui.iconShell(getContext(),folder)?Ui.satin(getContext(),0xEF2B3752,0xEE172137,18):null,18));setElevation(new CrystalPreferences(getContext()).shadows()&&Ui.iconShell(getContext(),folder)?Ui.dp(getContext(),6):0);}
     void fitCell(int width,int height){fitCell(width,height,false);}
     void fitCell(int width,int height,boolean countedGrid){
+        fitDesktopCell=countedGrid;
         setClipChildren(true);setClipToPadding(false);
         int lines=1;if(!menuLabel&&label.getMaxLines()!=lines)label.setMaxLines(lines);
         if(countedGrid && preferredLabelSize>0){
@@ -56,8 +59,15 @@ final class IconTile extends LinearLayout {
             setPadding(getPaddingLeft(),pad,getPaddingRight(),pad);
             LayoutParams labelParams=(LayoutParams)label.getLayoutParams();
             int gap=Math.min(Ui.dp(getContext(),4),height/16);
-            if(labelParams.topMargin!=gap){labelParams.topMargin=gap;label.setLayoutParams(labelParams);}
-            inset=pad*2+gap;
+            if(label.getVisibility()!=GONE){
+                android.graphics.Paint.FontMetricsInt font=label.getPaint().getFontMetricsInt();
+                labelHeight=Math.min(Math.round(height*.4f),Math.max(labelHeight,font.bottom-font.top));
+            }
+            if(labelParams.topMargin!=gap || labelParams.height!=labelHeight){
+                labelParams.topMargin=gap;labelParams.height=labelHeight;label.setLayoutParams(labelParams);
+            }
+            desktopCaptionSpace=label.getVisibility()==GONE?0:gap+labelHeight;
+            inset=pad*2+(label.getVisibility()==GONE?0:gap);
             minimum=1;
         }
         int available=width-Ui.dp(getContext(),6);
@@ -72,6 +82,22 @@ final class IconTile extends LinearLayout {
         if(p.width!=size||p.height!=size){p.width=size;p.height=size;plinth.setLayoutParams(p);}
         int icon=Math.max(1,Ui.iconShell(getContext(),folder)?size*3/4:size);android.view.View image=plinth.getChildAt(0);FrameLayout.LayoutParams imageParams=(FrameLayout.LayoutParams)image.getLayoutParams();
         if(imageParams.width!=icon){imageParams.width=icon;imageParams.height=icon;image.setLayoutParams(imageParams);}
+    }
+    @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+        super.onLayout(changed,left,top,right,bottom);
+        if(!fitDesktopCell)return;
+        // LinearLayout can remeasure the caption when a larger icon uses more of the cell.
+        // Position the icon around a fixed point in the space above the reserved caption.
+        android.view.View plinth=getChildAt(0);
+        int icon=plinth.getMeasuredWidth();
+        int contentHeight=bottom-top-getPaddingTop()-getPaddingBottom();
+        int x=getPaddingLeft()+(right-left-getPaddingLeft()-getPaddingRight()-icon)/2;
+        int y=getPaddingTop()+Math.max(0,(contentHeight-desktopCaptionSpace-icon)/2);
+        plinth.layout(x,y,x+icon,y+icon);
+        if(label.getVisibility()!=GONE){
+            int labelTop=y+icon+((LayoutParams)label.getLayoutParams()).topMargin;
+            label.layout(getPaddingLeft(),labelTop,right-left-getPaddingRight(),Math.min(bottom-top,labelTop+label.getMeasuredHeight()));
+        }
     }
     void fitAppTile(int width,int height){int labelHeight=label.getVisibility()==GONE?0:(int)Math.ceil(label.getPaint().getFontSpacing());int original=desiredSize;desiredSize=Math.max(Ui.dp(getContext(),22),Math.min(width-Ui.dp(getContext(),12),height-labelHeight-Ui.dp(getContext(),25)));fitCell(width,height);desiredSize=original;}
     @Override public CharSequence getAccessibilityClassName(){return android.widget.Button.class.getName();}

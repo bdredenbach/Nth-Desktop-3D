@@ -216,6 +216,7 @@ public final class NotaActionChecks {
             fresh("Set icons to 110%.");pending("ICON_AREA");send("not sure");pending("ICON_AREA");
             openChat();choose("Inside folders");check(model.value("folder_icon_size")==110&&model.value("icon_size")==90,"lost requested amount or area after reopening");
             send("undo that");check(model.value("folder_icon_size")==115,"undo missed original folder size");
+            fresh("Set icons to 105%.");send("the second one");check(model.value("drawer_icon_size")==105&&model.value("icon_size")==90,"ordinal picked the wrong area");
             fresh("Set icons to 125%.");send("Never mind");check(chat.clarification()==null&&model.value("folder_icon_size")==115,"cancel applied a size");
             fresh("Set icons to 125%.");send("Open Google Discover settings");checkPage("feed");
             fresh("Show the names under my folder icons on the desktop.");choose("Turn on desktop labels");

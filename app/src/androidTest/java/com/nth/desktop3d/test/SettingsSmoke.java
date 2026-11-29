@@ -91,7 +91,13 @@ final class SettingsSmoke {
         boolean landscape=orientation==ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
         Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(MainActivity.class.getName(),null,false);
         try{
-            main(()->activity.setRequestedOrientation(orientation));
+            main(()->{
+                Object model=field(activity,"settingsModel");
+                try{
+                    java.lang.reflect.Method set=model.getClass().getDeclaredMethod("set",String.class,int.class);
+                    set.setAccessible(true);set.invoke(model,"home_rotation",landscape?3:2);
+                }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            });
             await(()->{
                 android.app.Activity replacement=monitor.getLastActivity();
                 if(replacement instanceof MainActivity)activity=(MainActivity)replacement;

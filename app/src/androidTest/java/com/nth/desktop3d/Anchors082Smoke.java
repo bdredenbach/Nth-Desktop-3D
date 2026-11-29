@@ -10,11 +10,35 @@ public final class Anchors082Smoke {
     public MainActivity run()throws Exception {
         refreshModel();JSONObject before=DesktopBackup.capture(activity,model);LayeredScene.Document draft=LayeredScene.read(activity,true);
         try{
-            icons();lights();setup();
+            main(this::measureGridTiles);icons();lights();setup();
         }finally{
             main(()->{try{call("closePanel",new Class[]{});store.preferences.edit().putBoolean("setup_in_progress",false).putBoolean("welcomed",true).remove("setup_step").apply();model.importDesktopBackup(activity,new DesktopBackup.Prepared(before,model));}catch(Exception e){throw new AssertionError(e);}});LayeredScene.write(activity,draft,true);
         }
         return activity;
+    }
+    private void measureGridTiles(){
+        android.content.SharedPreferences prefs=activity.getSharedPreferences("test_icon_anchors",0);
+        try{
+            for(boolean labels:new boolean[]{false,true})for(int widthDp:new int[]{52,84,120})for(int heightDp:new int[]{24,34,58,100,160}){
+                int width=Ui.dp(activity,widthDp),height=Ui.dp(activity,heightDp),lastWidth=0;
+                float centerX=0,centerY=0;
+                for(int scale:new int[]{70,100,130}){
+                    prefs.edit().putInt("icon_size",scale).putBoolean("desktop_labels",labels).apply();
+                    IconTile tile=new IconTile(activity,"Folder",null,"folder");
+                    tile.appearance(prefs,"desktop");tile.fitCell(width,height,true);
+                    tile.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+                    tile.layout(0,0,width,height);
+                    View icon=tile.getChildAt(0);
+                    float x=icon.getLeft()+icon.getWidth()/2f,y=icon.getTop()+icon.getHeight()/2f;
+                    if(lastWidth==0){centerX=x;centerY=y;}
+                    check(icon.getWidth()>lastWidth,"Icon did not grow inside a "+widthDp+" × "+heightDp+" cell");
+                    check(Math.abs(x-centerX)<=1 && Math.abs(y-centerY)<=1,"Icon moved as its size changed");
+                    check(icon.getLeft()>=0 && icon.getTop()>=0 && icon.getRight()<=width && icon.getBottom()<=height,"Icon exceeded its cell");
+                    lastWidth=icon.getWidth();
+                }
+            }
+        }finally{prefs.edit().clear().apply();}
     }
     private void icons(){
         main(()->{store.page=0;store.mode=3;store.pages.get(0).clear();for(int i=0;i<FolderRules.NAMES.length;i++){LauncherStore.Item f=new LauncherStore.Item("folder",FolderRules.NAMES[i]);f.cellX=FolderRules.X[i];f.cellY=FolderRules.Y[i];f.children.add(new LauncherStore.Item("builtin:notes","Notes"));store.pages.get(0).add(f);last=f;}store.preferences.edit().putBoolean("folder_pattern_page_0",true).putBoolean("dock_content",true).putBoolean("show_dock",true).putInt("dock_space_height",96).putInt("dock_space_count",5).putInt("desktop_padding",0).apply();model.set("reduced_motion",1);store.save();call("applySettings",new Class[]{boolean.class},true);});idle(500);

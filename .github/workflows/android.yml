@@ -77,6 +77,18 @@ jobs:
         with:
           name: native-smoke-apks
           path: .
+      - name: Prepare Mesa for Android 14 and 15 graphics
+        if: contains(fromJSON('["workspace","polish","core","widgets","settings"]'), matrix.suite)
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > "$RUNNER_TEMP/nth-xvfb.log" 2>&1 &
+          for attempt in {1..20}; do
+            if DISPLAY=:99 xdpyinfo > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          DISPLAY=:99 xdpyinfo > /dev/null
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+          echo "NTH_AVD_GPU=host" >> "$GITHUB_ENV"
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -97,7 +109,7 @@ jobs:
           force-avd-creation: true
           ram-size: 2048M
           disable-animations: false
-          emulator-options: -skin 540x1200 -dpi-device 210 -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -wipe-data
+          emulator-options: -skin 540x1200 -dpi-device 210 -no-window -gpu ${{ env.NTH_AVD_GPU || 'swiftshader_indirect' }} -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -wipe-data
           script: NTH_PREBUILT_SMOKE=1 sh tools/android-smoke.sh ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
