@@ -277,21 +277,24 @@ final class SettingsStudio extends LinearLayout {
         }
         if(area==null){clarify(NotaClarification.ICON_AREA);return;}
         String id=request.id(area);
-        if(id==null){
-            reply("The separate text-size control is for home screen labels. In folders and the app drawer you can change the icon size or show and hide names.");
-            return;
-        }
         SettingsModel.Spec spec=model.specs.get(id);
         int value=model.value(id);
         String unit=id.endsWith("icon_size")?"%":id.equals("label_size")?" sp":"";
-        if(request.operation==NotaScopedSetting.Operation.READ){reply(spec.title+" is currently "+spec.value()+unit+".");return;}
+        boolean sharedText=id.equals("label_size");
+        String sharedEffect=sharedText?" It applies on Home, in the drawer, and inside folders.":"";
+        if(request.operation==NotaScopedSetting.Operation.READ){reply(spec.title+" is currently "+spec.value()+unit+"."+sharedEffect);return;}
         if(request.operation==NotaScopedSetting.Operation.EXPLAIN){
-            String page=area.equals("home")?"Home screen":area.equals("drawer")?"App drawer":"Folders";
+            String page=sharedText||area.equals("home")?"Home screen":area.equals("drawer")?"App drawer":"Folders";
             String effect=spec.toggle?" Hiding names leaves the app icons in place.":" Move the slider to adjust the size.";
-            reply("Open 3D settings → "+page+" → "+spec.title+"."+effect+" The current value is "+spec.value()+unit+".");
+            reply("Open 3D settings → "+page+" → "+spec.title+"."+effect+" The current value is "+spec.value()+unit+"."+sharedEffect);
             return;
         }
         int target=request.operation==NotaScopedSetting.Operation.STEP?Math.min(spec.max,Math.max(spec.min,value+request.amount*spec.step)):request.amount;
+        if(sharedText && target!=value && target>=spec.min && target<=spec.max){
+            chat.pendingLabelSize(target);
+            clarify(NotaClarification.SHARED_LABEL_SIZE,"Changing label text from "+value+" sp to "+target+" sp affects Home, the drawer, and folders. Apply it to all three?");
+            return;
+        }
         setChatSetting(id,target);preview.refresh();
     }
 
@@ -351,6 +354,14 @@ final class SettingsStudio extends LinearLayout {
             if(description.matches("what do you mean|whats the difference|can you explain|im not sure|not sure|i dont know|maybe")){
                 clarify(pending,pending.guide.example());return;
             }
+        }
+        if((pending==NotaClarification.SHARED_LABEL_SIZE || pending==NotaClarification.DESKTOP_FOLDER_NAMES) && words.matches("no|nope|keep it as it is")){
+            reply("Canceled.");return;
+        }
+        if(pending==NotaClarification.SHARED_LABEL_SIZE && words.matches("yes|all three|apply to all three")){
+            Integer target=chat.pendingLabelSize();
+            if(target!=null){setChatSetting("label_size",target);preview.refresh();return;}
+            reply("Which label text size would you like?");return;
         }
         if(pending==NotaClarification.DESKTOP_FOLDER_NAMES && words.matches("yes|both|turn on desktop labels")){
             setChatSetting("desktop_labels",1);return;

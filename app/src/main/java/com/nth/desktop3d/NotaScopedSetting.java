@@ -88,6 +88,6 @@ final class NotaScopedSetting {
         if(setting.equals("drawer_scroll"))return setting;
         if(setting.equals("icons"))return target.equals("home")?"icon_size":target+"_icon_size";
         if(setting.equals("visibility"))return (target.equals("home")?"desktop":target)+"_labels";
-        return target.equals("home")?"label_size":null;
+        return "label_size";
     }
 }

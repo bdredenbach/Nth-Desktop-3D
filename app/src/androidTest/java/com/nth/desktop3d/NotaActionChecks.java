@@ -213,6 +213,10 @@ public final class NotaActionChecks {
                     check(model.value(ids[i])==expected,"wrong saved value for "+ids[i]);
                 }
             }
+            fresh("Bump the text under desktop icons up one notch.");pending("SHARED_LABEL_SIZE");send("no");
+            check(model.value("label_size")==12 && chat.clarification()==null,"declining a shared change adjusted text");
+            fresh("Bump the text under desktop icons up one notch.");model.set("label_size",14);openChat();choose("Apply to all three");check(model.value("label_size")==13,"approved label size was lost");
+            send("undo that");check(model.value("label_size")==14,"undo missed shared label size");
             fresh("Set icons to 110%.");pending("ICON_AREA");send("not sure");pending("ICON_AREA");
             openChat();choose("Inside folders");check(model.value("folder_icon_size")==110&&model.value("icon_size")==90,"lost requested amount or area after reopening");
             send("undo that");check(model.value("folder_icon_size")==115,"undo missed original folder size");

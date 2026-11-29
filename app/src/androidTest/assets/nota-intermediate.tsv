@@ -1,7 +1,7 @@
 # query | changed setting | expected value | answer contains
 Make my drawer icons a notch bigger, but leave Home alone.|drawer_icon_size|105|105
 Shrink the icons inside folders by one step.|folder_icon_size|110|110
-Bump the text under desktop icons up one notch.|label_size|13|13
+Bump the text under desktop icons up one notch.|-||13 sp
 What size are my drawer icons right now?|-||100%
 What size are the icons inside folders?|-||115%
 How big are my home screen icons?|-||90%

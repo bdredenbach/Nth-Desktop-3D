@@ -9,6 +9,7 @@ enum NotaClarification {
     MISSING_THING(NotaGuidance.MISSING), MISSING_APP(NotaGuidance.LOST_APP), DESKTOP_INFO(NotaGuidance.LIVE_INFO),
     REMOVE_TARGET(NotaGuidance.REMOVE), GET_STARTED(NotaGuidance.START),
     DEFAULT("Do you mean Nth Desktop 3D as your Home app, a home page within the launcher, or another default app?", "Home app", "Home page", "Another default app"),
+    SHARED_LABEL_SIZE("Label text size changes app names on Home, in the drawer, and inside folders. Apply this size to all three?", "Apply to all three"),
     DESKTOP_FOLDER_NAMES("The Desktop labels switch controls names under both apps and folders on Home. Would you like to show names for both?", "Turn on desktop labels"),
     ICON_AREA("Which icons do you mean?", "Home screen", "App drawer", "Inside folders"),
     OPEN("Which app would you like to open? Type its name."),
