@@ -319,7 +319,8 @@ final class SettingsStudio extends LinearLayout {
         String unit=NotaTurnFocus.iconId(id)?"%":id.equals("label_size")?" sp":"";
         NotaTurnFocus focus=chat.focus();
         if(focus==null || !focus.id.equals(id))focus=new NotaTurnFocus(id);
-        focusReply(spec.title+" is currently "+spec.value()+unit+"."+detail,focus);
+        String verb=id.endsWith("_labels")?" are currently ":" is currently ";
+        focusReply(spec.title+verb+spec.value()+unit+"."+detail,focus);
     }
     private static final java.util.regex.Pattern FOLLOW_VALUE=java.util.regex.Pattern.compile(
         "(?:(?:set|make|change) (?:it|them|those|that) (?:to )?)?(-?[0-9]{1,6})(%| percent| sp)?(?: then| instead)?");

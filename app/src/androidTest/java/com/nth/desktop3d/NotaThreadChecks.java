@@ -23,7 +23,7 @@ public final class NotaThreadChecks {
     private SettingsStudio studio;
     private NotaChatView chat;
     private volatile int gets,posts;
-    private volatile String payload="";
+    private volatile String payload="",endpoint="",provider="";
     static final String[] KEYS={"icon_size","drawer_icon_size","folder_icon_size","label_size","desktop_labels","drawer_labels","folder_labels","drawer_scroll","dock_content","show_dock","tilt","lock_layout","reduced_motion","grid_subgrid","feed_enabled","feed_provider","feed_edge"};
     static final int[] SEED={90,100,115,12,0,1,0,0,0,0,1,0,0,0,0,2,0};
     public NotaThreadChecks(MainActivity activity,Driver driver,boolean live){
@@ -42,8 +42,12 @@ public final class NotaThreadChecks {
                 final LiveQuestionHttp network=live?new LiveQuestionHttp(allowed):null;
                 public String get(String u)throws Exception{gets++;return live?network.get(u):"{\"chatVersion\":1,\"webSearch\":true}";}
                 public String post(String u,String body)throws Exception{
-                    posts++;payload=body;
-                    if(live)return network.post(u,body);
+                    posts++;payload=body;endpoint=u.substring(u.lastIndexOf('/')+1);
+                    if(live){
+                        String response=network.post(u,body);
+                        provider=new JSONObject(response).optString("provider");
+                        return response;
+                    }
                     JSONObject req=new JSONObject(body);String q=req.optString("question");
                     String text=q.contains("train")?(q.startsWith("What did") && !req.optString("messages").contains("Copper Finch")?"I do not have that name.":"Copper Finch"):"A drawer is a sliding storage box.";
                     return new JSONObject().put("text",text).toString();
@@ -71,8 +75,10 @@ public final class NotaThreadChecks {
                 if(external)studio.model.set("drawer_icon_size",125);
             });
             driver.pump();int before=gets,beforePosts=posts;
+            endpoint="";provider="";
+            long started=System.nanoTime();
             driver.main(()->{chat.question.setText(question);chat.send.performClick();});
-            long end=System.nanoTime()+(live?60L:8L)*1_000_000_000L;
+            long end=System.nanoTime()+(live?85L:8L)*1_000_000_000L;
             boolean[] busy={true};
             do{driver.pump();driver.main(()->busy[0]=chat.busy());if(busy[0])Thread.sleep(12);}while(busy[0]&&System.nanoTime()<end);
             if(busy[0])throw new AssertionError("Reply timed out: "+question);
@@ -85,7 +91,14 @@ public final class NotaThreadChecks {
             if(!last.question.equals(question))problem+="wrong transcript; ";
             if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online))problem+="wrong cloud route; ";
             if(remote&&online){
-                if(posts>beforePosts){JSONArray history=new JSONObject(payload).optJSONArray("messages");
+                if(posts>beforePosts){
+                    JSONObject request=new JSONObject(payload);
+                    JSONArray history=request.optJSONArray("messages");
+                    if(history==null && endpoint.equals("write")){
+                        String marker="\nRECENT CONVERSATION:\n",prompt=request.optString("prompt");
+                        int start=prompt.indexOf(marker);
+                        if(start>=0)history=new JSONArray(new org.json.JSONTokener(prompt.substring(start+marker.length())));
+                    }
                     if(history==null||history.length()!=expectedHistory.size())problem+="wrong cloud history; ";
                     else for(int h=0;h<history.length();h++){
                         JSONObject message=history.getJSONObject(h);
@@ -95,6 +108,11 @@ public final class NotaThreadChecks {
                     }
                 }
                 if(last.answer.searchFallback||!last.cloud||answer.trim().isEmpty()||(want.equals("MEMORY")&&!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch")))problem+="cloud answer; ";
+                if(question.contains("drawer in furniture")||question.contains("describe one in a single sentence")){
+                    if(!answer.matches("(?is).*(stor(?:e|age|ing)|slid(?:e|ing)|compartment).*"))problem+="unrelated furniture answer; ";
+                    if(question.contains("single sentence")&&answer.trim().split("[.!?]\\s+").length!=1)problem+="missed one-sentence request; ";
+                }
+                if(question.contains("title that includes its name")&&!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing requested title name; ";
                 if(last.cloud&&!last.answer.searchFallback){
                     expectedHistory.add(question);expectedHistory.add(answer);
                     while(expectedHistory.size()>12)expectedHistory.subList(0,2).clear();
@@ -107,7 +125,8 @@ public final class NotaThreadChecks {
             for(String key:KEYS)if(!expected.get(key).equals(actual.get(key)))problem+=key+" expected "+expected.get(key)+" got "+actual.get(key)+"; ";
             if(!problem.isEmpty())failures++;
             driver.record(new JSONObject().put("case",cells[0]).put("turn",++turn).put("online",online).put("question",question).put("answer",answer)
-                .put("cloudPosts",posts-beforePosts).put("error",problem).put("expected",want));
+                .put("cloudPosts",posts-beforePosts).put("endpoint",endpoint).put("provider",provider)
+                .put("elapsedMs",(System.nanoTime()-started)/1_000_000L).put("error",problem).put("expected",want));
             previous=cells[0];
         }
         return failures;

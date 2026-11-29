@@ -157,7 +157,8 @@ final class SettingsModel {
         undo=old==value?null:()->{next.put.accept(old);changed.apply(next.rebuild);};
         changed.apply(previous.rebuild||next.rebuild);
         String unit=original.icons()?"%":"";
-        return lastChange=previous.title+" is back to "+previous.value()+unit+". "+next.title+" is "+next.value()+unit+".";
+        String verb=original.labels()?" are ":" is ";
+        return lastChange=previous.title+verb+"back to "+previous.value()+unit+". "+next.title+verb+next.value()+unit+".";
     }
 
     String set(String id,int value){Spec s=specs.get(id);if(s==null)return "That setting is not available.";if(value<s.min||value>s.max)return s.title+" must be between "+s.min+" and "+s.max+".";

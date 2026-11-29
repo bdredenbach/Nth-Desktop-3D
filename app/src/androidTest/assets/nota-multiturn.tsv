@@ -434,6 +434,6 @@ B16	What size are my drawer icons right now?	100%	-
 B16	[reopen]What did I name the train in my story?	MEMORY	-
 B16	[new]What is a drawer in furniture?	REMOTE	-
 B17	Show home screen labels.	On	desktop_labels=1
-B17	Actually I meant inside folders instead.	Folder labels is On	desktop_labels=0,folder_labels=1
+B17	Actually I meant inside folders instead.	Folder labels are On	desktop_labels=0,folder_labels=1
 B17	Are they on now?	On	-
 B17	Undo that.	undone	folder_labels=0
