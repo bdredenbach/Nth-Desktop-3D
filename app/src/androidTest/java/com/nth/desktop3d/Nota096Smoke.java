@@ -101,6 +101,7 @@ public final class Nota096Smoke extends Trial093Support {
         snapshot();
         SharedPreferences transcripts=activity.getSharedPreferences("nota_conversations",0);
         String saved=transcripts.getString("document",null);
+        boolean consent=store.preferences.getBoolean("cloud_ai",false);
         String draft=store.preferences.getString("nota_draft",null);
         File folder=output==null?new File(activity.getExternalFilesDir(null),"verification"):new File(output);
         folder.mkdirs();
@@ -130,7 +131,7 @@ public final class Nota096Smoke extends Trial093Support {
             restore();
             main(()->{
                 transcripts.edit().putString("document",saved).apply();
-                store.preferences.edit().putString("nota_draft",draft).apply();
+                store.preferences.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();
             });
         }
     }

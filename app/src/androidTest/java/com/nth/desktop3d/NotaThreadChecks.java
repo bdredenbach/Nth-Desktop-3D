@@ -69,7 +69,7 @@ public final class NotaThreadChecks {
             if(fresh){turn=0;expectedHistory.clear();expected.clear();for(int i=0;i<KEYS.length;i++)expected.put(KEYS[i],SEED[i]);if(cells[0].startsWith("N"))expected.put("drawer_labels",0);}
             if(reset)expectedHistory.clear();
             driver.main(()->{
-                if(fresh||reopen||studio==null||field(activity,"settingsStudio")!=studio||!"nota".equals(studio.page()))open();
+                if(reopen||studio==null||field(activity,"settingsStudio")!=studio||!"nota".equals(studio.page()))open();
                 if(fresh){studio.model.set("cloud_ai",online?1:0);for(Map.Entry<String,Integer> item:expected.entrySet())if(studio.model.value(item.getKey())!=item.getValue())studio.model.set(item.getKey(),item.getValue());}
                 if(fresh||reset)chat.newChat();
                 if(external)studio.model.set("drawer_icon_size",125);
@@ -88,6 +88,8 @@ public final class NotaThreadChecks {
             NotaConversation.Turn last=c.turns.get(c.turns.size()-1);
             String answer=last.answer.text,want=cells[2],problem="";
             boolean remote=want.equals("REMOTE")||want.equals("MEMORY");
+            if(!remote && (last.answer.searchFallback || answer.equals(NotaOfflineHelp.offlineLimit(question))))
+                problem+="fallback instead of a launcher answer; ";
             if(!last.question.equals(question))problem+="wrong transcript; ";
             if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online))problem+="wrong cloud route; ";
             if(remote&&online){
