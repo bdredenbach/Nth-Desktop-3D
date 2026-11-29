@@ -172,9 +172,11 @@ final class WidgetSmoke {
     private void sendUpdate(int id,String label){instrumentation.getTargetContext().sendBroadcast(new Intent().setComponent(new ComponentName(FIXTURE,FIXTURE+".FixtureCommandReceiver")).putExtra("widgetId",id).putExtra("label",label));}
     private void moveWidget(int id,int x,int y){DesktopGrid.Cell start=cell("widget:"+id);dragView(widget(id),(x-start.x)*metric("cw"),(y-start.y)*metric("ch"));idle(250);}
     private void holdEmptyBackground(){
-        ensureGestureWindow();DesktopGrid.Cell empty=DesktopGrid.nearest(new DesktopGrid.Cell("empty",false,0,0,1,1),cells(),metric("columns"),metric("visibleRows"));
-        // A populated screen can have no wholly vacant cell; the icon's side gutter is still background.
-        int[] p=position((View)field(desktop(),"workspace"));float x=p[0]+(empty==null?1:(empty.x+.5f)*metric("cw")),y=p[1]+24*activity.getResources().getDisplayMetrics().density+(empty==null?.5f:empty.y+.5f)*metric("ch");
+        ensureGestureWindow();View surface=(View)desktop();
+        await(()->surface.isLaidOut() && !surface.isLayoutRequested() && surface.hasWindowFocus(),"Desktop is not ready for input");
+        // The inset above the first grid row is always background, even on a full page.
+        int[] p=position(surface);
+        float x=p[0]+surface.getWidth()/2f,y=p[1]+12*activity.getResources().getDisplayMetrics().density;
         long start=SystemClock.uptimeMillis();pointer(start,MotionEvent.ACTION_DOWN,x,y);idle(android.view.ViewConfiguration.getLongPressTimeout()+150);pointer(start,MotionEvent.ACTION_UP,x,y);idle(300);
     }
     private void dragView(View view,float dx,float dy){ensureGestureWindow();check(view!=null,"Gesture view missing");int[] p=position(view);drag(p[0]+view.getWidth()/2f,p[1]+view.getHeight()/3f,dx,dy,true);}
@@ -196,7 +198,8 @@ final class WidgetSmoke {
     private boolean clickNode(AccessibilityNodeInfo node,String text){
         if(node==null)return false;
         if((node.getText()!=null&&text.equalsIgnoreCase(node.getText().toString().trim()))||(node.getContentDescription()!=null&&text.equalsIgnoreCase(node.getContentDescription().toString().trim()))){
-            if(!node.refresh())return false;
+            if(!node.refresh() || !node.isVisibleToUser())return false;
+            if(node.isClickable() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
             Rect bounds=new Rect();node.getBoundsInScreen(bounds);
             android.util.DisplayMetrics metrics=instrumentation.getTargetContext().getResources().getDisplayMetrics();
             // A newly opened Activity can briefly expose coordinates from its

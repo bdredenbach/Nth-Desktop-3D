@@ -14,7 +14,7 @@ final class NotaTurnFocus {
     boolean icons(){return iconId(id);}
     static boolean iconId(String id){return "icon_size".equals(id)||"drawer_icon_size".equals(id)||"folder_icon_size".equals(id);}
     static boolean supported(String id){
-        return id!=null&&(iconId(id)||id.matches("desktop_labels|drawer_labels|folder_labels|drawer_scroll|dock_content|show_dock|tilt|lock_layout|reduced_motion|label_size|shortcut_help|discover_help|last_launcher_change"));
+        return id!=null&&(iconId(id)||NotaDeviceHelp.fromFocus(id)!=null||id.matches("desktop_labels|drawer_labels|folder_labels|drawer_scroll|dock_content|show_dock|tilt|lock_layout|reduced_motion|label_size|shortcut_help|discover_help|last_launcher_change"));
     }
     boolean labels(){return id.endsWith("_labels");}
     boolean canUndo(SettingsModel model){

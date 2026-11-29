@@ -98,6 +98,14 @@ public final class Nota096Smoke extends Trial093Support {
         main(() -> call(activity, "closePanel"));
     }
     public void multiTurn(boolean novice) throws Exception {
+        runConversations("nota-multiturn.tsv", novice ? "novice-turns" : "intermediate-turns", novice);
+    }
+
+    public void deviceConversations() throws Exception {
+        runConversations("nota-device.tsv", "android-device-turns", null);
+    }
+
+    private void runConversations(String asset, String logName, Boolean novice) throws Exception {
         snapshot();
         SharedPreferences transcripts=activity.getSharedPreferences("nota_conversations",0);
         String saved=transcripts.getString("document",null);
@@ -108,13 +116,13 @@ public final class Nota096Smoke extends Trial093Support {
         List<String> rows=new ArrayList<>();
         List<String> misses=new ArrayList<>();
         try(java.io.BufferedReader input=new java.io.BufferedReader(new java.io.InputStreamReader(
-                test.getContext().getAssets().open("nota-multiturn.tsv"),java.nio.charset.StandardCharsets.UTF_8));
+                test.getContext().getAssets().open(asset),java.nio.charset.StandardCharsets.UTF_8));
             java.io.BufferedWriter log=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new FileOutputStream(
-                new File(folder,novice?"novice-turns.jsonl":"intermediate-turns.jsonl")),java.nio.charset.StandardCharsets.UTF_8))){
+                new File(folder,logName+".jsonl")),java.nio.charset.StandardCharsets.UTF_8))){
             String line;
             while((line=input.readLine())!=null){
                 if(line.isEmpty()||line.startsWith("#"))continue;
-                if(line.startsWith("N")==novice)rows.add(line);
+                if(novice==null || line.startsWith("N")==novice)rows.add(line);
             }
             check(!rows.isEmpty(),"No multi-turn cases found");
             NotaThreadChecks checks=new NotaThreadChecks(activity,new NotaThreadChecks.Driver(){

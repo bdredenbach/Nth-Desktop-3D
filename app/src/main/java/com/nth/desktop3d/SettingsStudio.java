@@ -453,6 +453,11 @@ final class SettingsStudio extends LinearLayout {
             return;
         }
         String description=NotaGuidance.normalize(words);
+        NotaDeviceHelp.Reply device = NotaDeviceHelp.answer(getContext(), text, newTopic ? null : chat.focus());
+        if (device != null) {
+            focusReply(device.text, new NotaTurnFocus(device.topic.id()));
+            return;
+        }
         if(!newTopic && threadReply(words,pending))return;
         if(pending!=null && pending.guide!=null){
             NotaGuidance.Choice choice=pending.guide.choice(description);

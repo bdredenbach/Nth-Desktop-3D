@@ -38,7 +38,15 @@ public final class AutoSort084Smoke {
     private void holdBlank(){AtomicReference<int[]> point=new AtomicReference<>();main(()->{View v=((ViewGroup)field("dockContents")).getChildAt(0);int[] p=new int[2];v.getLocationOnScreen(p);point.set(new int[]{p[0]+v.getWidth()/2,p[1]+v.getHeight()/2});});long now=SystemClock.uptimeMillis();pointer(now,0,point.get());idle(ViewConfiguration.getLongPressTimeout()+150);pointer(now,1,point.get());idle(250);}
     private void pointer(long start,int action,int[] p){MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,p[0],p[1],0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);test.getUiAutomation().injectInputEvent(event,true);event.recycle();}
     private int[][] positions(){int[][] p=new int[store.pages.get(store.page).size()][2];for(int n=0;n<p.length;n++){p[n][0]=store.pages.get(store.page).get(n).cellX;p[n][1]=store.pages.get(store.page).get(n).cellY;}return p;}
-    private Map<String,PointF> centers(){AtomicReference<Map<String,PointF>> result=new AtomicReference<>();main(()->{Map<String,PointF> points=new LinkedHashMap<>();for(Map.Entry<String,View> e:tiles().entrySet()){View icon=((IconTile)e.getValue()).getChildAt(0);int[] p=new int[2];icon.getLocationOnScreen(p);points.put(e.getKey(),new PointF(p[0]+icon.getWidth()/2f,p[1]+icon.getHeight()/2f));}result.set(points);});return result.get();}
+    private Map<String,PointF> centers(){
+        await(()->{
+            AtomicReference<Boolean> ready=new AtomicReference<>(false);
+            main(()->ready.set(!desktop().isLayoutRequested() && tiles().size()==store.pages.get(store.page).size()
+                && tiles().values().stream().allMatch(tile->tile.isLaidOut() && !tile.isLayoutRequested()
+                    && ((IconTile)tile).getChildAt(0).getWidth()>0)));
+            return ready.get();
+        },"Sorted folder layout did not finish");
+        AtomicReference<Map<String,PointF>> result=new AtomicReference<>();main(()->{Map<String,PointF> points=new LinkedHashMap<>();for(Map.Entry<String,View> e:tiles().entrySet()){View icon=((IconTile)e.getValue()).getChildAt(0);int[] p=new int[2];icon.getLocationOnScreen(p);points.put(e.getKey(),new PointF(p[0]+icon.getWidth()/2f,p[1]+icon.getHeight()/2f));}result.set(points);});return result.get();}
     private void sameCenters(Map<String,PointF> before,Map<String,PointF> after,String change){for(String id:before.keySet()){PointF a=before.get(id),b=after.get(id);check(b!=null&&Math.abs(a.x-b.x)<=2&&Math.abs(a.y-b.y)<=2,"Folder center shifted after "+change+": "+a+" -> "+b);}}
     @SuppressWarnings("unchecked") private Map<String,View> tiles(){return (Map<String,View>)member(desktop(),"cellViews");}
     private DesktopView desktop(){return (DesktopView)field("desktop");}

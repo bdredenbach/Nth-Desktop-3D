@@ -3,7 +3,7 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
@@ -12,7 +12,11 @@ if [ "${NTH_PREBUILT_SMOKE:-0}" != 1 ]; then
     nth_gradle :widgetfixture:assembleDebug :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:assembleDebugAndroidTest -PnthCompatibilitySigning=true || exit $?
 fi
 adb install -r widgetfixture/build/outputs/apk/debug/widgetfixture-debug.apk || exit $?
-adb install -r app/build/outputs/apk/release/app-release.apk || exit $?
+if [ "$nth_suite" = workspace ]; then
+    adb install -r app/build/outputs/apk/release/app-release.apk || exit $?
+else
+    adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
+fi
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit $?
 nth_smoke_status=0
 if [ "$nth_suite" = workspace ]; then
@@ -36,7 +40,7 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     adb logcat -v threadtime > "$nth_output/logcat.txt" 2>&1 &
     nth_logcat_pid=$!
     trap 'kill "$nth_logcat_pid" 2>/dev/null || true' EXIT INT TERM
-    adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
+    if [ "$nth_suite" = workspace ]; then adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?; fi
     nth_phase="$nth_suite"
     nth_timeout=8m
     if [ "$nth_suite" = full ]; then nth_timeout=14m; fi

@@ -49,6 +49,8 @@ public final class NotaThreadChecks {
                         return response;
                     }
                     JSONObject req=new JSONObject(body);String q=req.optString("question");
+                    if(q.contains("latest Android version"))return new JSONObject().put("text","Android 17 is the current stable release in this test fixture.")
+                        .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("url","https://developer.android.com/about/versions"))).toString();
                     String text=q.contains("train")?(q.startsWith("What did") && !req.optString("messages").contains("Copper Finch")?"I do not have that name.":"Copper Finch"):"A drawer is a sliding storage box.";
                     return new JSONObject().put("text",text).toString();
                 }
@@ -87,7 +89,8 @@ public final class NotaThreadChecks {
             NotaConversation.Chat c=new NotaConversation(saved.getString("document","")).current();
             NotaConversation.Turn last=c.turns.get(c.turns.size()-1);
             String answer=last.answer.text,want=cells[2],problem="";
-            boolean remote=want.equals("REMOTE")||want.equals("MEMORY");
+            boolean release=want.equals("ANDROID_RELEASE");
+            boolean remote=release||want.equals("REMOTE")||want.equals("MEMORY");
             if(!remote && (last.answer.searchFallback || answer.equals(NotaOfflineHelp.offlineLimit(question))))
                 problem+="fallback instead of a launcher answer; ";
             if(!last.question.equals(question))problem+="wrong transcript; ";
@@ -115,12 +118,17 @@ public final class NotaThreadChecks {
                     if(question.contains("single sentence")&&answer.trim().split("[.!?]\\s+").length!=1)problem+="missed one-sentence request; ";
                 }
                 if(question.contains("title that includes its name")&&!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing requested title name; ";
+                if(release && (!answer.matches("(?is).*Android\\s+[0-9]+.*") || last.answer.sources.isEmpty()))problem+="missing sourced Android release; ";
                 if(last.cloud&&!last.answer.searchFallback){
                     expectedHistory.add(question);expectedHistory.add(answer);
                     while(expectedHistory.size()>12)expectedHistory.subList(0,2).clear();
                 }
             }else if(want.equals("MEMORY")){if(!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing offline recall; ";}
             else if(remote){if(!answer.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(offline|cloud questions).*"))problem+="expected offline limit; ";}
+            else if(want.startsWith("DEVICE_")){
+                String observed=DeviceAnswerOracle.expected(activity,want);
+                if(!DeviceAnswerOracle.matches(want,answer,observed))problem+="Android reports "+observed+"; ";
+            }
             else if(want.startsWith("@")){if(c.clarification==null||!c.clarification.name().equals(want.substring(1)))problem+="wrong clarification; ";}
             else if(!Pattern.compile(want,Pattern.CASE_INSENSITIVE|Pattern.DOTALL).matcher(answer).find())problem+="wrong answer; ";
             Map<String,Integer> actual=new LinkedHashMap<>();driver.main(()->{for(String key:KEYS)actual.put(key,studio.model.value(key));});

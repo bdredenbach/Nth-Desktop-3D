@@ -262,7 +262,10 @@ public final class NotaActionChecks {
         check(chat.answer!=null && chat.answer.getText().toString().contains(part),"expected an answer containing "+part);
     }
 
-    private void fresh(String text) throws Exception {openChat();chat.newChat();send(text);}
+    private void fresh(String text) throws Exception {
+        if(field(activity,"settingsStudio").get(activity)!=studio || !"nota".equals(studio.page()))openChat();
+        chat.newChat();send(text);
+    }
     private void send(String text) {phrase=text;chat.question.setText(text);chat.send.performClick();check(!chat.busy(),"sent a local request to the cloud");}
     private void choose(String label) { View button=find(chat.suggestions,label);check(button!=null,"missing choice "+label);button.performClick(); }
     private void pending(String kind){check(chat.clarification()!=null && kind.equals(chat.clarification().name()),"missing clarification "+kind);}
