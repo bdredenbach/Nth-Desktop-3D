@@ -217,7 +217,23 @@ final class WidgetSmoke {
     }
     private void awaitSystemText(String text){
         long end=SystemClock.uptimeMillis()+10000;
-        while(SystemClock.uptimeMillis()<end){AccessibilityNodeInfo root=instrumentation.getUiAutomation().getRootInActiveWindow();if(root!=null&&FIXTURE.contentEquals(root.getPackageName())&&visibleSystemText(root,text)){idle(300);return;}idle(100);}
+        while(SystemClock.uptimeMillis()<end){
+            android.app.UiAutomation ui=instrumentation.getUiAutomation();
+            for(android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()){
+                if(window.getType()!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)continue;
+                AccessibilityNodeInfo root=window.getRoot();
+                if(root!=null && android.text.TextUtils.equals(FIXTURE,root.getPackageName()) && visibleSystemText(root,text))return;
+            }
+            idle(100);
+        }
+        // The accessibility window cache can still point to the launcher after a task transition.
+        // Read the focused fixture’s actual TextView in its own process in that case.
+        try (ParcelFileDescriptor.AutoCloseInputStream input=new ParcelFileDescriptor.AutoCloseInputStream(
+                    instrumentation.getUiAutomation().executeShellCommand("dumpsys activity "+FIXTURE+"/.FixtureShortcutActivity"));
+             java.io.BufferedReader lines=new java.io.BufferedReader(new java.io.InputStreamReader(input))) {
+            String line;
+            while((line=lines.readLine())!=null)if(line.trim().equals("Visible shortcut destination: "+text))return;
+        } catch(java.io.IOException error){throw new AssertionError(error);}
         throw new AssertionError("Shortcut destination was not displayed: "+text);
     }
     private void clickSystemText(String text){

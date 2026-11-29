@@ -42,6 +42,16 @@ final class LiveQuestions {
         }
         boolean release = LiveQuestionPolicy.latestAndroidRelease(question);
         boolean measuredReview = LiveQuestionPolicy.measuredBatteryReview(question);
+        String reviewedModel = measuredReview ? PixelBatteryReview.model(question) : null;
+        if (reviewedModel != null) {
+            progress.accept("Checking the original phone review");
+            try {
+                String page=transport.get(PixelBatteryReview.url(reviewedModel));check(allowed);
+                LiveAnswer result=PixelBatteryReview.extract(reviewedModel,page,now());
+                if (result!=null)return result;
+            } catch (CancellationException canceled) { throw canceled; }
+              catch (Exception unavailable) { check(allowed); }
+        }
         boolean search = alwaysSearch || release || measuredReview;
         JSONObject capabilities=null;
         try{capabilities=new JSONObject(transport.get(CAPABILITIES));}catch(CancellationException canceled){throw canceled;}catch(Exception olderGateway){check(allowed);}
@@ -55,17 +65,16 @@ final class LiveQuestions {
                 return LiveAnswer.unavailable("I couldn’t verify the latest stable Android release from a current source. To see which update your phone can install, open Android Settings → System → Software updates.", now(), answer.sources);
             }
             if (measuredReview &&
-                    (answer.searchFallback || answer.sources.isEmpty() || !LiveQuestionPolicy.hasBatteryTestConditions(answer.text))) {
+                    (answer.searchFallback || answer.sources.isEmpty() || !LiveQuestionPolicy.hasBatteryTestConditions(answer.text) || !PixelBatteryReview.matchesSource(reviewedModel,answer))) {
                 progress.accept("Checking for a measured result in a review");
                 payload.put("mode","search").put("question",question+" Find the exact phone model in an original review’s battery test, such as continuous web browsing, video playback or gaming. Report the measured hours and minutes together with the workload or display setting and cite the original review. If unavailable, say so.");
                 try {
                     check(allowed);
                     LiveAnswer second=readChat(new JSONObject(transport.post(CHAT,payload.toString())));
                     check(allowed);
-                    if(!second.searchFallback && !second.sources.isEmpty() && LiveQuestionPolicy.hasBatteryTestConditions(second.text))return second;
-                    if(!second.sources.isEmpty())answer=second;
+                    if(!second.searchFallback && !second.sources.isEmpty() && LiveQuestionPolicy.hasBatteryTestConditions(second.text) && PixelBatteryReview.matchesSource(reviewedModel,second))return second;
                 } catch(CancellationException canceled){throw canceled;}catch(Exception retryFailed){check(allowed);}
-                return LiveAnswer.unavailable("I couldn’t verify a measured battery runtime in a published review. Look for the hours or minutes, the test workload and the phone model before comparing results.",now(),answer.sources);
+                return LiveAnswer.unavailable("I couldn’t verify a measured battery runtime in a published review. Look for the hours or minutes, the test workload and the phone model before comparing results.",now(),Collections.emptyList());
             }
             return answer;
         }

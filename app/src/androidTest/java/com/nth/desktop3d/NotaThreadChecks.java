@@ -50,7 +50,7 @@ public final class NotaThreadChecks {
                     }
                     JSONObject req=new JSONObject(body);String q=req.optString("question");
                     if(q.contains("recent review"))return new JSONObject().put("text","In this fixture, the Pixel 10 lasted 12 hours browsing.")
-                        .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("url","https://example.org/test-review"))).toString();
+                        .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("title","Pixel 10 review").put("url","https://example.org/test-review"))).toString();
                     if(q.contains("latest Android version"))return new JSONObject().put("text","Android 17 is the current stable release in this test fixture.")
                         .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("url","https://developer.android.com/about/versions"))).toString();
                     String text=q.contains("train")?(q.startsWith("What did") && !req.optString("messages").contains("Copper Finch")?"I do not have that name.":"Copper Finch"):"A drawer is a sliding storage box.";
@@ -97,7 +97,8 @@ public final class NotaThreadChecks {
             if(!remote && (last.answer.searchFallback || answer.equals(NotaOfflineHelp.offlineLimit(question))))
                 problem+="fallback instead of a launcher answer; ";
             if(!last.question.equals(question))problem+="wrong transcript; ";
-            if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online))problem+="wrong cloud route; ";
+            boolean originalReview=review&&"Published battery test".equals(last.answer.kind);
+            if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online&&!originalReview))problem+="wrong cloud route; ";
             if(remote&&online){
                 if(posts>beforePosts){
                     JSONObject request=new JSONObject(payload);
