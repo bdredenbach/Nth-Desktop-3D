@@ -60,7 +60,14 @@ final class IconTile extends LinearLayout {
             inset=pad*2+gap;
             minimum=1;
         }
-        int size=Math.max(minimum,Math.min(desiredSize,menuLabel?width-Ui.dp(getContext(),6):Math.min(width-Ui.dp(getContext(),6),height-labelHeight-inset)));
+        int available=width-Ui.dp(getContext(),6);
+        if(!menuLabel)available=Math.min(available,height-labelHeight-inset);
+        int size=Math.max(minimum,Math.min(desiredSize,available));
+        if(countedGrid){
+            // Reserve the same size range in a short landscape cell as in a full-size cell.
+            int maximum=Ui.dp(getContext(),78);
+            size=Math.max(1,Math.round(desiredSize*(Math.min(maximum,available)/(float)maximum)));
+        }
         FrameLayout plinth=(FrameLayout)getChildAt(0);LayoutParams p=(LayoutParams)plinth.getLayoutParams();
         if(p.width!=size||p.height!=size){p.width=size;p.height=size;plinth.setLayoutParams(p);}
         int icon=Math.max(1,Ui.iconShell(getContext(),folder)?size*3/4:size);android.view.View image=plinth.getChildAt(0);FrameLayout.LayoutParams imageParams=(FrameLayout.LayoutParams)image.getLayoutParams();

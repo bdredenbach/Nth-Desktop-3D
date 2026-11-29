@@ -23,7 +23,9 @@ public final class Anchors082Smoke {
             for(boolean pattern:new boolean[]{true,false}){
                 main(()->{store.preferences.edit().putBoolean("folder_pattern_page_0",pattern).apply();call("applySettings",new Class[]{boolean.class},true);});idle(300);
                 setIcon(70);Map<String,PointF> small=centers();int width=iconWidth();setIcon(130);Map<String,PointF> large=centers();
-                check(iconWidth()>width+Ui.dp(activity,10),"Icon size changed spacing without growing icons");
+                int enlarged=iconWidth();
+                check(enlarged>width && enlarged>=Math.floor(width*1.7),
+                    "Icon did not scale with the 70% to 130% change: "+width+" -> "+enlarged+" pixels");
                 for(String id:small.keySet()){PointF a=small.get(id),b=large.get(id);check(Math.abs(a.x-b.x)<=2&&Math.abs(a.y-b.y)<=2,"Icon center shifted on resize in "+orientation+" pattern="+pattern+": "+a+" -> "+b);}
                 check(visible(last),"Bottom folder cannot be reached in "+orientation+" pattern="+pattern);tap(last);check(field("overlay")!=null,"Bottom folder no longer opens on tap");invoke("closePanel",new Class[]{});
                 capture("082-icon-anchors-"+orientation+"-"+pattern);

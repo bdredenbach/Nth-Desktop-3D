@@ -45,7 +45,26 @@ jobs:
           name: Nth-Desktop-3D-${{ github.sha }}-unsigned-google
           path: app/build/outputs/apk/google/app-google-unsigned.apk
           if-no-files-found: error
+  smoke-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build matching test and launcher APKs once
+        run: ./gradlew :widgetfixture:assembleDebug :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:assembleDebugAndroidTest -PnthCompatibilitySigning=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-smoke-apks
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/**/*.apk
+            widgetfixture/build/outputs/apk/debug/*.apk
   android-smoke:
+    needs: smoke-apks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -54,16 +73,10 @@ jobs:
         suite: [workspace, polish, core, settings, widgets, crystal, interaction, anchors, realism, folders, presets, cards, placement, packs, drawer, adaptive, live, nota, nota_offline, nota_novice]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: 13114758
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
-          log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v4
+          name: native-smoke-apks
+          path: .
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -85,7 +98,7 @@ jobs:
           ram-size: 2048M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -wipe-data
-          script: sh tools/android-smoke.sh ${{ matrix.suite }}
+          script: NTH_PREBUILT_SMOKE=1 sh tools/android-smoke.sh ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
