@@ -39,6 +39,8 @@ final class NotaChatView extends LinearLayout {
     private void persist(){storage.edit().putString("document",conversations.save()).apply();}
     JSONArray context(){return conversations.current().context();}
     NotaClarification clarification(){return conversations.current().clarification;}
+    String recalledName(String question){return conversations.current().recalledName(question);}
+    NotaTurnFocus focus(){return conversations.current().focus;}
     String lastToggle(){return conversations.current().lastToggle;}
     void pendingLabelSize(int target){conversations.current().pendingLabelSize=target;}
     Integer pendingLabelSize(){return conversations.current().pendingLabelSize;}
@@ -79,7 +81,10 @@ final class NotaChatView extends LinearLayout {
     }
     void finish(LiveAnswer reply,boolean context){finish(reply,context,null);}
     void finish(LiveAnswer reply,boolean context,NotaClarification clarification){finish(reply,context,clarification,null);}
-    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){
+        finish(reply,context,clarification,lastToggle,null);
+    }
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle,NotaTurnFocus focus){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;conversations.current().focus=focus;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
     void stop(){if(pending!=null)finish(LiveAnswer.plain("Reply stopped. You can send another message whenever you’re ready.","Stopped"),false);}
     void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(Anchor.TOP);status();}
     void recent(){host.stop();Context c=getContext();LinearLayout sheet=Ui.column(c);sheet.setPadding(Ui.dp(c,12),Ui.dp(c,8),Ui.dp(c,12),0);TextView local=label("Saved only on this device",12,NotaDesign.MUTED);local.setPadding(Ui.dp(c,10),0,0,Ui.dp(c,10));sheet.addView(local);ScrollView list=new ScrollView(c);LinearLayout rows=Ui.column(c);list.addView(rows);sheet.addView(list,new LayoutParams(-1,Ui.dp(c,Math.min(340,conversations.chats.size()*64))));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Recent conversations").setView(sheet).setNegativeButton("Close",null).create();

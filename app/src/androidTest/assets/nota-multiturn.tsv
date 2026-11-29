@@ -1,0 +1,439 @@
+# Conversation	Message	Expected answer or clarification	Expected setting changes
+N01	The words under my pictures disappeared.	@MISSING_NAMES	-
+N01	Only the ones in the big list.	app drawer	drawer_labels=1
+N01	Are they on now?	\bon\b	-
+N01	Actually, put it back.	undone|restor|back to	drawer_labels=0
+N02	I just see little pictures and no names.	@MISSING_NAMES	-
+N02	Inside those little groups.	folder	folder_labels=1
+N02	Are they on now?	\bon\b	-
+N02	Actually, put it back.	undone|restor|back to	folder_labels=0
+N03	Where did the writing under my apps go?	@MISSING_NAMES	-
+N03	On my first screen.	desktop	desktop_labels=1
+N03	Are they on now?	\bon\b	-
+N03	Actually, put it back.	undone|restor|back to	desktop_labels=0
+N04	Everything on here is too tiny.	@SMALL_ITEMS	-
+N04	Just in that list.	105	drawer_icon_size=105
+N04	A little more, please.	110	drawer_icon_size=110
+N04	Actually undo that.	undone|restor|back to	drawer_icon_size=105
+N05	I keep hitting the wrong little square.	@SMALL_ITEMS	-
+N05	The little pictures.	95	icon_size=95
+N05	What size are they now?	95	-
+N05	One more notch.	100	icon_size=100
+N06	Can you make this easier to read?	@EASIER_READING	-
+N06	The first one.	@SMALL_ITEMS	-
+N06	Only the app list.	105	drawer_icon_size=105
+N06	Undo that.	undone|back to	drawer_icon_size=100
+N07	The thing at the bottom went away.	@MISSING_BAR	-
+N07	My favorites.	dock|favorit	dock_content=1
+N07	Is it on now?	\bon\b	-
+N07	Put it back the way it was.	undone|restor|back to	dock_content=0
+N08	My usual row at the bottom is gone.	@MISSING_BAR	-
+N08	The clock.	dock|clock	show_dock=1
+N08	Is it on now?	\bon\b	-
+N08	Put it back the way it was.	undone|restor|back to	show_dock=0
+N09	Where did that strip along the bottom go?	@MISSING_BAR	-
+N09	The apps I use most.	dock|favorit	dock_content=1
+N09	Is it on now?	\bon\b	-
+N09	Put it back the way it was.	undone|restor|back to	dock_content=0
+N10	Why does everything wiggle?	@UNWANTED_MOTION	-
+N10	When I tip it.	off|on|set	tilt=0
+N10	What is it set to?	\bOff\b	-
+N10	Actually, undo that.	undone|back to	tilt=1
+N11	The screen moves when I tip my phone.	@UNWANTED_MOTION	-
+N11	When I touch them.	off|on|set	lock_layout=1
+N11	What is it set to?	\bOn\b	-
+N11	Actually, undo that.	undone|back to	lock_layout=0
+N12	My little squares won't stay put.	@UNWANTED_MOTION	-
+N12	The menus.	off|on|set	reduced_motion=1
+N12	What is it set to?	\bOn\b	-
+N12	Actually, undo that.	undone|back to	reduced_motion=0
+N13	Every time I touch them they end up somewhere else.	@UNWANTED_MOTION	-
+N13	When I tip it.	off|on|set	tilt=0
+N13	What is it set to?	\bOff\b	-
+N13	Actually, undo that.	undone|back to	tilt=1
+N14	Can you put everything back the way it was?	@PREVIOUS_LAYOUT	-
+N14	I'm not sure.	backup|last|saved	-
+N14	My saved copy.	backup|restore	-
+N14	What size are my drawer icons right now?	100%	-
+N15	I've messed up my home screen.	@PREVIOUS_LAYOUT	-
+N15	I'm not sure.	backup|last|saved	-
+N15	My saved copy.	backup|restore	-
+N15	What size are my drawer icons right now?	100%	-
+N16	I want my old layout back.	@PREVIOUS_LAYOUT	-
+N16	I'm not sure.	backup|last|saved	-
+N16	My saved copy.	backup|restore	-
+N16	What size are my drawer icons right now?	100%	-
+N17	Get rid of that thing.	@REMOVE_TARGET	-
+N17	Not the whole app, just the picture.	Remove shortcut|keep.*app	-
+N17	Will the app still be there?	installed|still.*app|app drawer	-
+N17	How big are my home screen icons?	90%	-
+N18	Can I take it off my screen but still keep it?	Remove shortcut	-
+N18	Will it delete my app?	installed|still.*app|app drawer	-
+N18	How big are my home screen icons?	90%	-
+N18	Make those one step bigger.	95	icon_size=95
+N19	I don't know what to ask.	@GET_STARTED	-
+N19	Something is missing.	@PREVIOUS_LAYOUT	-
+N19	I saved a copy.	backup|restore	-
+N19	How big are my home screen icons?	90%	-
+N20	I'm lost. What can you help me do?	@GET_STARTED	-
+N20	Something is missing.	@PREVIOUS_LAYOUT	-
+N20	I saved a copy.	backup|restore	-
+N20	How big are my home screen icons?	90%	-
+N21	Help me find my way around.	@GET_STARTED	-
+N21	Something is missing.	@PREVIOUS_LAYOUT	-
+N21	I saved a copy.	backup|restore	-
+N21	How big are my home screen icons?	90%	-
+N22	I had an app here yesterday and now it's gone.	@MISSING_APP	-
+N22	Put it back.	Add to this desktop	-
+N22	Will the app still be installed?	installed|app drawer|full app list	-
+N22	How big are my home screen icons?	90%	-
+N23	I can't find the thing I use for music.	@MISSING_APP	-
+N23	Put it back.	Add to this desktop	-
+N23	Will the app still be installed?	installed|app drawer|full app list	-
+N23	How big are my home screen icons?	90%	-
+N24	One of my apps vanished from my first screen.	@MISSING_APP	-
+N24	Put it back.	Add to this desktop	-
+N24	Will the app still be installed?	installed|app drawer|full app list	-
+N24	How big are my home screen icons?	90%	-
+N25	I want the weather right there without opening anything.	@DESKTOP_INFO	-
+N25	What's the difference?	widget.*card|card.*widget	-
+N25	The app one.	widget	-
+N25	Can I put a widget between grid lines?	Subgrid	-
+N26	Can I see my calendar without opening an app?	@DESKTOP_INFO	-
+N26	What's the difference?	widget.*card|card.*widget	-
+N26	The app one.	widget	-
+N26	Can I put a widget between grid lines?	Subgrid	-
+N27	Can I see the weather on my first screen?	@DESKTOP_INFO	-
+N27	What's the difference?	widget.*card|card.*widget	-
+N27	The app one.	widget	-
+N27	Can I put a widget between grid lines?	Subgrid	-
+N28	All my apps look the same now. The names underneath are gone.	@MISSING_NAMES	-
+N28	Only the ones in the big list.	app drawer	drawer_labels=1
+N28	Are they on now?	\bon\b	-
+N28	Actually, put it back.	undone|restor|back to	drawer_labels=0
+N29	What happened to the line of apps I usually have down there?	@MISSING_BAR	-
+N29	My favorites.	dock|favorit	dock_content=1
+N29	Is it on now?	\bon\b	-
+N29	Put it back the way it was.	undone|restor|back to	dock_content=0
+N30	Those little pictures scoot around when I pick up the phone.	@UNWANTED_MOTION	-
+N30	When I touch them.	off|on|set	lock_layout=1
+N30	What is it set to?	\bOn\b	-
+N30	Actually, undo that.	undone|back to	lock_layout=0
+N31	Every time I try to open something, I accidentally move it.	@UNWANTED_MOTION	-
+N31	The menus.	off|on|set	reduced_motion=1
+N31	What is it set to?	\bOn\b	-
+N31	Actually, undo that.	undone|back to	reduced_motion=0
+N32	I want it like yesterday, before I fiddled with it.	@PREVIOUS_LAYOUT	-
+N32	I'm not sure.	backup|last|saved	-
+N32	My saved copy.	backup|restore	-
+N32	What size are my drawer icons right now?	100%	-
+N33	Um, I can't remember what it's called, but where did the words below my pictures go?	@MISSING_NAMES	-
+N33	Inside those little groups.	folder	folder_labels=1
+N33	Are they on now?	\bon\b	-
+N33	Actually, put it back.	undone|restor|back to	folder_labels=0
+N34	I keep missing what I want to tap on my home screen because everything is so tiny.	@SMALL_ITEMS	-
+N34	Just in that list.	105	drawer_icon_size=105
+N34	A little more, please.	110	drawer_icon_size=110
+N34	Actually undo that.	undone|restor|back to	drawer_icon_size=105
+N35	I can't figure out why the names look different on my first screen.	@MISSING_NAMES	-
+N35	On my first screen.	desktop	desktop_labels=1
+N35	Are they on now?	\bon\b	-
+N35	Actually, put it back.	undone|restor|back to	desktop_labels=0
+N36	Something about my home screen looks wrong and I don't know where to start.	@GET_STARTED	-
+N36	Something is missing.	@PREVIOUS_LAYOUT	-
+N36	I saved a copy.	backup|restore	-
+N36	How big are my home screen icons?	90%	-
+N37	Could I have the calendar on the main screen without having to open it?	@DESKTOP_INFO	-
+N37	What's the difference?	widget.*card|card.*widget	-
+N37	The app one.	widget	-
+N37	Can I put a widget between grid lines?	Subgrid	-
+N38	It's gone.	@MISSING_THING	-
+N38	The row at the bottom.	@MISSING_BAR	-
+N38	My favorites.	dock|favorit	dock_content=1
+N38	Actually undo that.	undone|back to	dock_content=0
+N39	Can you put it back?	@MISSING_THING	-
+N39	The row at the bottom.	@MISSING_BAR	-
+N39	My favorites.	dock|favorit	dock_content=1
+N39	Actually undo that.	undone|back to	dock_content=0
+N40	Make it a little bigger.	@SMALL_ITEMS	-
+N40	The little pictures.	95	icon_size=95
+N40	What size are they now?	95	-
+N40	One more notch.	100	icon_size=100
+N41	Can you fix it?	@GET_STARTED	-
+N41	Something is missing.	@PREVIOUS_LAYOUT	-
+N41	I saved a copy.	backup|restore	-
+N41	How big are my home screen icons?	90%	-
+N42	The little words that tell me which app is which are gone.	@MISSING_NAMES	-
+N42	Only the ones in the big list.	app drawer	drawer_labels=1
+N42	Are they on now?	\bon\b	-
+N42	Actually, put it back.	undone|restor|back to	drawer_labels=0
+N43	My usual buttons at the very bottom aren't there anymore.	@MISSING_BAR	-
+N43	The clock.	dock|clock	show_dock=1
+N43	Is it on now?	\bon\b	-
+N43	Put it back the way it was.	undone|restor|back to	show_dock=0
+N44	Those pictures for my apps slide about whenever I lean the phone.	@UNWANTED_MOTION	-
+N44	When I tip it.	off|on|set	tilt=0
+N44	What is it set to?	\bOff\b	-
+N44	Actually, undo that.	undone|back to	tilt=1
+N45	Can I get my stuff back?	@MISSING_THING	-
+N45	The row at the bottom.	@MISSING_BAR	-
+N45	My favorites.	dock|favorit	dock_content=1
+N45	Actually undo that.	undone|back to	dock_content=0
+N46	I want something on my first screen that shows the temperature at a glance.	@DESKTOP_INFO	-
+N46	What's the difference?	widget.*card|card.*widget	-
+N46	The app one.	widget	-
+N46	Can I put a widget between grid lines?	Subgrid	-
+N47	I don't want to erase it. Just take the picture off the first screen.	@REMOVE_TARGET	-
+N47	Not the whole app, just the picture.	Remove shortcut|keep.*app	-
+N47	Will the app still be there?	installed|still.*app|app drawer	-
+N47	How big are my home screen icons?	90%	-
+N48	I need a magnifying glass just to see the names of my apps.	@SMALL_ITEMS	-
+N48	Just in that list.	105	drawer_icon_size=105
+N48	A little more, please.	110	drawer_icon_size=110
+N48	Actually undo that.	undone|restor|back to	drawer_icon_size=105
+N49	How do I make it stop following my hand?	@UNWANTED_MOTION	-
+N49	When I touch them.	off|on|set	lock_layout=1
+N49	What is it set to?	\bOn\b	-
+N49	Actually, undo that.	undone|back to	lock_layout=0
+I01	Make my drawer icons a notch bigger, but leave Home alone.	105	drawer_icon_size=105
+I01	One more notch.	110	drawer_icon_size=110
+I01	How big are they now?	110%	-
+I01	Actually undo that.	undone|back to	drawer_icon_size=105
+I02	Shrink the icons inside folders by one step.	110	folder_icon_size=110
+I02	A little smaller again.	105	folder_icon_size=105
+I02	What is it now?	105%	-
+I02	Undo that.	undone|back to	folder_icon_size=110
+I03	Bump the text under desktop icons up one notch.	13\ sp	-
+I03	Only on Home.	shared|all three|also affects|together|all .*areas	-
+I03	Then leave it alone.	cancel|unchanged|kept	-
+I03	How big are my home screen icons?	90%	-
+I04	What size are my drawer icons right now?	100%	-
+I04	What size are my drawer icons right now?	100%	-
+I04	Make those one step bigger.	105	drawer_icon_size=105
+I04	Put them back.	undone|back to	drawer_icon_size=100
+I05	What size are the icons inside folders?	115%	-
+I05	What size are my drawer icons right now?	100%	-
+I05	Make those one step bigger.	105	drawer_icon_size=105
+I05	Put them back.	undone|back to	drawer_icon_size=100
+I06	How big are my home screen icons?	90%	-
+I06	What size are my drawer icons right now?	100%	-
+I06	Make those one step bigger.	105	drawer_icon_size=105
+I06	Put them back.	undone|back to	drawer_icon_size=100
+I07	Set the icons inside folders to 110%.	110	folder_icon_size=110
+I07	Set those to 120%.	120	folder_icon_size=120
+I07	What size are they now?	120%	-
+I07	Actually, undo that.	undone|back to	folder_icon_size=110
+I08	Make drawer icons 115% and leave my folders alone.	115	drawer_icon_size=115
+I08	Set those to 120%.	120	drawer_icon_size=120
+I08	What size are they now?	120%	-
+I08	Actually, undo that.	undone|back to	drawer_icon_size=115
+I09	Set my home screen icons to 95%.	95	icon_size=95
+I09	Set those to 120%.	120	icon_size=120
+I09	What size are they now?	120%	-
+I09	Actually, undo that.	undone|back to	icon_size=95
+I10	Can I make drawer icons bigger?	3D\ settings\ →\ App\ drawer	-
+I10	What size are my drawer icons right now?	100%	-
+I10	Make those one step bigger.	105	drawer_icon_size=105
+I10	Put them back.	undone|back to	drawer_icon_size=100
+I11	What would happen if I hid the labels in the drawer?	Hiding\ names\ leaves	-
+I11	Hide the names in my app drawer.	Off	drawer_labels=0
+I11	Are they on now?	Off	-
+I11	Turn them back on.	On	drawer_labels=1
+I12	Set icons to 110%.	Which\ icons	-
+I12	Only the ones in folders.	110	folder_icon_size=110
+I12	Actually, I meant the drawer instead.	drawer	folder_icon_size=115,drawer_icon_size=110
+I12	Undo that.	undone|back to	drawer_icon_size=100
+I13	Make it a notch bigger.	What\ would\ help	-
+I13	Only the app list.	105	drawer_icon_size=105
+I13	Actually, the home screen instead.	home|desktop	drawer_icon_size=100,icon_size=95
+I13	Actually undo that.	undone|back to	icon_size=90
+I14	Hide the names in my app drawer, keep my home screen as it is.	Off	drawer_labels=0
+I14	Are they still off?	Off	-
+I14	Turn them back on.	On	drawer_labels=1
+I14	What about inside folders?	Off	-
+I15	Turn the names under the apps in my folders back on.	On	folder_labels=1
+I15	Are they on now?	On	-
+I15	Turn those off again.	Off	folder_labels=0
+I15	What about the drawer?	On	-
+I16	Which direction does my app drawer scroll?	Vertical	-
+I16	Make it sideways.	Horizontal	drawer_scroll=1
+I16	Which way is it now?	Horizontal	-
+I16	Put it back.	undone|back to	drawer_scroll=0
+I17	Make my drawer scroll sideways, leave the home screen alone.	Horizontal	drawer_scroll=1
+I17	Which way is it now?	Horizontal	-
+I17	Back to up and down.	Vertical	drawer_scroll=0
+I17	Actually undo that.	undone|back to	drawer_scroll=1
+I18	Set the drawer icons to 200%.	between\ 70\ and\ 130	-
+I18	110% then.	110	drawer_icon_size=110
+I18	What is it set to?	110%	-
+I18	Put them back.	undone|back to	drawer_icon_size=100
+I19	Make drawer icons 110% and folder icons 90%.	Which\ single\ change	-
+I19	Set the drawer icons to 110%.	110	drawer_icon_size=110
+I19	And the folders too.	folder	folder_icon_size=110
+I19	Undo that.	undone|back to	folder_icon_size=115
+I20	Don't make my drawer icons bigger.	unchanged	-
+I20	What size are my drawer icons right now?	100%	-
+I20	Leave it alone.	unchanged|kept|cancel	-
+I20	How big are my home screen icons?	90%	-
+I21	Open Google Discover.	Discover	feed_enabled=1,feed_provider=0,feed_edge=1
+I21	Which way do I swipe for Google Discover?	Swipe right	-
+I21	Just open it this once.	this visit|once	-
+I21	How big are my home screen icons?	90%	-
+I22	How do I make my home screen icons bigger?	3D\ settings\ →\ Home\ screen	-
+I22	What size are my drawer icons right now?	100%	-
+I22	Make those one step bigger.	105	drawer_icon_size=105
+I22	Put them back.	undone|back to	drawer_icon_size=100
+I23	Open an app called Bigger Icons.	“bigger\ icons”	-
+I23	How big are my home screen icons?	90%	-
+I23	And in folders?	115%	-
+I23	Make those one step smaller.	110	folder_icon_size=110
+I24	What is a drawer in furniture?	REMOTE	-
+I24	Can you describe one in a single sentence?	REMOTE	-
+I24	What size are my drawer icons right now?	100%	-
+I24	Make those one step bigger.	105	drawer_icon_size=105
+I25	Could you nudge the icons in my app drawer up a little?	105	drawer_icon_size=105
+I25	One more notch.	110	drawer_icon_size=110
+I25	How big are they now?	110%	-
+I25	Actually undo that.	undone|back to	drawer_icon_size=105
+I26	Inside folders, what size are my icons set to?	115%	-
+I26	What size are my drawer icons right now?	100%	-
+I26	Make those one step bigger.	105	drawer_icon_size=105
+I26	Put them back.	undone|back to	drawer_icon_size=100
+I27	Leave my home screen alone and make the icons in my drawer smaller.	95	drawer_icon_size=95
+I27	And the folders too.	110	folder_icon_size=110
+I27	What size are they now?	110%	-
+I27	Undo that.	undone|back to	folder_icon_size=115
+I28	Are names turned on inside my folders?	Off	-
+I28	Turn them on.	On	folder_labels=1
+I28	What about the drawer?	On	-
+I28	What about Home?	Off	-
+I29	Does my drawer go sideways at the moment?	Vertical	-
+I29	Make it sideways.	Horizontal	drawer_scroll=1
+I29	Which way is it now?	Horizontal	-
+I29	Put it back.	undone|back to	drawer_scroll=0
+I30	Switch my app drawer back to up and down.	Vertical	drawer_scroll=0
+I30	Make it sideways.	Horizontal	drawer_scroll=1
+I30	Which way is it now?	Horizontal	-
+I30	Put it back.	undone|back to	drawer_scroll=0
+I31	Set my drawer icons to 110% but don't change the desktop.	110	drawer_icon_size=110
+I31	Set those to 120%.	120	drawer_icon_size=120
+I31	What size are they now?	120%	-
+I31	Actually, undo that.	undone|back to	drawer_icon_size=110
+I32	Show the names under my folder icons on the desktop.	both\ apps\ and\ folders	-
+I32	No, leave both alone.	cancel|unchanged|kept	-
+I32	What size are my drawer icons right now?	100%	-
+I32	And on my home screen?	90%	-
+I33	Set the drawer icons to 115% but leave the drawer unchanged.	Which\ single\ change	-
+I33	Set the drawer icons to 110%.	110	drawer_icon_size=110
+I33	And the folders too.	folder	folder_icon_size=110
+I33	Undo that.	undone|back to	folder_icon_size=115
+I34	Don't shrink the icons inside folders.	unchanged	-
+I34	What size are my drawer icons right now?	100%	-
+I34	Leave it alone.	unchanged|kept|cancel	-
+I34	How big are my home screen icons?	90%	-
+I35	How do I make the text under desktop icons bigger?	Label\ text\ size	-
+I35	What size are my drawer icons right now?	100%	-
+I35	Make those one step bigger.	105	drawer_icon_size=105
+I35	Put them back.	undone|back to	drawer_icon_size=100
+I36	Open the app named Bigger Icons.	“bigger\ icons”	-
+I36	How big are my home screen icons?	90%	-
+I36	And in folders?	115%	-
+I36	Make those one step smaller.	110	folder_icon_size=110
+I37	Let me see what's in my backup before I replace anything.	restore|backup	-
+I37	How big are my home screen icons?	90%	-
+I37	What about the drawer?	100%	-
+I37	Make those one step bigger.	105	drawer_icon_size=105
+I38	Could I put this folder down with my favorites?	dock	-
+I38	How big are my home screen icons?	90%	-
+I38	What about the drawer?	100%	-
+I38	Make those one step bigger.	105	drawer_icon_size=105
+I39	I want to alphabetize what's inside a folder, just this one.	sort apps	-
+I39	How big are my home screen icons?	90%	-
+I39	What about the drawer?	100%	-
+I39	Make those one step bigger.	105	drawer_icon_size=105
+I40	Which way do I swipe for Google Discover?	swipe right	-
+I40	Which way do I swipe for Google Discover?	Swipe right	-
+I40	Just open it this once.	this visit|once	-
+I40	How big are my home screen icons?	90%	-
+I41	Open Discover just this once, leave my swipe alone.	this visit	-
+I41	Which way do I swipe for Google Discover?	Swipe right	-
+I41	Just open it this once.	this visit|once	-
+I41	How big are my home screen icons?	90%	-
+I42	Show me where I can add another page without adding it yet.	Manage desktops	-
+I42	How big are my home screen icons?	90%	-
+I42	What about the drawer?	100%	-
+I42	Make those one step bigger.	105	drawer_icon_size=105
+I43	Can I put a widget between grid lines?	Subgrid	-
+I43	How big are my home screen icons?	90%	-
+I43	What about the drawer?	100%	-
+I43	Make those one step bigger.	105	drawer_icon_size=105
+I44	Let me see the home grid before I change it.	grid	-
+I44	How big are my home screen icons?	90%	-
+I44	What about the drawer?	100%	-
+I44	Make those one step bigger.	105	drawer_icon_size=105
+B01	Set drawer icons to 110%.	110	drawer_icon_size=110
+B01	[reopen]What size are they now?	110%	-
+B01	[new]One more notch.	@SMALL_ITEMS	-
+B01	Never mind.	cancel|unchanged	-
+B02	Set icons to 110%.	@ICON_AREA	-
+B02	Actually, never mind.	cancel|unchanged	-
+B02	Which direction does my app drawer scroll?	Vertical	-
+B02	Make it sideways.	Horizontal	drawer_scroll=1
+B03	Set icons to 110%.	@ICON_AREA	-
+B03	New question: What size are my drawer icons right now?	100%	-
+B03	What about inside folders?	115%	-
+B03	One more notch.	120	folder_icon_size=120
+B04	The fictional train in my story is named Copper Finch. Suggest a title that includes its name.	REMOTE	-
+B04	What did I name the train in my story?	MEMORY	-
+B04	What size are my drawer icons right now?	100%	-
+B04	And on Home?	90%	-
+B05	Set drawer icons to 110%.	110	drawer_icon_size=110
+B05	[new]Actually undo that.	which|no .*change|nothing|no setting	-
+B05	What size are my drawer icons right now?	110%	-
+B06	Set the drawer icons to 200%.	between 70 and 130	-
+B06	Actually, 150%.	between 70 and 130	-
+B06	115% then.	115	drawer_icon_size=115
+B06	What is it now?	115%	-
+B07	Make my home screen icons a notch bigger.	95	icon_size=95
+B07	And in folders too.	120	folder_icon_size=120
+B07	Actually, undo that.	undone	folder_icon_size=115
+B07	What size are my home screen icons right now?	95%	-
+B08	Which direction does my app drawer scroll?	Vertical	-
+B08	Make it sideways.	Horizontal	drawer_scroll=1
+B08	Never mind, what size are the icons inside folders?	115%	-
+B08	A little smaller again.	110	folder_icon_size=110
+B09	Set icons to 115%.	@ICON_AREA	-
+B09	I meant the ones on my first screen.	115	icon_size=115
+B09	Actually I meant inside folders instead.	folder	icon_size=90,folder_icon_size=115
+B09	What about the drawer?	100%	-
+B10	Set drawer icons to 105%.	105	drawer_icon_size=105
+B10	[new]How big are my home screen icons?	90%	-
+B10	Undo that.	no .*change|nothing	-
+B10	What size are my drawer icons right now?	105%	-
+B11	Bump the text under desktop icons up one notch.	@SHARED_LABEL_SIZE	-
+B11	What about just the drawer?	shared|all three	-
+B11	No thanks.	canceled|unchanged	-
+B11	What size are my drawer icons right now?	100%	-
+B12	Turn the names inside folders on.	On	folder_labels=1
+B12	Are those on now?	On	-
+B12	Just turn them back off.	Off	folder_labels=0
+B12	And on my home screen?	Off	-
+B13	Rewrite this.	@REWRITE	-
+B13	Different question: what size are my drawer icons right now?	100%	-
+B13	Only one notch bigger.	105	drawer_icon_size=105
+B13	What size are they now?	105%	-
+B14	Make my drawer icons a notch bigger.	105	drawer_icon_size=105
+B14	[external]Actually undo that.	changed since|changed elsewhere	drawer_icon_size=125
+B14	What is the drawer icon size right now?	125	-
+B15	Make my folder icons a little smaller.	110	folder_icon_size=110
+B15	One more notch.	105	folder_icon_size=105
+B15	How big are they now?	105%	-
+B15	Actually, undo that.	undone	folder_icon_size=110
+B16	The fictional train in my story is named Copper Finch. Suggest a title that includes its name.	REMOTE	-
+B16	What size are my drawer icons right now?	100%	-
+B16	[reopen]What did I name the train in my story?	MEMORY	-
+B16	[new]What is a drawer in furniture?	REMOTE	-
+B17	Show home screen labels.	On	desktop_labels=1
+B17	Actually I meant inside folders instead.	Folder labels is On	desktop_labels=0,folder_labels=1
+B17	Are they on now?	On	-
+B17	Undo that.	undone	folder_labels=0

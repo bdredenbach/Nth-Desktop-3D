@@ -95,7 +95,7 @@ enum NotaClarification {
     }
 
     static boolean cancel(String words) {
-        return words.matches("cancel(?: that)?|never ?mind|forget (?:it|that)|no thanks|stop");
+        return words.matches("cancel(?: that)?|never ?mind|forget (?:it|that)|no thanks|stop|leave it alone");
     }
 
     static boolean stillUnclear(String words) {

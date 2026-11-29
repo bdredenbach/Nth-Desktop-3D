@@ -26,6 +26,13 @@ public final class Nota096Smoke extends Trial093Support {
         try{storage();engine();welcomeStarters();clarification();ui();autoScroll();studioPolish();new WeatherSmoke(test,activity,output).run();}finally{main(()->{call(activity,"closePanel");saved.edit().putString("document",original).apply();store.preferences.edit().putBoolean("cloud_ai",cloud).putString("nota_draft",draft).apply();activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);});restore();}
     }
     private void storage()throws Exception{
+        NotaConversation memory=new NotaConversation("");
+        memory.append("I called my cat Willow.",LiveAnswer.plain("OK","On this device"),false);
+        memory.append("I never said the cat was named Acorn.",LiveAnswer.plain("OK","On this device"),false);
+        check(memory.current().recalledName("What did I call my cat?").contains("Willow"),"Quoted a negated naming statement");
+        check(memory.current().recalledName("What did I call my dog?")==null,"Recalled a different subject");
+        memory.newChat();
+        check(memory.current().recalledName("What did I name my cat?")==null,"Recalled a name from another chat");
         NotaConversation saved=new NotaConversation("");String first=saved.current().id;
         saved.append("Explain a rainbow.",LiveAnswer.plain("Sunlight bends in water droplets.","AI answer"),true);
         saved.append("turn off tilt",LiveAnswer.plain("Tilt off.","On this device"),false);
@@ -89,6 +96,43 @@ public final class Nota096Smoke extends Trial093Support {
             }
         }
         main(() -> call(activity, "closePanel"));
+    }
+    public void multiTurn(boolean novice) throws Exception {
+        snapshot();
+        SharedPreferences transcripts=activity.getSharedPreferences("nota_conversations",0);
+        String saved=transcripts.getString("document",null);
+        String draft=store.preferences.getString("nota_draft",null);
+        File folder=output==null?new File(activity.getExternalFilesDir(null),"verification"):new File(output);
+        folder.mkdirs();
+        List<String> rows=new ArrayList<>();
+        List<String> misses=new ArrayList<>();
+        try(java.io.BufferedReader input=new java.io.BufferedReader(new java.io.InputStreamReader(
+                test.getContext().getAssets().open("nota-multiturn.tsv"),java.nio.charset.StandardCharsets.UTF_8));
+            java.io.BufferedWriter log=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new FileOutputStream(
+                new File(folder,novice?"novice-turns.jsonl":"intermediate-turns.jsonl")),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;
+            while((line=input.readLine())!=null){
+                if(line.isEmpty()||line.startsWith("#"))continue;
+                if(line.startsWith("N")==novice)rows.add(line);
+            }
+            check(!rows.isEmpty(),"No multi-turn cases found");
+            NotaThreadChecks checks=new NotaThreadChecks(activity,new NotaThreadChecks.Driver(){
+                public void main(Runnable task){Nota096Smoke.this.main(task);}
+                public void pump(){/* The instrumentation thread and Android main looper run independently. */}
+                public void record(JSONObject row)throws Exception{
+                    log.write(row.toString());log.newLine();
+                    if(!row.getString("error").isEmpty()&&misses.size()<5)misses.add(row.toString());
+                }
+            },false);
+            int failed=checks.run(rows,"",false)+checks.run(rows,"",true);
+            check(failed==0,failed+" multi-turn misses. "+misses);
+        }finally{
+            restore();
+            main(()->{
+                transcripts.edit().putString("document",saved).apply();
+                store.preferences.edit().putString("nota_draft",draft).apply();
+            });
+        }
     }
     /** Replays the same questions through the native composer with consent off and on. */
     public void offlineBarrage() throws Exception {

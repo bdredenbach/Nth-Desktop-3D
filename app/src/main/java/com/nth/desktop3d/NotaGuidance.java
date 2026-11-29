@@ -189,7 +189,10 @@ enum NotaGuidance {
     }
 
     Choice choice(String normalized) {
-        String answer=normalized.replaceFirst("^(?:i mean |i meant |its |maybe |i think (?:its )?)","")
+        String answer=normalized.replaceFirst("^(?:only |just )?(?:the ones |the icons )?(?:in|from) (?:that|the) (?:big |full |long )?(?:app )?list$","the full list")
+            .replaceFirst("^(?:just|only) (?:the )?(?:app list|app drawer)$","the full list")
+            .replaceFirst("^not the whole app just the (?:picture|icon)$","just the picture")
+            .replaceFirst("^(?:i mean |i meant |its |maybe |i think (?:its )?)","")
             .replaceFirst("(?: please| i think)$","");
         String ordinal=answer.replaceFirst("^(?:the |option |number )","").replaceFirst(" (?:one|option)$","");
         String[] positions={"1|first|1st","2|second|2nd","3|third|3rd","4|fourth|4th"};

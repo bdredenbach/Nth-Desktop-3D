@@ -135,6 +135,31 @@ final class SettingsModel {
             restore.apply();layout.run();store.save();changed.apply(true);
         };
     }
+    private Runnable identifiedUndo;
+    private String undoIdentity;
+    String undoToken(){
+        if(undo==null){identifiedUndo=null;undoIdentity=null;return "";}
+        if(identifiedUndo!=undo){identifiedUndo=undo;undoIdentity=java.util.UUID.randomUUID().toString();}
+        return undoIdentity;
+    }
+    String correctArea(NotaTurnFocus original,String id,int value){
+        Spec next=specs.get(id),previous=specs.get(original.id);
+        boolean sameKind=original.icons() && NotaTurnFocus.iconId(id)
+                || original.labels() && id.matches("desktop_labels|drawer_labels|folder_labels");
+        if(!sameKind || id.equals(original.id) || !original.canUndo(this)
+                || value<next.min || value>next.max)return null;
+        int old=value(id);
+        android.content.SharedPreferences.Editor edit=store.preferences.edit();
+        if(previous.toggle)edit.putBoolean(previous.id,original.before==1).putBoolean(id,value==1);
+        else edit.putInt(previous.id,original.before).putInt(id,value);
+        edit.apply();
+        // Undo only the corrected request. The mistaken area is already restored.
+        undo=old==value?null:()->{next.put.accept(old);changed.apply(next.rebuild);};
+        changed.apply(previous.rebuild||next.rebuild);
+        String unit=original.icons()?"%":"";
+        return lastChange=previous.title+" is back to "+previous.value()+unit+". "+next.title+" is "+next.value()+unit+".";
+    }
+
     String set(String id,int value){Spec s=specs.get(id);if(s==null)return "That setting is not available.";if(value<s.min||value>s.max)return s.title+" must be between "+s.min+" and "+s.max+".";
         int old=s.get.getAsInt();int previousRows=store.preferences.getInt("grid_rows",0);if(old==value&&!(id.equals("grid_row_dp")&&previousRows!=0))return s.title+" is already "+s.value()+".";
         Runnable layout=layoutUndo();Runnable before=()->{s.put.accept(old);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",previousRows).apply();layout.run();store.save();changed.apply(true);};if(gesture&&gestureUndo==null)gestureUndo=before;s.put.accept(value);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",0).apply();store.save();if(gesture&&s.rebuild)pendingRebuild=true;changed.apply(s.rebuild&&!gesture);undo=gesture?gestureUndo:before;lastChange=s.title+" set to "+s.value()+".";return lastChange;
