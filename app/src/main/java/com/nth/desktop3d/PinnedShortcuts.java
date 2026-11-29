@@ -61,7 +61,7 @@ final class PinnedShortcuts {
                 store.page=existing==null?page:pageOf(existing);store.save();changed.accept(item.id);
                 activity.toast(existing==null?"Shortcut added to Desktop "+(store.page+1):"Shortcut updated on Desktop "+(store.page+1));confirmation.dismiss();
             }catch(RuntimeException error){activity.toast("The shortcut could not be added. Set Nth Desktop 3D as your default Home app and try again.");}
-        }));confirmation.show();return true;
+        }));Ui.themeDialog(confirmation);return true;
     }
     void destroy(){if(confirmation!=null)confirmation.dismiss();}
     private void clearIntent(){activity.setIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));}

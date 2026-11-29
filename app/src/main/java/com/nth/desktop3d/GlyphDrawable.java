@@ -17,7 +17,11 @@ final class GlyphDrawable extends Drawable {
         switch(name){
             case "more":for(int i=0;i<3;i++)c.drawCircle(12,6+i*6,.7f,p);break;
             case "compose":c.drawLine(6,18,6,6,p);c.drawLine(6,18,18,18,p);c.drawLine(10,14,19,5,p);c.drawLine(17,5,19,7,p);break;
+            case "trash":
+                c.drawLine(4,7,20,7,p);c.drawRoundRect(9,4,15,7,1,1,p);
+                c.drawRoundRect(6,7,18,21,2,2,p);c.drawLine(10,10,10,17,p);c.drawLine(14,10,14,17,p);break;
             case "close":c.drawLine(7,7,17,17,p);c.drawLine(17,7,7,17,p);break;
+            case "down":Path down=new Path();down.moveTo(6,9);down.lineTo(12,15);down.lineTo(18,9);c.drawPath(down,p);break;
             case "left":case "right":float x=name.equals("left")?14:10;float mid=name.equals("left")?9:15;Path a=new Path();a.moveTo(x,6);a.lineTo(mid,12);a.lineTo(x,18);c.drawPath(a,p);break;
             case "search":c.drawCircle(10.5f,10.5f,6,p);c.drawLine(15,15,20,20,p);break;
             case "grid":for(int i=0;i<4;i++)c.drawRoundRect(4+(i%2)*9,4+(i/2)*9,10+(i%2)*9,10+(i/2)*9,1.5f,1.5f,p);break;

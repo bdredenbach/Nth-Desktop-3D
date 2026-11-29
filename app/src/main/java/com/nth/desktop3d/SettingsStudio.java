@@ -434,6 +434,7 @@ final class SettingsStudio extends LinearLayout {
             words=NotaClarification.words(text);
         }
         NotaClarification pending=newTopic?null:chat.clarification();
+        if (LiveQuestionPolicy.words(text).equals("help with my android")) { clarify(NotaClarification.ANDROID_HELP);return; }
         if(pending!=null && NotaClarification.cancel(words)){reply("Canceled.");return;}
         if(pending==NotaClarification.NEWS && words.matches("[\\p{L}][\\p{L} .,'’&-]{0,60}")
                 && !words.matches("^(?:what|how|when|where|why|who|can|could|please|make|set|open|turn|explain|tell|write|summarize)\\b.*")){
@@ -602,18 +603,75 @@ final class SettingsStudio extends LinearLayout {
         });
     }
     private void showChatMenu(){
-        String[] choices={"New conversation","Recent conversations","Command examples","Undo last setting change","Cloud questions settings","Delete this conversation","Launcher settings"};
-        Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Nth Nota AI").setItems(choices,(d,which)->{switch(which){case 0:chat.newChat();syncChat();break;case 1:chat.recent();break;case 2:showExamples();break;case 3:pause();chat.begin("Undo last setting change");reply(model.undo());preview.refresh();break;case 4:showPage("search");break;case 5:chat.delete();break;case 6:showPage("root");break;default:break;}}).setNegativeButton("Close",null).create());
+        SceneMenu menu=new SceneMenu(getContext(),"Nth Nota AI",null);
+        menu.action("New conversation",()->{chat.newChat();syncChat();});
+        menu.action("Recent conversations",chat::recent);
+        menu.action("Command examples",this::showExamples);
+        menu.action("Undo last setting change",()->{pause();chat.begin("Undo last setting change");reply(model.undo());preview.refresh();});
+        menu.action("Cloud questions settings",()->showPage("search"));
+        menu.action("Delete this conversation",chat::delete);
+        menu.show();
     }
     private void openSource(String url){if(!LiveAnswer.safeLink(url))return;try{getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(android.content.ActivityNotFoundException|SecurityException unavailable){android.widget.Toast.makeText(getContext(),"A browser is unavailable.",android.widget.Toast.LENGTH_SHORT).show();}}
     void restored(){showPage("backup");}
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);int desired=Ui.dp(getContext(),getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE?96:172);LayoutParams p=(LayoutParams)preview.getLayoutParams();if(p.height!=desired){p.height=desired;preview.setLayoutParams(p);}}
     private SettingsCommands.Command explicitCommand(String input){String value=input.toLowerCase(Locale.ROOT).trim().replaceAll("[.!?]+$","");for(String[] page:PAGES)if(value.equals("open "+page[1].toLowerCase(Locale.ROOT)+" settings"))return new SettingsCommands.Command(null,null,page[0]);for(SettingsModel.Spec spec:model.specs.values()){String prefix="set "+spec.title.toLowerCase(Locale.ROOT)+" to ";if(!value.startsWith(prefix))continue;String target=value.substring(prefix.length());if(spec.toggle&&(target.equals("on")||target.equals("off")))return new SettingsCommands.Command(spec.id,target.equals("on")?1:0,null);if(spec.options!=null){for(int i=0;i<spec.options.length;i++)if(target.equals(spec.options[i].toLowerCase(Locale.ROOT)))return new SettingsCommands.Command(spec.id,i,null);return null;}try{return new SettingsCommands.Command(spec.id,Integer.parseInt(target),null);}catch(NumberFormatException e){return null;}}return null;}
-    private void showExamples(){LinearLayout list=Ui.column(getContext());android.widget.ScrollView sc=new android.widget.ScrollView(getContext());sc.addView(list);LinearLayout surface=Ui.column(getContext());surface.setPadding(Ui.dp(getContext(),12),Ui.dp(getContext(),12),Ui.dp(getContext(),12),Ui.dp(getContext(),16));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(getContext()).create();dialog.setView(surface,0,0,0,0);LinearLayout heading=Ui.row(getContext());heading.addView(Ui.text(getContext(),"Command examples",20,Ui.TEXT),new LayoutParams(0,-2,1));heading.addView(Ui.icon(getContext(),"close","Close command examples",dialog::dismiss),new LayoutParams(Ui.dp(getContext(),46),Ui.dp(getContext(),46)));surface.addView(heading);surface.addView(sc,new LayoutParams(-1,0,1));
-        java.util.function.Consumer<String> add=example->{Button b=Ui.quiet(getContext(),example,()->{if(question!=null){question.setText(example);question.setSelection(example.length());question.requestFocus();}dialog.dismiss();});b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);list.addView(b,new LayoutParams(-1,-2));};
-        for(String[] page:PAGES)if(!page[0].equals("nota"))add.accept("open "+page[1]+" settings");
-        for(SettingsModel.Spec spec:model.specs.values()){list.addView(Ui.text(getContext(),spec.title,15,Ui.ACCENT));if(spec.id.startsWith("gesture_")){add.accept("open gesture settings");continue;}if(spec.toggle){add.accept("set "+spec.title+" to on");add.accept("set "+spec.title+" to off");}else if(spec.options!=null){for(String option:spec.options)add.accept("set "+spec.title+" to "+option);}else{add.accept("set "+spec.title+" to "+spec.min);add.accept("set "+spec.title+" to "+spec.max);}}
-        for(String command:new String[]{"add desktop","remove this desktop","undo","open Calculator","What causes a rainbow?","Help me write a thank-you message.","Explain that in a simpler way.","What are the latest technology headlines?"})add.accept(command);if(getContext() instanceof MainActivity)((MainActivity)getContext()).presentAreaMenu(dialog,surface,"Command examples");else Ui.themeDialog(dialog);
+    private void showExamples(){
+        SceneMenu menu=new SceneMenu(getContext(),"Command examples",null);
+        menu.action("Launcher settings",()->showPage("root"));
+        exampleGroup(menu,"Home screen",list->exampleRows(menu,list,
+            "Help with my home screen","What size are my drawer icons right now?","Only one notch bigger.","Undo that.",
+            "open Home screen settings","add desktop","remove this desktop","open Calculator"));
+        exampleGroup(menu,"Android and device",list->exampleRows(menu,list,
+            "Help with my Android","How much room is left on this phone?","Which app is using the most space?",
+            "Open storage settings","What’s my battery percentage?","Am I plugged in and charging?",
+            "Is Battery Saver turned on right now?","What Android version am I on?","What model is this phone?",
+            "How do I take a scrolling screenshot?","How do I change my default browser on Android?"));
+        exampleGroup(menu,"Writing and planning",list->exampleRows(menu,list,
+            "What causes a rainbow?","Help me write a warm thank-you message.","Help me plan a relaxed, productive day.",
+            "Explain that in a simpler way."));
+        exampleGroup(menu,"Web and weather",list->exampleRows(menu,list,
+            "What are the latest technology headlines?","What is the latest Android version available today?",
+            "What's the weather in Buffalo?"));
+        exampleGroup(menu,"Launcher setting commands",list->{
+            for(String[] page:PAGES)if(!page[0].equals("nota"))exampleRows(menu,list,"open "+page[1]+" settings");
+            for(SettingsModel.Spec spec:model.specs.values()){
+                list.addView(Ui.text(getContext(),spec.title,15,Ui.accent(getContext())));
+                if(spec.id.startsWith("gesture_"))exampleRows(menu,list,"open gesture settings");
+                else if(spec.toggle)exampleRows(menu,list,"set "+spec.title+" to on","set "+spec.title+" to off");
+                else if(spec.options!=null)for(String option:spec.options)exampleRows(menu,list,"set "+spec.title+" to "+option);
+                else exampleRows(menu,list,"set "+spec.title+" to "+spec.min,"set "+spec.title+" to "+spec.max);
+            }
+        });
+        menu.show();
+    }
+    private void exampleGroup(SceneMenu menu,String title,java.util.function.Consumer<LinearLayout> populate){
+        Context c=getContext();
+        LinearLayout group=Ui.column(c);
+        group.setPaddingRelative(Ui.dp(c,12),0,0,0);
+        group.setVisibility(GONE);
+        Button toggle=Ui.quiet(c,title,null);
+        toggle.setContentDescription(title);toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        setGroupArrow(toggle,false);
+        toggle.setOnClickListener(v->{
+            boolean expand=group.getVisibility()!=VISIBLE;
+            if(expand && group.getChildCount()==0)populate.accept(group);
+            group.setVisibility(expand?VISIBLE:GONE);setGroupArrow(toggle,expand);
+            if(android.os.Build.VERSION.SDK_INT>=30)toggle.setStateDescription(expand?"Expanded":"Collapsed");
+        });
+        menu.rows.addView(toggle,new LayoutParams(-1,-2));menu.rows.addView(group,new LayoutParams(-1,-2));
+    }
+    private void setGroupArrow(Button button,boolean expanded){
+        GlyphDrawable arrow=new GlyphDrawable(expanded?"down":"right",Ui.accent(getContext()));
+        int size=Ui.dp(getContext(),20);arrow.setBounds(0,0,size,size);
+        button.setCompoundDrawablesRelative(null,null,arrow,null);
+    }
+    private void exampleRows(SceneMenu menu,LinearLayout group,String... examples){
+        for(String example:examples){
+            Button button=Ui.quiet(getContext(),example,()->{menu.dialog.dismiss();if(chat!=null)chat.draft(example);});
+            button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            group.addView(button,new LayoutParams(-1,-2));
+        }
     }
     private void gestureTargets(SettingsModel.Spec spec,boolean shortcuts){navigation.setVisibility(VISIBLE);scroll.setVisibility(VISIBLE);preview.setVisibility(VISIBLE);host.area(spec.page);parent=spec.page;current="choice:"+spec.id;search.setVisibility(VISIBLE);preview.page("gestures");clear();title.setText(spec.title+" · "+(shortcuts?"Shortcuts":"Apps"));if(shortcuts){java.util.List<LauncherStore.Item> items=new ArrayList<>();for(java.util.List<LauncherStore.Item> page:model.store.pages)for(LauncherStore.Item item:page){items.add(item);if(item.folder())items.addAll(item.children);}if(items.isEmpty())paragraph("Add a shortcut to a desktop first.");for(LauncherStore.Item item:items)row(item.label,item.folder()?"Open saved folder":"Open saved shortcut",()->{model.store.preferences.edit().putString(spec.id+"_target",item.id).apply();model.set(spec.id,17);choice(spec);});}else for(AppCatalog.Entry app:catalog.entries)row(app.label,"Launch app",()->{model.store.preferences.edit().putString(spec.id+"_target",app.key).apply();model.set(spec.id,16);choice(spec);});row("Launcher actions","Choose a built-in action",()->choice(spec));}
 }

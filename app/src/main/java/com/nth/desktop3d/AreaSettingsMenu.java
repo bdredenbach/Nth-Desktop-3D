@@ -5,7 +5,6 @@ import android.content.Context;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 
 /** Contextual shortcuts into the shared settings registry; labels always wrap. */
 final class AreaSettingsMenu {
@@ -51,18 +50,9 @@ final class AreaSettingsMenu {
         return spec.page.equals(area);
     }
     AlertDialog show(){
-        LinearLayout list=Ui.column(context);ScrollView scroll=new ScrollView(context);scroll.addView(list);
-        LinearLayout surface=Ui.column(context);surface.setPadding(Ui.dp(context,12),Ui.dp(context,12),Ui.dp(context,12),Ui.dp(context,16));
-        AlertDialog dialog=new AlertDialog.Builder(context).create();
-        dialog.setView(surface,0,0,0,0);
-        LinearLayout heading=Ui.row(context);
-        Ui.addPanelTitle(heading,title(area)+" settings",()->{
-            dialog.dismiss();
-            host.page("nota");
-        });
-        heading.addView(Ui.icon(context,"close","Close "+title(area)+" settings",dialog::dismiss),new LinearLayout.LayoutParams(Ui.dp(context,46),Ui.dp(context,46)));
-        surface.addView(heading);
-        surface.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        SceneMenu menu=new SceneMenu(context,title(area)+" settings",()->host.page("nota"));
+        LinearLayout list=menu.rows;
+        AlertDialog dialog=menu.dialog;
         if(area.equals("root"))for(String[] page:SettingsStudio.PAGES)add(list,dialog,page[1],page[2],()->host.page(page[0]));
         else{
             if(host.canSelectApps())add(list,dialog,"Select apps","Choose multiple apps",()->host.action("select_apps"));
@@ -80,7 +70,7 @@ final class AreaSettingsMenu {
             if(area.equals("about")||area.equals("controls"))add(list,dialog,"Setup & permissions","Default Home and optional Android access",host::setup);
             add(list,dialog,"All settings","Browse launcher settings",()->host.page("root"));
         }
-        if(context instanceof MainActivity)((MainActivity)context).presentAreaMenu(dialog,surface,title(area)+" settings");else Ui.themeDialog(dialog);return dialog;
+        return menu.show();
     }
     private void add(LinearLayout list,AlertDialog dialog,String label,String detail,Runnable action){Button button=Ui.quiet(context,label+"\n"+detail,()->{dialog.dismiss();action.run();});button.setContentDescription(label);button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);list.addView(button,new LinearLayout.LayoutParams(-1,-2));}
 }
