@@ -49,6 +49,8 @@ public final class NotaThreadChecks {
                         return response;
                     }
                     JSONObject req=new JSONObject(body);String q=req.optString("question");
+                    if(q.contains("recent review"))return new JSONObject().put("text","In this fixture, the Pixel 10 lasted 12 hours browsing.")
+                        .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("url","https://example.org/test-review"))).toString();
                     if(q.contains("latest Android version"))return new JSONObject().put("text","Android 17 is the current stable release in this test fixture.")
                         .put("searched",true).put("sources",new JSONArray().put(new JSONObject().put("url","https://developer.android.com/about/versions"))).toString();
                     String text=q.contains("train")?(q.startsWith("What did") && !req.optString("messages").contains("Copper Finch")?"I do not have that name.":"Copper Finch"):"A drawer is a sliding storage box.";
@@ -88,9 +90,10 @@ public final class NotaThreadChecks {
             SharedPreferences saved=activity.getSharedPreferences("nota_conversations",0);
             NotaConversation.Chat c=new NotaConversation(saved.getString("document","")).current();
             NotaConversation.Turn last=c.turns.get(c.turns.size()-1);
-            String answer=last.answer.text,want=cells[2],problem="";
+            String answer=last.answer.text,want=cells[2],problem="",observed="";
             boolean release=want.equals("ANDROID_RELEASE");
-            boolean remote=release||want.equals("REMOTE")||want.equals("MEMORY");
+            boolean review=want.equals("ANDROID_REVIEW");
+            boolean remote=release||review||want.equals("REMOTE")||want.equals("MEMORY");
             if(!remote && (last.answer.searchFallback || answer.equals(NotaOfflineHelp.offlineLimit(question))))
                 problem+="fallback instead of a launcher answer; ";
             if(!last.question.equals(question))problem+="wrong transcript; ";
@@ -118,6 +121,7 @@ public final class NotaThreadChecks {
                     if(question.contains("single sentence")&&answer.trim().split("[.!?]\\s+").length!=1)problem+="missed one-sentence request; ";
                 }
                 if(question.contains("title that includes its name")&&!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing requested title name; ";
+                if(review && (!LiveQuestionPolicy.hasBatteryTestConditions(answer) || last.answer.sources.isEmpty()))problem+="missing measured review; ";
                 if(release && (!answer.matches("(?is).*Android\\s+[0-9]+.*") || last.answer.sources.isEmpty()))problem+="missing sourced Android release; ";
                 if(last.cloud&&!last.answer.searchFallback){
                     expectedHistory.add(question);expectedHistory.add(answer);
@@ -126,7 +130,7 @@ public final class NotaThreadChecks {
             }else if(want.equals("MEMORY")){if(!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing offline recall; ";}
             else if(remote){if(!answer.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(offline|cloud questions).*"))problem+="expected offline limit; ";}
             else if(want.startsWith("DEVICE_")){
-                String observed=DeviceAnswerOracle.expected(activity,want);
+                observed=DeviceAnswerOracle.expected(activity,want);
                 if(!DeviceAnswerOracle.matches(want,answer,observed))problem+="Android reports "+observed+"; ";
             }
             else if(want.startsWith("@")){if(c.clarification==null||!c.clarification.name().equals(want.substring(1)))problem+="wrong clarification; ";}
@@ -134,9 +138,11 @@ public final class NotaThreadChecks {
             Map<String,Integer> actual=new LinkedHashMap<>();driver.main(()->{for(String key:KEYS)actual.put(key,studio.model.value(key));});
             for(String key:KEYS)if(!expected.get(key).equals(actual.get(key)))problem+=key+" expected "+expected.get(key)+" got "+actual.get(key)+"; ";
             if(!problem.isEmpty())failures++;
-            driver.record(new JSONObject().put("case",cells[0]).put("turn",++turn).put("online",online).put("question",question).put("answer",answer)
+            JSONArray sources=new JSONArray();
+            for(LiveAnswer.Source source:last.answer.sources)sources.put(source.url);
+            driver.record(new JSONObject().put("sources",sources).put("case",cells[0]).put("turn",++turn).put("online",online).put("question",question).put("answer",answer)
                 .put("cloudPosts",posts-beforePosts).put("endpoint",endpoint).put("provider",provider)
-                .put("elapsedMs",(System.nanoTime()-started)/1_000_000L).put("error",problem).put("expected",want));
+                .put("elapsedMs",(System.nanoTime()-started)/1_000_000L).put("error",problem).put("expected",want).put("androidValue",observed));
             previous=cells[0];
         }
         return failures;

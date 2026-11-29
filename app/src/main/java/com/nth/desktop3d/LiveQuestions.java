@@ -40,29 +40,36 @@ final class LiveQuestions {
             } catch (CancellationException canceled) { throw canceled; }
               catch (Exception unavailable) { check(allowed); }
         }
+        boolean release = LiveQuestionPolicy.latestAndroidRelease(question);
+        boolean measuredReview = LiveQuestionPolicy.measuredBatteryReview(question);
+        boolean search = alwaysSearch || release || measuredReview;
         JSONObject capabilities=null;
         try{capabilities=new JSONObject(transport.get(CAPABILITIES));}catch(CancellationException canceled){throw canceled;}catch(Exception olderGateway){check(allowed);}
-        if(capabilities!=null&&capabilities.optInt("chatVersion")==1){
-            progress.accept(alwaysSearch?"Looking for sources":"Thinking · checking whether web sources would help");
-            JSONObject payload=new JSONObject().put("question",question).put("messages",history).put("mode",alwaysSearch?"search":"auto").put("timezone",clock.getZone().getId()).put("consentAccepted",true);
+        if((capabilities!=null&&capabilities.optInt("chatVersion")==1) || (capabilities==null && release)){
+            progress.accept(search?"Looking for sources":"Thinking · checking whether web sources would help");
+            JSONObject payload=new JSONObject().put("question",question).put("messages",history).put("mode",search?"search":"auto").put("timezone",clock.getZone().getId()).put("consentAccepted",true);
             if(LiveQuestionPolicy.settings(question,settings))payload.put("launcherContext",LiveQuestionPolicy.limit(settings,11000));
             JSONObject response=new JSONObject(transport.post(CHAT,payload.toString()));check(allowed);
             LiveAnswer answer=readChat(response);
-            if (LiveQuestionPolicy.measuredBatteryReview(question) &&
-                    (answer.searchFallback || answer.sources.isEmpty() || !LiveQuestionPolicy.hasBatteryDuration(answer.text))) {
+            if (release && (answer.searchFallback || answer.sources.isEmpty() || !answer.text.matches("(?is).*\\bAndroid\\s+[0-9]+.*"))) {
+                return LiveAnswer.unavailable("I couldn’t verify the latest stable Android release from a current source. To see which update your phone can install, open Android Settings → System → Software updates.", now(), answer.sources);
+            }
+            if (measuredReview &&
+                    (answer.searchFallback || answer.sources.isEmpty() || !LiveQuestionPolicy.hasBatteryTestConditions(answer.text))) {
                 progress.accept("Checking for a measured result in a review");
-                payload.put("mode","search").put("question",question+" Find a published review with a measured runtime in hours or minutes. Name the publication and test conditions. If there is no measured result, say so.");
+                payload.put("mode","search").put("question",question+" Find the exact phone model in an original review’s battery test, such as continuous web browsing, video playback or gaming. Report the measured hours and minutes together with the workload or display setting and cite the original review. If unavailable, say so.");
                 try {
                     check(allowed);
                     LiveAnswer second=readChat(new JSONObject(transport.post(CHAT,payload.toString())));
                     check(allowed);
-                    if(!second.searchFallback && !second.sources.isEmpty() && LiveQuestionPolicy.hasBatteryDuration(second.text))return second;
+                    if(!second.searchFallback && !second.sources.isEmpty() && LiveQuestionPolicy.hasBatteryTestConditions(second.text))return second;
                     if(!second.sources.isEmpty())answer=second;
                 } catch(CancellationException canceled){throw canceled;}catch(Exception retryFailed){check(allowed);}
                 return LiveAnswer.unavailable("I couldn’t verify a measured battery runtime in a published review. Look for the hours or minutes, the test workload and the phone model before comparing results.",now(),answer.sources);
             }
             return answer;
         }
+        if (release) return LiveAnswer.unavailable("This service could not check the latest Android release. Android Settings → System → Software updates shows updates offered for this device.", now(), Collections.emptyList());
         // Existing deployments remain useful while the optional chat/search gateway is being installed.
         if(LiveQuestionPolicy.nextGame(question))return LiveAnswer.unavailable("I couldn’t verify the next game. Check the team’s schedule or include the league and full team name.",now(),Collections.emptyList());
         if(alwaysSearch||LiveQuestionPolicy.current(question)&&!LiveQuestionPolicy.conversationalRequest(question)){

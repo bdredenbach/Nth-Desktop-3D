@@ -38,3 +38,17 @@ D12	How much storage is free on this device?	DEVICE_SPACE	-
 D12	[new]What size are my drawer icons right now?	100%	-
 D12	Only one notch bigger.	105	drawer_icon_size=105
 D12	Undo that.	undone	drawer_icon_size=100
+H01	How much room is left on this phone?	DEVICE_SPACE	-
+H01	What takes up the most room?	(can.t|cannot).*see.*Storage	-
+H01	Can you clear it for me?	(haven.t|didn.t|cannot|can.t).*clear.*[Ss]torage	-
+H02	My battery was almost empty when I woke up. Why?	(can.t|cannot).*see.*Battery usage	-
+H02	What percent is it at now?	DEVICE_BATTERY	-
+H02	Am I plugged in and charging?	DEVICE_CHARGING	-
+H03	Is Spotify allowed to use my microphone?	(can.t|cannot).*see.*Permissions	-
+H03	Where do I revoke it?	Permissions.*(don.t allow|deny)	-
+H04	How much do I have left?	(battery.*storage|storage.*battery)	-
+H04	Storage, please.	DEVICE_SPACE	-
+H04	[new]How much do I have left?	(battery.*storage|storage.*battery)	-
+H04	Battery, please.	DEVICE_BATTERY	-
+H05	How long did the Pixel 10 battery last in a recent review?	ANDROID_REVIEW	-
+H05	What's my own battery level?	DEVICE_BATTERY	-

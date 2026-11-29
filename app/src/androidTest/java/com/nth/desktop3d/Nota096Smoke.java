@@ -135,6 +135,7 @@ public final class Nota096Smoke extends Trial093Support {
             },false);
             int failed=checks.run(rows,"",false)+checks.run(rows,"",true);
             check(failed==0,failed+" multi-turn misses. "+misses);
+            if (novice == null) checkAndroidSettingsHandoff();
         }finally{
             restore();
             main(()->{
@@ -142,6 +143,22 @@ public final class Nota096Smoke extends Trial093Support {
                 store.preferences.edit().putBoolean("cloud_ai",consent).putString("nota_draft",draft).apply();
             });
         }
+    }
+    private void checkAndroidSettingsHandoff() throws Exception {
+        main(()->chat().newChat());
+        send("How much free space is on my phone?");
+        android.app.UiAutomation ui=test.getUiAutomation();
+        android.view.accessibility.AccessibilityEvent opened=ui.executeAndWaitForEvent(
+            ()->send("Open it."),
+            event->event.getEventType()==android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && "com.android.settings".contentEquals(event.getPackageName()==null?"":event.getPackageName()),
+            15000);
+        opened.recycle();
+        try (android.os.ParcelFileDescriptor back=ui.executeShellCommand("input keyevent KEYCODE_BACK");
+             java.io.InputStream result=new android.os.ParcelFileDescriptor.AutoCloseInputStream(back)) {
+            while(result.read()!=-1) { /* Wait for Android to finish the Back command. */ }
+        }
+        await(()->activity.hasWindowFocus(),"Returning from Android Storage did not restore the launcher");
     }
     /** Replays the same questions through the native composer with consent off and on. */
     public void offlineBarrage() throws Exception {
@@ -174,7 +191,9 @@ public final class Nota096Smoke extends Trial093Support {
                         check(current.turns.size()==1,"Unexpected history for "+question);
                         LiveAnswer answer=current.turns.get(0).answer;
                         boolean matched=remote ? (LiveQuestionPolicy.measuredBatteryReview(question)
-                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : answer.text.equals(fixture))
+                            ? answer.searchFallback&&answer.text.contains("measured battery runtime") : LiveQuestionPolicy.latestAndroidRelease(question)
+                                ? answer.searchFallback && answer.text.contains("verify the latest stable Android release")
+                                : answer.text.equals(fixture))
                             : java.util.regex.Pattern.compile(fields[2],java.util.regex.Pattern.CASE_INSENSITIVE|java.util.regex.Pattern.DOTALL)
                                 .matcher(answer.text).find();
                         check(matched && (fake.gets>before)==remote,"Wrong route or answer (cloud "+on+") for "+question+": "+answer.text);
