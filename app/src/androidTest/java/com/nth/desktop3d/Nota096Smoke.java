@@ -150,6 +150,18 @@ public final class Nota096Smoke extends Trial093Support {
         }
     }
 
+    public void intermediateBarrage() throws Exception {
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
+                test.getContext().getAssets().open("nota-intermediate.tsv"),java.nio.charset.StandardCharsets.UTF_8))){
+            List<String> rows=new ArrayList<>();
+            String line;while((line=reader.readLine())!=null)rows.add(line);
+            for(boolean online:new boolean[]{false,true})main(()->{
+                try{new NotaActionChecks(activity).intermediateRequests(online,rows);}
+                catch(Exception error){throw new IllegalStateException(error);}
+            });
+        }
+    }
+
     public void noviceBarrage() throws Exception {
         snapshot();
         try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(

@@ -40,6 +40,14 @@ final class NotaChatView extends LinearLayout {
     JSONArray context(){return conversations.current().context();}
     NotaClarification clarification(){return conversations.current().clarification;}
     String lastToggle(){return conversations.current().lastToggle;}
+    NotaScopedSetting unscopedIconRequest(){
+        java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
+        for(int i=turns.size()-1;i>=0;i--){
+            NotaScopedSetting request=NotaScopedSetting.parse(NotaClarification.words(turns.get(i).question));
+            if(request!=null && request.area==null && request.setting.equals("icons"))return request;
+        }
+        return null;
+    }
     String lastOfflineAnswer() {
         java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
         if(turns.isEmpty())return null;

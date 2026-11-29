@@ -1,0 +1,38 @@
+# query | changed setting | expected value | answer contains
+Make my drawer icons a notch bigger, but leave Home alone.|drawer_icon_size|105|105
+Shrink the icons inside folders by one step.|folder_icon_size|110|110
+Bump the text under desktop icons up one notch.|label_size|13|13
+What size are my drawer icons right now?|-||100%
+What size are the icons inside folders?|-||115%
+How big are my home screen icons?|-||90%
+Set the icons inside folders to 110%.|folder_icon_size|110|110
+Make drawer icons 115% and leave my folders alone.|drawer_icon_size|115|115
+Set my home screen icons to 95%.|icon_size|95|95
+Can I make drawer icons bigger?|-||3D settings → App drawer
+What would happen if I hid the labels in the drawer?|-||Hiding names leaves
+Set icons to 110%.|-||Which icons
+Make it a notch bigger.|-||What would help
+Hide the names in my app drawer, keep my home screen as it is.|drawer_labels|0|Off
+Turn the names under the apps in my folders back on.|folder_labels|1|On
+Which direction does my app drawer scroll?|-||Vertical
+Make my drawer scroll sideways, leave the home screen alone.|drawer_scroll|1|Horizontal
+Set the drawer icons to 200%.|-||between 70 and 130
+Make drawer icons 110% and folder icons 90%.|-||Which single change
+Don't make my drawer icons bigger.|-||unchanged
+How do I make my home screen icons bigger?|-||3D settings → Home screen
+Open an app called Bigger Icons.|-||“bigger icons”
+Could you nudge the icons in my app drawer up a little?|drawer_icon_size|105|105
+Inside folders, what size are my icons set to?|-||115%
+Leave my home screen alone and make the icons in my drawer smaller.|drawer_icon_size|95|95
+Are names turned on inside my folders?|-||Off
+Does my drawer go sideways at the moment?|-||Vertical
+Switch my app drawer back to up and down.|drawer_scroll|0|Vertical
+Set my drawer icons to 110% but don't change the desktop.|drawer_icon_size|110|110
+Show the names under my folder icons on the desktop.|-||both apps and folders
+Set the drawer icons to 115% but leave the drawer unchanged.|-||Which single change
+Don't shrink the icons inside folders.|-||unchanged
+How do I make the text under desktop icons bigger?|-||Label text size
+Open the app named Bigger Icons.|-||“bigger icons”
+Set drawer icons to 110 sp.|-||percentage
+Set home label size to 15%.|-||uses sp
+Set folder icons to 5%.|-||between 70 and 130

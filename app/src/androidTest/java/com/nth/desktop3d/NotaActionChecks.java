@@ -193,6 +193,59 @@ public final class NotaActionChecks {
         }
     }
 
+    public void intermediateRequests(boolean online,java.util.List<String> rows) throws Exception {
+        String[] ids={"icon_size","drawer_icon_size","folder_icon_size","label_size","desktop_labels","drawer_labels","folder_labels","drawer_scroll"};
+        int[] seed={90,100,115,12,0,1,0,0}, old=new int[ids.length];
+        for(int i=0;i<ids.length;i++)old[i]=model.value(ids[i]);
+        int consent=model.value("cloud_ai"),subgrid=model.value("grid_subgrid");
+        boolean enabled=crystal.feedEnabled(),edge=crystal.feedEdgeSwipe();int provider=crystal.feedProvider();
+        SharedPreferences prefs=activity.getSharedPreferences("nota_conversations",0);
+        String saved=prefs.getString("document",null);
+        try {
+            model.set("cloud_ai",online?1:0);
+            for(String row:rows){
+                if(row.isEmpty()||row.startsWith("#"))continue;
+                String[] fields=row.split("\\|",-1);
+                for(int i=0;i<ids.length;i++)if(model.value(ids[i])!=seed[i])model.set(ids[i],seed[i]);
+                fresh(fields[0]);checkPage("nota");says(fields[3]);
+                for(int i=0;i<ids.length;i++){
+                    int expected=ids[i].equals(fields[1])?Integer.parseInt(fields[2]):seed[i];
+                    check(model.value(ids[i])==expected,"wrong saved value for "+ids[i]);
+                }
+            }
+            fresh("Set icons to 110%.");pending("ICON_AREA");send("not sure");pending("ICON_AREA");
+            openChat();choose("Inside folders");check(model.value("folder_icon_size")==110&&model.value("icon_size")==90,"lost requested amount or area after reopening");
+            send("undo that");check(model.value("folder_icon_size")==115,"undo missed original folder size");
+            fresh("Set icons to 125%.");send("Never mind");check(chat.clarification()==null&&model.value("folder_icon_size")==115,"cancel applied a size");
+            fresh("Set icons to 125%.");send("Open Google Discover settings");checkPage("feed");
+            fresh("Show the names under my folder icons on the desktop.");choose("Turn on desktop labels");
+            check(model.value("desktop_labels")==1&&model.value("folder_labels")==0,"wrong scope after consent");
+            model.set("drawer_icon_size",130);fresh("Make my drawer icons a notch bigger.");says("already");check(model.value("drawer_icon_size")==130,"exceeded upper limit");
+            model.set("folder_icon_size",70);fresh("Shrink the icons inside folders by one step.");says("already");check(model.value("folder_icon_size")==70,"exceeded lower limit");
+            fresh("Let me see what's in my backup before I replace anything.");checkPage("backup");
+            check(field(activity,"restoreConfirmation").get(activity)==null,"preview request started a restore");
+            fresh("Could I put this folder down with my favorites?");says("empty space");
+            int sort=model.value("folder_sort");fresh("I want to alphabetize what's inside a folder, just this one.");says("Sort apps");check(model.value("folder_sort")==sort,"changed the global sort");
+            crystal.setFeedAccess(false,2,false);
+            fresh("Which way do I swipe for Google Discover?");says("first desktop");check(feed(false,2,false),"a question changed the feed");
+            int attempt=attempts();fresh("Open Discover just this once, leave my swipe alone.");
+            check(attempts()>attempt&&feed(false,2,false),"one-time open changed swipe settings or never attempted Discover");
+            int pages=model.store.pageCount();fresh("Show me where I can add another page without adding it yet.");checkPanel("Manage desktops");check(model.store.pageCount()==pages,"added a page during preview");
+            model.set("grid_subgrid",0);fresh("Can I put a widget between grid lines?");says("currently Off");check(model.value("grid_subgrid")==0,"enabled subgrid from a question");
+            int columns=model.value("grid_columns"),gridRows=model.value("grid_rows");
+            fresh("Let me see the home grid before I change it.");checkPage("home");
+            AlertDialog grid=(AlertDialog)field(studio,"gridDialog").get(studio);
+            check(grid!=null&&grid.isShowing(),"missing grid preview");grid.dismiss();
+            check(model.value("grid_columns")==columns&&model.value("grid_rows")==gridRows,"preview changed the grid");
+            check(requests.get()==0,"sent a launcher request to the cloud");
+        }finally{
+            closePanel();
+            for(int i=0;i<ids.length;i++)model.set(ids[i],old[i]);
+            model.set("grid_subgrid",subgrid);model.set("cloud_ai",consent);crystal.setFeedAccess(enabled,provider,edge);
+            prefs.edit().putString("document",saved).apply();
+        }
+    }
+
     private void chooseWelcome() {
         View button=find(chat,"Help with my home screen");
         check(button!=null,"missing welcome action");button.performClick();

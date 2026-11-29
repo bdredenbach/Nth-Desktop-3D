@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [workspace, polish, core, settings, widgets, crystal, interaction, anchors, realism, folders, presets, cards, placement, packs, drawer, adaptive, live, nota, nota_offline, nota_novice]
+        suite: [workspace, polish, core, settings, widgets, crystal, interaction, anchors, realism, folders, presets, cards, placement, packs, drawer, adaptive, live, nota, nota_offline, nota_novice, nota_intermediate]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -89,7 +89,7 @@ jobs:
           emulator-build: 12414864
           # Exercise optical-card screenshots on Android 11 after API 35 software-GPU disconnects.
           # Settings/recreation stays on Android 14; other suites cover Android 15.
-          api-level: ${{ (matrix.suite == 'crystal' || matrix.suite == 'interaction' || matrix.suite == 'anchors' || matrix.suite == 'realism' || matrix.suite == 'folders' || matrix.suite == 'presets' || matrix.suite == 'cards' || matrix.suite == 'placement' || matrix.suite == 'packs' || matrix.suite == 'drawer' || matrix.suite == 'adaptive' || matrix.suite == 'live' || matrix.suite == 'nota' || matrix.suite == 'nota_offline' || matrix.suite == 'nota_novice') && 30 || matrix.suite == 'settings' && 34 || 35 }}
+          api-level: ${{ (matrix.suite == 'crystal' || matrix.suite == 'interaction' || matrix.suite == 'anchors' || matrix.suite == 'realism' || matrix.suite == 'folders' || matrix.suite == 'presets' || matrix.suite == 'cards' || matrix.suite == 'placement' || matrix.suite == 'packs' || matrix.suite == 'drawer' || matrix.suite == 'adaptive' || matrix.suite == 'live' || matrix.suite == 'nota' || matrix.suite == 'nota_offline' || matrix.suite == 'nota_novice' || matrix.suite == 'nota_intermediate') && 30 || matrix.suite == 'settings' && 34 || 35 }}
           target: default
           arch: x86_64
           profile: pixel_7
@@ -97,7 +97,7 @@ jobs:
           force-avd-creation: true
           ram-size: 2048M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -wipe-data
+          emulator-options: -skin 540x1200 -dpi-device 210 -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -wipe-data
           script: NTH_PREBUILT_SMOKE=1 sh tools/android-smoke.sh ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()

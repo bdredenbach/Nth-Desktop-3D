@@ -3,7 +3,7 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_offline|nota_novice|nota_intermediate|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
@@ -39,9 +39,9 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     adb install -r -t app/build/outputs/apk/debug/app-debug.apk || exit $?
     nth_phase="$nth_suite"
     nth_timeout=8m
-    if [ "$nth_suite" = full ]; then nth_phase=""; nth_timeout=14m; fi
+    if [ "$nth_suite" = full ]; then nth_timeout=14m; fi
     # Run the same test component against the debug target. Keep Gradle and UTP out of the running AVD.
-    timeout "$nth_timeout" adb shell am instrument -w -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
+    timeout "$nth_timeout" adb shell am instrument -w -r -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
     cat "$nth_output/instrumentation.log"
     if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
