@@ -477,6 +477,7 @@ public final class Nota096Smoke extends Trial093Support {
         SharedPreferences prefs=activity.getSharedPreferences("nota_conversations",0);
         NotaConversation.Chat previous=new NotaConversation(prefs.getString("document","")).current();
         main(()->chat().newChat());
+        send("What Android version am I on?");
         String current=new NotaConversation(prefs.getString("document","")).current().id;
         main(()->chat().draft("Keep this draft"));
         click("Conversation menu");
@@ -490,7 +491,7 @@ public final class Nota096Smoke extends Trial093Support {
         capture("120-nota-command-examples");
         systemClick("Is Battery Saver turned on right now?");
         check("Is Battery Saver turned on right now?".contentEquals(chat().question.getText()),"Device example did not fill the composer");
-        check(new NotaConversation(prefs.getString("document","")).current().turns.isEmpty(),"Device example sent itself");
+        check(new NotaConversation(prefs.getString("document","")).current().turns.size()==1,"Device example sent itself");
         main(()->chat().draft("Keep this draft"));
         click("Recent chats");
         capture("120-nota-history");
@@ -499,14 +500,17 @@ public final class Nota096Smoke extends Trial093Support {
         check(new NotaConversation(prefs.getString("document","")).chats.stream().anyMatch(c->previous.id.equals(c.id)),"Cancel removed the chat");
         clickHistoryTrash(previous.id);
         systemClick("Delete");
+        await(()->new NotaConversation(prefs.getString("document","")).chats.stream().noneMatch(c->previous.id.equals(c.id)),
+                "Confirmed history deletion did not remove its saved ID");
         NotaConversation remaining=new NotaConversation(prefs.getString("document",""));
         check(remaining.chats.stream().noneMatch(c->previous.id.equals(c.id)) && current.equals(remaining.current().id)
                 && "Keep this draft".contentEquals(chat().question.getText()),"Deleting an older conversation changed the active chat or draft");
         clickHistoryTrash(current);
         systemClick("Delete");
-        check(!current.equals(new NotaConversation(prefs.getString("document","")).current().id) && chat().question.length()==0,
+        await(()->!current.equals(new NotaConversation(prefs.getString("document","")).current().id) && chat().question.length()==0,
                 "Deleting the selected chat did not restore a valid chat");
         main(()->((AlertDialog)field(activity,"areaMenu")).dismiss());
+        await(()->field(activity,"areaMenu")==null,"Recent conversations did not close");
     }
 
     private void clickHistoryTrash(String id) {
@@ -533,7 +537,7 @@ public final class Nota096Smoke extends Trial093Support {
         main(()->((ScrollView)find(v->"nota-transcript".equals(v.getTag()))).fullScroll(View.FOCUS_DOWN));capture("097-nota-code-table");
         helpAndHistory();
         main(()->chat().draft("A draft for the previous conversation."));click("New conversation");check(chat().context().length()==0&&chat().question.length()==0,"Header new chat kept the prior draft or context");
-        click("Conversation menu");systemClick("Command examples");systemClick("Launcher settings");check(((SettingsStudio)field(activity,"settingsStudio")).page().equals("root"),"Chat menu cannot return to launcher settings");check(desktop.isShown(),"Returning to Settings left the desktop hidden");
+        click("Conversation menu");systemClick("Command examples");systemClick("Launcher settings");await(()->((SettingsStudio)field(activity,"settingsStudio")).page().equals("root"),"Chat menu cannot return to launcher settings");check(desktop.isShown(),"Returning to Settings left the desktop hidden");
     }
 
 }

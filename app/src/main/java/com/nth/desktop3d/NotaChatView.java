@@ -95,6 +95,10 @@ final class NotaChatView extends LinearLayout {
     private void historyRows(SceneMenu menu){
         menu.rows.removeAllViews();
         Context c=getContext();
+        if(conversations.chats.size()==1 && conversations.current().turns.isEmpty()){
+            TextView empty=Ui.text(c,"No saved conversations yet.",14,Ui.MUTED);
+            Ui.pad(empty,12);menu.rows.addView(empty);return;
+        }
         for(NotaConversation.Chat saved:conversations.chats){
             boolean selected=saved==conversations.current();
             String title=saved.title();

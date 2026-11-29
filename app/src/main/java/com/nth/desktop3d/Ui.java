@@ -59,7 +59,7 @@ final class Ui {
         Button b=new Button(c);b.setText(s);b.setTextSize(14);b.setTextColor(TEXT);b.setAllCaps(false);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         b.setMinHeight(dp(c,48));b.setMinimumHeight(dp(c,48));b.setMinWidth(0);b.setMinimumWidth(0);b.setStateListAnimator(null);b.setSingleLine(false);b.setEllipsize(null);
         b.setBackground(touch(c,satin(c,0xB52D5268,0xC016273E,14),14));
-        b.setPadding(dp(c,16),dp(c,8),dp(c,16),dp(c,8));b.setOnClickListener(v->action.run());return b;
+        b.setPadding(dp(c,16),dp(c,8),dp(c,16),dp(c,8));if(action!=null)b.setOnClickListener(v->action.run());return b;
     }
     static void addPanelTitle(LinearLayout heading,String title,Runnable askNota){
         Context c=heading.getContext();

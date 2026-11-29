@@ -49,7 +49,12 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     nth_timeout=8m
     if [ "$nth_suite" = full ]; then nth_timeout=14m; fi
     # Run the same test component against the debug target. Keep Gradle and UTP out of the running AVD.
-    timeout "$nth_timeout" adb shell am instrument -w -r -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
+    set -- -e phase "$nth_phase"
+    if [ "$nth_suite" = nota ]; then
+        # Keep UI evidence accessible even on images with restricted shared storage.
+        set -- "$@" -e additionalTestOutputDir /data/user/0/com.nth.desktop3d/files/nota-ui-captures
+    fi
+    timeout "$nth_timeout" adb shell am instrument -w -r "$@" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
     cat "$nth_output/instrumentation.log"
     if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
@@ -58,6 +63,10 @@ for nth_directory in app/build/reports/androidTests app/build/outputs/androidTes
     if [ -d "$nth_directory" ]; then cp -R "$nth_directory" "$nth_output/"; fi
 done
 mkdir -p "$nth_output/screenshots"
+if [ "$nth_suite" = nota ]; then
+    adb exec-out run-as com.nth.desktop3d tar -C files/nota-ui-captures -cf - . |
+        tar -C "$nth_output/screenshots" -xf - || true
+fi
 timeout 15s adb pull /sdcard/Android/data/com.nth.desktop3d/files/verification "$nth_output/screenshots" 2>/dev/null || true
 timeout 15s adb pull /sdcard/Android/media/com.nth.desktop3d/additional_test_output "$nth_output/screenshots" 2>/dev/null || true
 if [ "$nth_smoke_status" -ne 0 ]; then timeout 10s adb exec-out screencap -p > "$nth_output/screenshots/timeout-or-failure.png" || true; fi
