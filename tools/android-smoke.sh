@@ -59,6 +59,20 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     cat "$nth_output/instrumentation.log"
     if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
 fi
+# Exercise the launcher without any usable network on the disposable device-help AVD.
+if [ "$nth_suite" = nota_device ] && [ "$nth_smoke_status" -eq 0 ]; then
+    adb shell cmd connectivity airplane-mode enable && adb shell svc wifi disable && adb shell svc data disable || exit 1
+    for nth_phase in nota_disconnected nota_restart; do
+        adb shell am force-stop com.nth.desktop3d || exit 1
+        nth_phase_log="$nth_output/$nth_phase.log"
+        if ! timeout 4m adb shell am instrument -w -r -e phase "$nth_phase" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_phase_log" 2>&1 ||
+            ! grep -Fq 'OK (' "$nth_phase_log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_phase_log"; then
+            cat "$nth_phase_log"
+            nth_smoke_status=1
+            break
+        fi
+    done
+fi
 for nth_directory in app/build/reports/androidTests app/build/outputs/androidTest-results app/build/outputs/connected_android_test_additional_output; do
     if [ -d "$nth_directory" ]; then cp -R "$nth_directory" "$nth_output/"; fi
 done

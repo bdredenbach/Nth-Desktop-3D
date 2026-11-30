@@ -165,7 +165,7 @@ final class SettingsStudio extends LinearLayout {
             case HOME_SIZE: enlarge("icon_size"); break;
             case TEXT_SIZE: enlarge("label_size"); break;
             case LIST_SIZE: enlarge("drawer_icon_size"); break;
-            case PHONE_TEXT: reply("Open your phone’s Android Settings and search for “font size” or “display size.” Use the preview to choose a comfortable size."); break;
+            case PHONE_TEXT: focusReply("In Android Settings, search for “Display size and text.” Adjust Display size to enlarge items across apps, or Font size for text. You can also ask me to open display settings.",new NotaTurnFocus(NotaDeviceHelp.DISPLAY.id())); break;
             case FAVORITES: guidedToggle("dock_content",1,"The favorite-app row is already on. In 3D settings → Dock → Manage dock spaces, choose a space to see or change what it holds."); break;
             case CLOCK: guidedToggle("show_dock",1,"The Start and clock row is already enabled. Close the current panel to see it on the desktop."); break;
             case NAVIGATION: reply("The Back, Home, and recent-apps buttons belong to Android. Open Android Settings and search for “navigation.” Choose button navigation if you prefer visible buttons."); break;
@@ -423,6 +423,23 @@ final class SettingsStudio extends LinearLayout {
         else{chat.finish(saved,false);syncChat();}
     }
 
+    private boolean notificationHelp(String text, NotaClarification pending) {
+        String q=LiveQuestionPolicy.words(text);
+        if(q.matches("(?:(?:my |the )?notifications (?:have stopped|stopped|are missing|are silent)|why are (?:my |the )?notifications silent|i (?:stopped getting|am missing) notifications)")){
+            clarify(NotaClarification.NOTIFICATIONS, "Is this happening for one app or for every app? For silent alerts, also check your notification volume and Do Not Disturb.");
+        } else if(pending==NotaClarification.NOTIFICATIONS && q.matches("(?:(?:only|just) )?(?:for |in |from )?(?:one|a single) app")){
+            clarify(NotaClarification.NOTIFICATION_APP);
+        } else if(pending==NotaClarification.NOTIFICATIONS && q.matches("(?:(?:for|in|from) )?(?:all (?:my )?apps|every app)|everywhere")){
+            reply("Check notification volume and Do Not Disturb in Quick Settings. In Android Settings → Notifications, check App notifications for disabled apps.");
+        } else if(pending==NotaClarification.NOTIFICATION_SETTINGS && q.matches("open (?:it|that|settings|those settings|(?:app )?notification settings)")){
+            reply(NotaNotifications.open(getContext(),catalog,chat.lastQuestion()));
+        } else if(pending==NotaClarification.NOTIFICATION_APP && NotaNotifications.isName(text,catalog)){
+            String name=NotaNotifications.name(text);
+            clarify(NotaClarification.NOTIFICATION_SETTINGS,"For "+name+", open Android Settings → Apps → "+name+" → Notifications. Check Allow notifications and whether the affected category is silent or turned off. I can’t read or change those settings here.");
+        } else return false;
+        return true;
+    }
+
     private void ask(String input){
         String text=input.trim();if(text.isEmpty()||chat==null||chat.busy())return;
         org.json.JSONArray history=chat.context();boolean searchAlways=chat.alwaysSearch();cloud.cancel();chat.begin(text);syncChat();
@@ -459,6 +476,7 @@ final class SettingsStudio extends LinearLayout {
             focusReply(device.text, new NotaTurnFocus(device.topic.id()));
             return;
         }
+        if(notificationHelp(text, pending))return;
         if(!newTopic && threadReply(words,pending))return;
         if(pending!=null && pending.guide!=null){
             NotaGuidance.Choice choice=pending.guide.choice(description);
@@ -623,7 +641,7 @@ final class SettingsStudio extends LinearLayout {
             "Help with my home screen","What size are my drawer icons right now?","Only one notch bigger.","Undo that.",
             "open Home screen settings","add desktop","remove this desktop","open Calculator"));
         exampleGroup(menu,"Android and device",list->exampleRows(menu,list,
-            "Help with my Android","How much room is left on this phone?","Which app is using the most space?",
+            "Help with my Android","My notifications stopped","Open display settings","How much room is left on this phone?","Which app is using the most space?",
             "Open storage settings","What’s my battery percentage?","Am I plugged in and charging?",
             "Is Battery Saver turned on right now?","What Android version am I on?","What model is this phone?",
             "How do I take a scrolling screenshot?","How do I change my default browser on Android?"));
