@@ -106,6 +106,10 @@ public final class Nota096Smoke extends Trial093Support {
     }
 
     private void runConversations(String asset, String logName, Boolean novice) throws Exception {
+        runConversations(asset,logName,novice,false);
+    }
+
+    private void runConversations(String asset, String logName, Boolean novice, boolean disconnected) throws Exception {
         snapshot();
         SharedPreferences transcripts=activity.getSharedPreferences("nota_conversations",0);
         String saved=transcripts.getString("document",null);
@@ -122,20 +126,22 @@ public final class Nota096Smoke extends Trial093Support {
             String line;
             while((line=input.readLine())!=null){
                 if(line.isEmpty()||line.startsWith("#"))continue;
-                if(novice==null || line.startsWith("N")==novice)rows.add(line);
+                if((novice==null || line.startsWith("N")==novice) && (!disconnected || line.startsWith("A")))rows.add(line);
             }
             check(!rows.isEmpty(),"No multi-turn cases found");
             NotaThreadChecks checks=new NotaThreadChecks(activity,new NotaThreadChecks.Driver(){
                 public void main(Runnable task){Nota096Smoke.this.main(task);}
                 public void pump(){/* The instrumentation thread and Android main looper run independently. */}
                 public void record(JSONObject row)throws Exception{
+                    row.put("networkDisconnected",disconnected).put("build",activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName)
+                        .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT);
                     log.write(row.toString());log.newLine();
                     if(!row.getString("error").isEmpty()&&misses.size()<5)misses.add(row.toString());
                 }
             },false);
             int failed=checks.run(rows,"",false)+checks.run(rows,"",true);
             check(failed==0,failed+" multi-turn misses. "+misses);
-            if (novice == null) checkAndroidSettingsHandoff();
+            if (novice == null && !disconnected) {checkAndroidSettingsHandoff();checkNotificationShortcut();}
         }finally{
             restore();
             main(()->{
@@ -172,6 +178,101 @@ public final class Nota096Smoke extends Trial093Support {
         }
         await(()->activity.hasWindowFocus(),"Returning from Android Storage did not restore the launcher");
     }
+    private void checkNotificationShortcut() throws Exception {
+        main(()->chat().newChat());
+        send("My notifications stopped");
+        send("Only for one app");
+        send("Shortcut fixture");
+        await(()->((AppCatalog)field(field(activity,"settingsStudio"),"catalog")).entries.stream()
+            .anyMatch(e->"Shortcut fixture".equals(e.label)),"Fixture missing from launcher catalog");
+        AtomicReference<Intent> opened=new AtomicReference<>();
+        Instrumentation.ActivityMonitor monitor=new Instrumentation.ActivityMonitor(){
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent){
+                if(!android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(intent.getAction()))return null;
+                opened.set(intent);return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null);
+            }
+        };
+        test.addMonitor(monitor);
+        try{
+            click("Open notification settings");
+            check(opened.get()!=null && "com.nth.desktop3d.widgetfixture".equals(opened.get()
+                .getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE)),"Notification shortcut targeted the wrong app");
+        }finally{test.removeMonitor(monitor);}
+    }
+
+    private NotaConversation savedChats(){
+        return new NotaConversation(activity.getSharedPreferences("nota_conversations",0).getString("document",""));
+    }
+
+    public void disconnectedHelp() throws Exception {
+        android.app.UiAutomation ui=test.getUiAutomation();
+        ui.adoptShellPermissionIdentity(android.Manifest.permission.ACCESS_NETWORK_STATE);
+        try{
+            android.net.ConnectivityManager network=activity.getSystemService(android.net.ConnectivityManager.class);
+            await(()->network.getActiveNetwork()==null,"Emulator still has an active network");
+        }finally{ui.dropShellPermissionIdentity();}
+        runConversations("nota-device.tsv","disconnected-help-turns",null,true);
+        main(()->{
+            activity.getSharedPreferences("nota_conversations",0).edit().clear().apply();
+            model.set("cloud_ai",1);
+            call(activity,"showSettings","nota");
+        });
+        send("Why do leaves change color in autumn?");
+        await(()->!chat().busy(),"Offline network request hung");
+        check(savedChats().current().turns.get(0).answer.searchFallback &&
+            find(v->"nota-web-search".equals(v.getTag()))!=null,"Offline cloud failure had no recovery path");
+        String retained=savedChats().current().id;
+        main(()->chat().newChat());
+        send("What Android version am I on?");
+        String removed=savedChats().current().id;
+        click("Recent chats");
+        clickHistoryTrash(removed);
+        systemClick("Delete");
+        await(()->savedChats().current().turns.isEmpty() && field(activity,"areaMenu")==null,"Active delete did not return to empty chat");
+        SharedPreferences marker=activity.getSharedPreferences("nota_restart_check",0);
+        check(marker.edit().putString("keep",retained).putString("remove",removed).putString("active",savedChats().current().id).commit(),
+            "Unable to save restart expectations");
+    }
+
+    public void checkRestartAfterDelete(){
+        main(()->call(activity,"showSettings","nota"));
+        SharedPreferences marker=activity.getSharedPreferences("nota_restart_check",0);
+        NotaConversation saved=savedChats();
+        check(saved.chats.size()==2 && saved.current().id.equals(marker.getString("active",null)) &&
+            saved.current().turns.isEmpty() && chat().question.length()==0,"Cold start did not restore the empty chat");
+        check(saved.chats.stream().anyMatch(c->c.id.equals(marker.getString("keep",null)) && c.turns.size()==1)
+            && saved.chats.stream().noneMatch(c->c.id.equals(marker.getString("remove",null))),"Cold start changed the wrong conversation");
+    }
+
+    private void cloudFailureRecovery() throws Exception {
+        main(()->{chat().newChat();model.set("cloud_ai",1);model.set("drawer_icon_size",100);chat().syncCloud();});
+        Fake fake=new Fake();
+        inject((SettingsStudio)field(activity,"settingsStudio"),fake);
+        send("Make drawer icons bigger");
+        check(model.value("drawer_icon_size")==105,"Initial launcher change did not apply once");
+        send("Explain double rainbows.");
+        await(()->!chat().busy(),"First online reply timed out");
+        String originalHistory=chat().context().toString();
+        check(chat().context().length()==2,"Missing successful cloud turn");
+        fake.rateLimited=true;
+        String follow="Describe that in a single sentence.";
+        send(follow);
+        await(()->!chat().busy(),"Rate-limited reply hung");
+        check(chat().context().toString().equals(originalHistory) && find(v->"nota-web-search".equals(v.getTag()))!=null,
+            "Failure lost history or recovery controls");
+        main(()->{
+            View response=(View)chat().suggestions.getParent();
+            View edit=find(response,v->"Edit question without sending".contentEquals(java.util.Objects.toString(v.getContentDescription(),"")));
+            check(edit!=null && edit.performClick() && follow.contentEquals(chat().question.getText()),"Edit lost the failed question");
+        });
+        fake.rateLimited=false;
+        int before=fake.posts;
+        main(()->chat().send.performClick());
+        await(()->!chat().busy(),"Retry hung");
+        check(fake.posts==before+1 && new JSONObject(fake.payload).getJSONArray("messages").toString().equals(originalHistory)
+            && chat().context().length()==4 && model.value("drawer_icon_size")==105,"Retry lost context or repeated a launcher action");
+    }
+
     /** Replays the same questions through the native composer with consent off and on. */
     public void offlineBarrage() throws Exception {
         snapshot();
@@ -509,8 +610,7 @@ public final class Nota096Smoke extends Trial093Support {
         systemClick("Delete");
         await(()->!current.equals(new NotaConversation(prefs.getString("document","")).current().id) && chat().question.length()==0,
                 "Deleting the selected chat did not restore a valid chat");
-        main(()->((AlertDialog)field(activity,"areaMenu")).dismiss());
-        await(()->field(activity,"areaMenu")==null,"Recent conversations did not close");
+        await(()->field(activity,"areaMenu")==null && savedChats().current().turns.isEmpty(),"Active deletion did not return to an empty chat");
     }
 
     private void clickHistoryTrash(String id) {
@@ -536,6 +636,7 @@ public final class Nota096Smoke extends Trial093Support {
         main(()->{chat().question.setText("");ScrollView transcript=(ScrollView)find(v->"nota-transcript".equals(v.getTag()));transcript.scrollTo(0,0);});SystemClock.sleep(1500);capture("097-nota-formatted");
         main(()->((ScrollView)find(v->"nota-transcript".equals(v.getTag()))).fullScroll(View.FOCUS_DOWN));capture("097-nota-code-table");
         helpAndHistory();
+        cloudFailureRecovery();
         main(()->chat().draft("A draft for the previous conversation."));click("New conversation");check(chat().context().length()==0&&chat().question.length()==0,"Header new chat kept the prior draft or context");
         click("Conversation menu");systemClick("Command examples");systemClick("Launcher settings");await(()->((SettingsStudio)field(activity,"settingsStudio")).page().equals("root"),"Chat menu cannot return to launcher settings");check(desktop.isShown(),"Returning to Settings left the desktop hidden");
     }

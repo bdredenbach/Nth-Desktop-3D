@@ -53,6 +53,10 @@ final class NotaChatView extends LinearLayout {
         }
         return null;
     }
+    String lastQuestion() {
+        java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
+        return turns.isEmpty()?"":turns.get(turns.size()-1).question;
+    }
     String lastOfflineAnswer() {
         java.util.List<NotaConversation.Turn> turns=conversations.current().turns;
         if(turns.isEmpty())return null;
@@ -129,7 +133,10 @@ final class NotaChatView extends LinearLayout {
                 if(selected)host.stop();
                 conversations.delete(saved.id);persist();
                 if(selected){question.setText("");renderSavedChat();status();}
-                if(history!=null && history.dialog.isShowing())historyRows(history);
+                if(history!=null && history.dialog.isShowing()){
+                    if(selected)history.dialog.dismiss();
+                    else historyRows(history);
+                }
             }).create());
     }
     private TextView label(String text,int size,int color){return NotaReplyView.text(getContext(),text,size,color);}

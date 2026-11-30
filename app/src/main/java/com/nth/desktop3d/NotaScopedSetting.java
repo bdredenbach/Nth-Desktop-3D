@@ -28,6 +28,7 @@ final class NotaScopedSetting {
             .replace("full app list","drawer").replace("folders","folder").replaceAll("\\b(?:my|the) ","")
             .replaceAll("(names|words|text|labels) under (?:apps|icons) (?:in|on) ", "$1 in ")
             .replaceAll("(names|words|text|labels) under (home|drawer|folder) icons","$2 $1")
+            .replaceAll("\\bapp (names|labels)\\b", "$1")
             .replaceAll("\\s+"," ").trim();
     }
     static String scope(String words){

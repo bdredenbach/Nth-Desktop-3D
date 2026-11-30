@@ -49,8 +49,8 @@ final class NotaConversation {
             if(!chat.id.equals(id))continue;
             it.remove();
             if(chat==current){
-                current=chats.isEmpty()?null:chats.get(0);
-                if(current==null)newChat();
+                current=null;
+                newChat();
             }
             return;
         }

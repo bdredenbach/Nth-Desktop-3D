@@ -52,3 +52,17 @@ H04	[new]How much do I have left?	(battery.*storage|storage.*battery)	-
 H04	Battery, please.	DEVICE_BATTERY	-
 H05	How long did the Pixel 10 battery last in a recent review?	ANDROID_REVIEW	-
 H05	What's my own battery level?	DEVICE_BATTERY	-
+A01	Make everything bigger	@SMALL_ITEMS	-
+A01	Only in the app drawer	105	drawer_icon_size=105
+A01	Put it back	undone|restor	drawer_icon_size=100
+A02	Make everything bigger	@SMALL_ITEMS	-
+A02	In every app	Android Settings.*Display size	-
+A03	My notifications stopped	@NOTIFICATIONS	-
+A03	Only for one app	@NOTIFICATION_APP	-
+A03	[reopen]Shortcut fixture	Shortcut fixture.*Allow notifications.*silent	-
+A04	Show app names on my home screen	Desktop labels.*on	desktop_labels=1
+A04	Why are my notifications silent?	@NOTIFICATIONS	-
+A04	For every app	notification volume.*Do Not Disturb	-
+A05	My notifications stopped	@NOTIFICATIONS	-
+A05	Only for one app	@NOTIFICATION_APP	-
+A05	What Android version am I on?	DEVICE_VERSION	-

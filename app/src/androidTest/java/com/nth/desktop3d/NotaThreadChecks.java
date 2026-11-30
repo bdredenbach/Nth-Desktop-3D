@@ -78,6 +78,8 @@ public final class NotaThreadChecks {
                 if(fresh||reset)chat.newChat();
                 if(external)studio.model.set("drawer_icon_size",125);
             });
+            Map<String,Integer> beforeSettings=new LinkedHashMap<>();
+            driver.main(()->{for(String key:KEYS)beforeSettings.put(key,studio.model.value(key));});
             driver.pump();int before=gets,beforePosts=posts;
             endpoint="";provider="";
             long started=System.nanoTime();
@@ -142,7 +144,8 @@ public final class NotaThreadChecks {
             JSONArray sources=new JSONArray();
             for(LiveAnswer.Source source:last.answer.sources)sources.put(source.url);
             driver.record(new JSONObject().put("sources",sources).put("case",cells[0]).put("turn",++turn).put("online",online).put("question",question).put("answer",answer)
-                .put("cloudPosts",posts-beforePosts).put("endpoint",endpoint).put("provider",provider)
+                .put("settingsBefore",new JSONObject(beforeSettings)).put("settingsAfter",new JSONObject(actual))
+                .put("transport",live?"network":"fixture").put("workerReached", live && !provider.isEmpty()).put("cloudPosts",posts-beforePosts).put("endpoint",endpoint).put("provider",provider)
                 .put("elapsedMs",(System.nanoTime()-started)/1_000_000L).put("error",problem).put("expected",want).put("androidValue",observed));
             previous=cells[0];
         }

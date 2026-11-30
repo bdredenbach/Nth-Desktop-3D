@@ -19,6 +19,7 @@ enum NotaDeviceHelp {
     SAVER(Settings.ACTION_BATTERY_SAVER_SETTINGS),
     PERMISSION(Settings.ACTION_APPLICATION_SETTINGS),
     BLUETOOTH(Settings.ACTION_BLUETOOTH_SETTINGS),
+    DISPLAY(Settings.ACTION_DISPLAY_SETTINGS),
     PHONE(Settings.ACTION_DEVICE_INFO_SETTINGS);
 
     private final String settingsAction;
@@ -42,6 +43,7 @@ enum NotaDeviceHelp {
         String q = LiveQuestionPolicy.words(request).replaceFirst("^(?:please |can you tell me |could you tell me )", "");
         NotaDeviceHelp previous = focus == null ? null : fromFocus(focus.id);
         switch (q) {
+            case "open display settings": return DISPLAY.open(context);
             case "open storage settings": return STORAGE.open(context);
             case "open battery settings": return BATTERY.open(context);
             case "open battery saver settings": return SAVER.open(context);
