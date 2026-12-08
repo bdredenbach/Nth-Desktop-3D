@@ -13,6 +13,19 @@ final class FolderOrder {
         return Math.max(0,Math.min(NAMES.length-1,prefs.getInt("folder_sort",0)));
     }
 
+    static boolean move(LauncherStore.Item folder,LauncherStore.Item item,int target,SharedPreferences prefs){
+        List<LauncherStore.Item> order=new ArrayList<>(items(folder,prefs));
+        int from=order.indexOf(item);
+        if(from<0 || target<0 || target>=order.size())return false;
+        if(from==target)return true;
+        order.remove(from);
+        order.add(target,item);
+        folder.children.clear();
+        folder.children.addAll(order);
+        folder.folderSort=0;
+        return true;
+    }
+
     static List<LauncherStore.Item> items(LauncherStore.Item folder,SharedPreferences prefs){
         int order=folder.folderSort==-1?defaultOrder(prefs):folder.folderSort;
         if(order==0)return folder.children;

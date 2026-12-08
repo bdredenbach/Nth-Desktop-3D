@@ -302,16 +302,26 @@ final class DesktopView extends FrameLayout {
         freezeAutoGrid();for(java.util.List<LauncherStore.Item> page:store.pages)page.remove(item);store.pages.get(store.page).add(item);item.place(target);item.spans(target.w,target.h);item.x=item.y=-1;store.save();rebuild();host.pageChanged();if(created>=0)android.widget.Toast.makeText(getContext(),"Created Desktop "+(created+1)+" for "+item.label,android.widget.Toast.LENGTH_SHORT).show();return true;
     }
     boolean dropExternal(LauncherStore.Item item,float x,float y){
-        if(item.sized())return placeSized(item,x,y);
+        return dropExternal(item,x,y,null);
+    }
+    boolean dropExternal(LauncherStore.Item item,float x,float y,LauncherStore.Item owner){
+        if(owner!=null && !owner.children.contains(item))return false;
+        if(item.sized())return owner==null && placeSized(item,x,y);
         if(store.preferences.getBoolean("lock_layout",false))return false;
         freezeAutoGrid();
         if(!item.folder()){
             LauncherStore.Item folder=dropFolder(item,x,y);
+            if(owner!=null && folder!=null){
+                for(LauncherStore.Item child:folder.children)if(child.key.equals(item.key))return false;
+                if(!store.moveToFolder(item,folder))return false;
+                rebuild();return true;
+            }
             if(folder!=null){for(LauncherStore.Item child:folder.children)if(child.key.equals(item.key))return false;if(folder.children.size()>=1000)return false;folder.children.add(item.copy());for(java.util.List<LauncherStore.Item> page:store.pages)page.remove(item);store.save();rebuild();return true;}
-            for(LauncherStore.Item existing:store.pages.get(store.page))if(!existing.folder()&&existing.key.equals(item.key)){item=existing;break;}
+            if(owner==null)for(LauncherStore.Item existing:store.pages.get(store.page))if(!existing.folder()&&existing.key.equals(item.key)){item=existing;break;}
         }
         DesktopGrid.Cell target=externalTarget(item,x,y);if(target==null)return false;
         if(!store.pages.get(store.page).contains(item)&&store.pages.get(store.page).size()>=60)return false;
+        if(owner!=null)owner.children.remove(item);
         for(java.util.List<LauncherStore.Item> page:store.pages)page.remove(item);store.pages.get(store.page).add(item);item.place(target);item.x=item.y=-1;store.save();rebuild();return true;
     }
     private LauncherStore.Item dropFolder(LauncherStore.Item item,float x,float y){

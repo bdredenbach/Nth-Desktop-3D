@@ -23,6 +23,8 @@ final class BatchUninstall {
             pending.addAll(saved.getStringArrayList("uninstallQueue"));
     }
 
+    boolean active(){return !pending.isEmpty();}
+
     void save(Bundle out){
         if(!pending.isEmpty())out.putStringArrayList("uninstallQueue",new ArrayList<>(pending));
     }

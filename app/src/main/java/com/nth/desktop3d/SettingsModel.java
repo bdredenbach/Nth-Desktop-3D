@@ -55,6 +55,8 @@ final class SettingsModel {
         pref("drawer_columns","drawer","App drawer columns","Phone columns; landscape can fit two additional columns.",3,6,1,3,false);
         pref("drawer_icon_size","drawer","App drawer icon size","App icon size as a percentage.",70,130,5,100,false);
         bool("drawer_labels","drawer","App drawer labels","Show installed app names.",true,false);
+        for (DrawerSuggestions section : DrawerSuggestions.values())
+            bool(section.setting,"drawer",section.title,"Show in drawer search. "+section.description,false,false);
         bool("search_folders","search","Search folders","Include matching desktop folders in app searches.",true,false);
         bool("search_keyboard","search","Open search keyboard","Focus the app search field when the drawer opens.",false,false);
         bool("cloud_ai","search","Cloud questions for Nth Nota AI","Allow conversations and online questions. Your message and recent cloud conversation turns go to Nth Nota AI's service. Public sources or the configured search provider may receive search terms. Launcher questions can include current setting values. Notes and app lists are not attached. Local commands work offline.",false,false);
