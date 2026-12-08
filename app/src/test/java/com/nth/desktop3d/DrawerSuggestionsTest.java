@@ -14,6 +14,16 @@ public class DrawerSuggestionsTest {
         return app;
     }
 
+    @Test public void updatesReorderTheNewTabWithoutResettingLaunchHistory(){
+        AppCatalog.Entry old=app("old@0",1), fresh=app("fresh@0",5);
+        old.updated=6;
+        List<AppCatalog.Entry> apps=Arrays.asList(fresh,old);
+        Map<String,Long> history=new HashMap<>();
+        history.put("count:old@0:1",2L);
+        assertEquals(Arrays.asList(old,fresh),DrawerSuggestions.NEW.top(apps,history));
+        assertEquals(Arrays.asList(old),DrawerSuggestions.FREQUENT.top(apps,history));
+    }
+
     @Test public void ranksUsageAndInstallsIndependentlyForEachProfile(){
         AppCatalog.Entry personal=app("books@0",1), work=app("books@10",3), clock=app("clock@0",2);
         List<AppCatalog.Entry> apps=Arrays.asList(personal,work,clock,app("builtin:notes",99));

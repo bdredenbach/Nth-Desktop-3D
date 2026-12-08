@@ -105,6 +105,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private BatchUninstall batchUninstall;
     private AppsAdapter appsAdapter;
     private LinearLayout drawerSearchResults;private ScrollView drawerSearchScroll;private SwipeDismissGrid drawerGrid;
+    private DrawerSuggestionTabs drawerTabs;
     private String drawerResultQuery;private final List<Runnable> drawerLocalTargets=new ArrayList<>();private int drawerLocalCount;
     private float currentX,currentY;
     private FolderMotion folderMotion;private String physicalFolderId;
@@ -477,7 +478,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;if(randomizerDialog!=null){randomizerDialog.dismiss();randomizerDialog=null;}
         stopFolderMotion();
         batchApps=null;openFolder=null;
-        savePanel();if(sceneComposer!=null){sceneComposer.dispose();sceneComposer=null;}if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}setupGuide=null;areaButton=null;setPanelArea(null);if(desktopManager!=null){desktopManager.dispose();desktopManager=null;}if(nativeFeed!=null){nativeFeed.dispose();nativeFeed=null;}if(discover!=null)discover.close();if(cardsView!=null){cardsView.dispose();cardsView=null;}if(settingsStudio!=null){settingsStudio.dispose();settingsStudio=null;}menuGlass=null;lastGlassUpdate=0;onPanelClose=null;panelKind=0;appsAdapter=null;appSearch=null;drawerSearchResults=null;drawerSearchScroll=null;drawerGrid=null;drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
+        savePanel();if(sceneComposer!=null){sceneComposer.dispose();sceneComposer=null;}if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}setupGuide=null;areaButton=null;setPanelArea(null);if(desktopManager!=null){desktopManager.dispose();desktopManager=null;}if(nativeFeed!=null){nativeFeed.dispose();nativeFeed=null;}if(discover!=null)discover.close();if(cardsView!=null){cardsView.dispose();cardsView=null;}if(settingsStudio!=null){settingsStudio.dispose();settingsStudio=null;}menuGlass=null;lastGlassUpdate=0;onPanelClose=null;panelKind=0;appsAdapter=null;appSearch=null;drawerTabs=null;drawerSearchResults=null;drawerSearchScroll=null;drawerGrid=null;drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
         if(overlay!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(overlay.getWindowToken(),0);root.removeView(overlay);overlay=null;panel=null;}
         desktop.setModal(false);desktop.setAlpha(1);startButton.setSelected(false);restoreDesktopMotion();scene.requestRender();
     }
@@ -683,6 +684,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         p.setClipChildren(true);
         panelKind=1;
         appSearch=search;
+        drawerTabs=new DrawerSuggestionTabs(this,()->renderDrawerSearch(search.getText().toString()));
+        p.addView(drawerTabs,new LinearLayout.LayoutParams(-1,-2));
         SwipeDismissGrid grid=new SwipeDismissGrid(this,this::closePanel,store.preferences.getInt("drawer_scroll",0)==1);
         drawerGrid=grid;
         grid.setOnTouchListener(new View.OnTouchListener(){
@@ -701,7 +704,6 @@ public final class MainActivity extends Activity implements MotionController.Lis
         grid.setNumColumns(Math.min(8,store.preferences.getInt("drawer_columns",3)+(compact()?2:0)));grid.setVerticalSpacing(dp(10));grid.setHorizontalSpacing(dp(8));grid.setPadding(0,dp(16),0,dp(10));grid.setClipToPadding(false);grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);grid.setSelector(android.R.color.transparent);
         appsAdapter=new AppsAdapter();grid.setAdapter(appsAdapter);p.addView(grid,new LinearLayout.LayoutParams(-1,0,2));
         drawerSearchScroll=new ScrollView(this);drawerSearchScroll.setVisibility(View.GONE);drawerSearchResults=Ui.column(this);drawerSearchResults.setTag("unified-search-results");drawerSearchScroll.addView(drawerSearchResults);p.addView(drawerSearchScroll,new LinearLayout.LayoutParams(-1,0,1));appsAdapter.filter("");
-        search.setOnFocusChangeListener((v,focused)->renderDrawerSearch(search.getText().toString()));
         grid.setOnItemClickListener((a,v,pos,id)->openDrawerItem(grid.sourcePosition(pos),false));
         grid.setLongClickable(false);
         appSearch.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){if(appsAdapter!=null){grid.firstPage();appsAdapter.filter(s.toString());}}public void afterTextChanged(Editable e){}});
@@ -710,17 +712,25 @@ public final class MainActivity extends Activity implements MotionController.Lis
             if(appsAdapter.getCount()+drawerLocalCount==1){if(appsAdapter.getCount()==1)openDrawerItem(0,false);else if(!drawerLocalTargets.isEmpty())drawerLocalTargets.get(0).run();}
             return true;
         });
-        p.setFocusableInTouchMode(true);p.requestFocus();if(store.preferences.getBoolean("search_keyboard",false)){EditText field=appSearch;handler.postDelayed(()->{if(appSearch==field&&overlay!=null){field.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field,InputMethodManager.SHOW_IMPLICIT);}},280);}
+        p.setFocusableInTouchMode(true);p.requestFocus();
+        search.setOnFocusChangeListener((v,focused)->{
+            if(focused && search==appSearch){
+                drawerTabs.enterSearch();
+                renderDrawerSearch(search.getText().toString());
+            }
+        });
+        if(store.preferences.getBoolean("search_keyboard",false)){EditText field=appSearch;handler.postDelayed(()->{if(appSearch==field&&overlay!=null){field.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field,InputMethodManager.SHOW_IMPLICIT);}},280);}
     }
     private void renderDrawerSearch(String query){
         if(drawerSearchResults==null||drawerSearchScroll==null||drawerGrid==null||appsAdapter==null)return;
         String q=query.trim();boolean show=!q.isEmpty();
+        DrawerSuggestions selected=drawerTabs.update(!show,store.preferences);
         drawerSearchScroll.setVisibility(show?View.VISIBLE:View.GONE);
         drawerGrid.setVisibility(!show||appsAdapter.getCount()>0?View.VISIBLE:View.GONE);
         if(!show){
             drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
             drawerSearchResults.removeAllViews();
-            if(appSearch!=null && appSearch.hasFocus()) renderDrawerSuggestions();
+            if(selected!=null)renderDrawerSuggestions(selected);
             return;
         }
         drawerSearchScroll.bringToFront();
@@ -751,13 +761,15 @@ public final class MainActivity extends Activity implements MotionController.Lis
         }
         searchRow("search-nota","Ask Nth Nota AI",q,()->{showSettings("nota");settingsStudio.draftQuestion(q);});
     }
-    private void renderDrawerSuggestions(){
-        java.util.Map<String,?> history=appHistory.getAll();
-        for(DrawerSuggestions section : DrawerSuggestions.values()){
-            if(!store.preferences.getBoolean(section.setting,false)) continue;
-            List<AppCatalog.Entry> apps=section.top(catalog.entries,history);
-            if(apps.isEmpty()) continue;
-            drawerSearchResults.addView(Ui.text(this,section.title,14,Ui.ACCENT));
+    private void renderDrawerSuggestions(DrawerSuggestions section){
+        List<AppCatalog.Entry> apps=section.top(catalog.entries,appHistory.getAll());
+        if(apps.isEmpty()){
+            String message=section==DrawerSuggestions.NEW ? "No installed apps to show."
+                    : "Open an app from Nth Desktop 3D to see it here.";
+            TextView empty=Ui.text(this,message,14,Ui.MUTED);
+            empty.setGravity(Gravity.CENTER);
+            drawerSearchResults.addView(empty,new LinearLayout.LayoutParams(-1,dp(48)));
+        }else{
             LinearLayout row=Ui.row(this);
             drawerSearchResults.addView(row);
             for(AppCatalog.Entry app:apps){
@@ -768,10 +780,9 @@ public final class MainActivity extends Activity implements MotionController.Lis
                 row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
             }
         }
-        if(drawerSearchResults.getChildCount()>0){
-            drawerGrid.bringToFront();
-            drawerSearchScroll.setVisibility(View.VISIBLE);
-        }
+        drawerGrid.bringToFront();
+        drawerSearchScroll.scrollTo(0,0);
+        drawerSearchScroll.setVisibility(View.VISIBLE);
     }
     private void searchTarget(String tag,String title,String detail,Runnable open){drawerLocalTargets.add(open);searchRow(tag,title,detail,open);}
     private void searchRow(String tag,String title,String detail,Runnable open){
