@@ -101,6 +101,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private EditText appSearch;
     private LauncherStore.Item openFolder;
     private BatchAppsView batchApps;
+    private android.content.SharedPreferences appHistory;
     private BatchUninstall batchUninstall;
     private AppsAdapter appsAdapter;
     private LinearLayout drawerSearchResults;private ScrollView drawerSearchScroll;private SwipeDismissGrid drawerGrid;
@@ -138,6 +139,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        appHistory=getSharedPreferences("drawer_app_history",MODE_PRIVATE);
         batchUninstall=new BatchUninstall(this,state);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(0xE60A1428);
@@ -166,7 +168,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         desktop=new DesktopView(this,store,catalog,this,widgetHost,widgetManager);shell.addView(desktop,new LinearLayout.LayoutParams(-1,0,1));
         shortcuts=new PinnedShortcuts(this,store,catalog.launcher,id->{desktop.rebuild();pageChanged();});catalog.shortcuts=shortcuts;
         buildTaskbar();
-        drawerDrags=new DrawerDragController(root,desktop,dockContents,store,new DrawerDragController.Host(){public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
+        drawerDrags=new DrawerDragController(root,desktop,dockContents,store,new DrawerDragController.Host(){public void showFolder(LauncherStore.Item folder){MainActivity.this.showFolder(folder);}public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
         // Immersive home: gestures replace persistent desktop chrome.
         header.setVisibility(View.GONE);bar.setVisibility(View.GONE);
         root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -451,7 +453,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             switch(key.substring(8)){case "cards":showCards("");break;case "notes":showNotes();break;case "nota":showSettings("nota");break;case "calculator":showCalculator();break;case "calendar":showCalendar();break;case "settings":showSettings();break;case "modes":showModes();break;default:showAbout();}return;
         }
         AppCatalog.Entry e=catalog.find(key);if(e==null){toast("This app is unavailable. Hold its shortcut to remove it.");return;}
-        try{closePanel();catalog.launcher.startMainActivity(e.component,e.user,null,null);}catch(SecurityException|IllegalStateException|android.content.ActivityNotFoundException ex){toast("Android could not open this app. Check its profile or App info.");}
+        try{closePanel();catalog.launcher.startMainActivity(e.component,e.user,null,null);DrawerSuggestions.record(appHistory,e);}catch(SecurityException|IllegalStateException|android.content.ActivityNotFoundException ex){toast("Android could not open this app. Check its profile or App info.");}
     }
     private void savePanel(){if(onPanelClose!=null)onPanelClose.run();}
     private boolean folderMotionAllowed(){return !store.reducedMotion&&!systemReduced&&!powerSave&&android.animation.ValueAnimator.areAnimatorsEnabled();}
@@ -699,6 +701,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         grid.setNumColumns(Math.min(8,store.preferences.getInt("drawer_columns",3)+(compact()?2:0)));grid.setVerticalSpacing(dp(10));grid.setHorizontalSpacing(dp(8));grid.setPadding(0,dp(16),0,dp(10));grid.setClipToPadding(false);grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);grid.setSelector(android.R.color.transparent);
         appsAdapter=new AppsAdapter();grid.setAdapter(appsAdapter);p.addView(grid,new LinearLayout.LayoutParams(-1,0,2));
         drawerSearchScroll=new ScrollView(this);drawerSearchScroll.setVisibility(View.GONE);drawerSearchResults=Ui.column(this);drawerSearchResults.setTag("unified-search-results");drawerSearchScroll.addView(drawerSearchResults);p.addView(drawerSearchScroll,new LinearLayout.LayoutParams(-1,0,1));appsAdapter.filter("");
+        search.setOnFocusChangeListener((v,focused)->renderDrawerSearch(search.getText().toString()));
         grid.setOnItemClickListener((a,v,pos,id)->openDrawerItem(grid.sourcePosition(pos),false));
         grid.setLongClickable(false);
         appSearch.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){if(appsAdapter!=null){grid.firstPage();appsAdapter.filter(s.toString());}}public void afterTextChanged(Editable e){}});
@@ -714,7 +717,13 @@ public final class MainActivity extends Activity implements MotionController.Lis
         String q=query.trim();boolean show=!q.isEmpty();
         drawerSearchScroll.setVisibility(show?View.VISIBLE:View.GONE);
         drawerGrid.setVisibility(!show||appsAdapter.getCount()>0?View.VISIBLE:View.GONE);
-        if(!show){drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;return;}
+        if(!show){
+            drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
+            drawerSearchResults.removeAllViews();
+            if(appSearch!=null && appSearch.hasFocus()) renderDrawerSuggestions();
+            return;
+        }
+        drawerSearchScroll.bringToFront();
         if(q.equals(drawerResultQuery))return;drawerResultQuery=q;drawerLocalTargets.clear();drawerLocalCount=0;drawerSearchResults.removeAllViews();
         List<SettingsModel.Spec> settings=new ArrayList<>();
         for(SettingsModel.Spec spec:settingsModel().specs.values())if(LocalSearch.matches(q,spec.title,spec.help+" "+spec.page))settings.add(spec);
@@ -741,6 +750,28 @@ public final class MainActivity extends Activity implements MotionController.Lis
             }
         }
         searchRow("search-nota","Ask Nth Nota AI",q,()->{showSettings("nota");settingsStudio.draftQuestion(q);});
+    }
+    private void renderDrawerSuggestions(){
+        java.util.Map<String,?> history=appHistory.getAll();
+        for(DrawerSuggestions section : DrawerSuggestions.values()){
+            if(!store.preferences.getBoolean(section.setting,false)) continue;
+            List<AppCatalog.Entry> apps=section.top(catalog.entries,history);
+            if(apps.isEmpty()) continue;
+            drawerSearchResults.addView(Ui.text(this,section.title,14,Ui.ACCENT));
+            LinearLayout row=Ui.row(this);
+            drawerSearchResults.addView(row);
+            for(AppCatalog.Entry app:apps){
+                IconTile tile=new IconTile(this,app.label,app.icon,app.key);
+                tile.appearance(store.preferences,"drawer");
+                tile.fitCell(Math.max(dp(30),(root.getWidth()-dp(64))/4),dp(96));
+                drawerDrags.install(tile,new LauncherStore.Item(app.key,app.label),()->launch(app.key),()->appMenu(app,null));
+                row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
+            }
+        }
+        if(drawerSearchResults.getChildCount()>0){
+            drawerGrid.bringToFront();
+            drawerSearchScroll.setVisibility(View.VISIBLE);
+        }
     }
     private void searchTarget(String tag,String title,String detail,Runnable open){drawerLocalTargets.add(open);searchRow(tag,title,detail,open);}
     private void searchRow(String tag,String title,String detail,Runnable open){
@@ -790,7 +821,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(shortcut!=null&&PinnedShortcuts.isShortcut(shortcut))action(body,"App info",()->{try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",shortcut.shortcutPackage,null)));}catch(RuntimeException unavailable){toast("App info unavailable.");}});
         if(entry!=null&&entry.component!=null){
             action(body,"App info",()->{try{catalog.launcher.startAppDetailsActivity(entry.component,entry.user,null,null);}catch(RuntimeException e){toast("App info is unavailable for this profile.");}});
-            action(body,"Uninstall",()->{try{Intent i=new Intent(Intent.ACTION_DELETE,Uri.fromParts("package",entry.component.getPackageName(),null));i.putExtra(Intent.EXTRA_USER,entry.user);startActivity(i);}catch(RuntimeException e){toast("Open App info to manage this app.");}});
+            action(body,"Uninstall",()->batchUninstall.start(java.util.Collections.singletonList(entry.key)));
         }
     }
     private void rename(LauncherStore.Item item){
@@ -821,8 +852,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         int folderColumns=Math.max(2,Math.min(6,store.preferences.getInt("folder_columns",3)));shelf.setColumnCount(folderColumns);shelf.setClipChildren(false);
         for(LauncherStore.Item item:FolderOrder.items(folder,store.preferences)){
             IconTile tile=new IconTile(this,item.label,catalog.icon(item),item.key);tile.setTag("shortcut:"+item.id);tile.appearance(store.preferences,"folder");tile.fitCell(Math.max(dp(30),(folderPanel.getLayoutParams().width-dp(56))/folderColumns),dp(132));
-            tile.setOnClickListener(v->open(item));
-            tile.setOnLongClickListener(v->{menu(item);return true;});
+            drawerDrags.install(tile,item,()->open(item),()->menu(item),folder,shelf);
             android.widget.GridLayout.LayoutParams lp=new android.widget.GridLayout.LayoutParams();
             lp.width=0;lp.columnSpec=android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED,1f);lp.height=-2;
             lp.setMargins(dp(4),dp(6),dp(4),dp(8));shelf.addView(tile,lp);
@@ -1023,7 +1053,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(request==BatchUninstall.REQUEST){
             batchUninstall.result(result,store);
             shortcuts.syncRemoved();desktop.rebuild();pageChanged();
-            if(batchApps!=null)batchApps.refresh();
+            if(result==RESULT_OK && !batchUninstall.active())closePanel();
+            else if(batchApps!=null)batchApps.refresh();
             reloadApps();return;
         }
         if(request==101||request==3083){if(setupPending())queueSetupReturn();return;}
@@ -1370,7 +1401,17 @@ public final class MainActivity extends Activity implements MotionController.Lis
             areaButton.setContentDescription(AreaSettingsMenu.title(area) + " settings menu");
         }
     }
-    private void showAreaSettings(){if(panelArea==null)return;areaMenu=new AreaSettingsMenu(this,settingsModel(),panelArea,new AreaSettingsMenu.Host(){public void page(String id){showSettings(id);}public void setting(String id){SettingsModel.Spec spec=settingsModel().specs.get(id);if(spec!=null){showSettings(spec.page);settingsStudio.focusSetting(id);}}public void setup(){showSetup(0);}public boolean canSelectApps(){return openFolder!=null||panelKind==1;}
+    private void showAreaSettings(){if(panelArea==null)return;areaMenu=new AreaSettingsMenu(this,settingsModel(),panelArea,new AreaSettingsMenu.Host(){public void page(String id){showSettings(id);}public void setting(String id){
+                if(panelKind==1)for(DrawerSuggestions section:DrawerSuggestions.values()){
+                    if(section.setting.equals(id)){
+                        SettingsModel model=settingsModel();
+                        model.set(id,1-model.value(id));
+                        appSearch.requestFocus();
+                        renderDrawerSearch(appSearch.getText().toString());
+                        return;
+                    }
+                }
+                SettingsModel.Spec spec=settingsModel().specs.get(id);if(spec!=null){showSettings(spec.page);settingsStudio.focusSetting(id);}}public void setup(){showSetup(0);}public boolean canSelectApps(){return openFolder!=null||panelKind==1;}
             public String folderOrder(){return openFolder==null?null:openFolder.folderSort<0?"Use default ("+FolderOrder.NAMES[FolderOrder.defaultOrder(store.preferences)]+")":FolderOrder.NAMES[openFolder.folderSort];}
             public void action(String id){switch(id){case "select_apps":startBatchApps(openFolder,appSearch==null?"":appSearch.getText().toString(),null);break;case "sort_folder":if(openFolder!=null)sortFolder(openFolder);break;case "scene":showSceneCreator();break;case "remove_scene":removeScene();break;case "dock":showDockSpaces();break;default:if(sceneComposer!=null)sceneComposer.focus(id);else{sceneFocus=id;showSceneCreator();}}}}).show();}
     private void requestHome(){

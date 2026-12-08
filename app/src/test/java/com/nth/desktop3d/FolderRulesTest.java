@@ -13,5 +13,18 @@ public class FolderRulesTest {
         assertEquals("DnD",group("5e Companion App","com.example.companion",0));assertEquals("Emulation",group("Dolphin Emulator","org.dolphinemu.dolphinemu",0));assertEquals("AI",group("Gemini","com.google.android.apps.bard",7));assertEquals("Browser",group("Chrome","com.android.chrome",-1));assertEquals("Readers",group("Audible","com.audible.application",1));assertEquals("Finances",group("Capital One","com.capitalone.mobile",7));assertEquals("Shopping",group("Chewy","com.chewy.mobile",-1));
     }
     @Test public void declaredCategoriesAndUnknownAppsAlwaysHaveAFolder(){assertEquals("Games",group("Unfamiliar game","example.game",0));assertEquals("Work",group("Unfamiliar tool","example.tool",7));assertEquals("Utilities",group("Unfamiliar app","example.app",-1));assertEquals("Utilities",group("","",999));}
+    @Test public void manualMoveStartsFromTheVisibleSortedOrder(){
+        LauncherStore.Item folder=new LauncherStore.Item("folder","Tools");
+        LauncherStore.Item c=new LauncherStore.Item("c","Clock");
+        LauncherStore.Item a=new LauncherStore.Item("a","Alarm");
+        LauncherStore.Item b=new LauncherStore.Item("b","Books");
+        folder.children.addAll(java.util.Arrays.asList(c,b,a));
+        folder.folderSort=1;
+        assertTrue(FolderOrder.move(folder,c,1,null));
+        assertEquals(java.util.Arrays.asList(a,c,b),folder.children);
+        assertEquals(0,folder.folderSort);
+        assertFalse(FolderOrder.move(folder,a,3,null));
+        assertEquals(java.util.Arrays.asList(a,c,b),folder.children);
+    }
     private String group(String name,String pkg,int category){return FolderRules.NAMES[FolderRules.classify(name,pkg,category)];}
 }

@@ -20,6 +20,7 @@ public final class AppCatalog {
         public final ComponentName component;
         public final UserHandle user;
         public final Drawable icon;public int category=-1;
+        long installed;
         Entry(String key, String label, ComponentName component, UserHandle user, Drawable icon) {
             this.key = key; this.label = label; this.component = component; this.user = user; this.icon = icon;
         }
@@ -43,7 +44,10 @@ public final class AppCatalog {
                     Drawable icon=null;
                     if(withIcons)try { icon = info.getBadgedIcon(context.getResources().getDisplayMetrics().densityDpi); }
                     catch (RuntimeException ex) { icon = context.getPackageManager().getDefaultActivityIcon(); }
-                    Entry entry=new Entry(key, info.getLabel().toString(), info.getComponentName(), user, icon);entry.category=info.getApplicationInfo().category;next.add(entry);
+                    Entry entry=new Entry(key, info.getLabel().toString(), info.getComponentName(), user, icon);
+                    try { entry.installed=info.getFirstInstallTime(); }
+                    catch (RuntimeException unavailable) { /* The profile may lock during enumeration. */ }
+                    entry.category=info.getApplicationInfo().category;next.add(entry);
                 }
             } catch (SecurityException | IllegalStateException ignored) { /* Locked/unavailable profile. */ }
         }
