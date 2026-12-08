@@ -70,6 +70,8 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
             });
             await(()->grid()!=null&&grid().getChildCount()>0,"Vertical drawer missing");
             main(()->checkSearchFade(grid()));
+            main(this::checkSearchTabs);
+            capture("drawer-search-tabs");
             main(()->check(!grid().performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,null),"Vertical drawer retained horizontal paging"));
             main(()->{call(activity,"closePanel");client.disable();});
             mode("stale_binding");
@@ -90,6 +92,29 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
             mode("normal");restore();
         }
     }
+    private void checkSearchTabs(){
+        EditText search=(EditText)field(activity,"appSearch");
+        DrawerSuggestionTabs tabs=(DrawerSuggestionTabs)field(activity,"drawerTabs");
+        View frequent=tabs.findViewWithTag(DrawerSuggestions.FREQUENT);
+        View recent=tabs.findViewWithTag(DrawerSuggestions.RECENT);
+        View newest=tabs.findViewWithTag(DrawerSuggestions.NEW);
+        store.preferences.edit().putBoolean("drawer_frequent",true).putBoolean("drawer_recent",true)
+                .putBoolean("drawer_new",true).apply();
+        search.requestFocus();
+        check(tabs.getVisibility()==View.VISIBLE && frequent.isSelected(),"Blank search should open Frequent");
+        recent.performClick();
+        check(recent.isSelected() && !frequent.isSelected(),"Recent did not replace Frequent");
+        search.setText("clock");
+        check(tabs.getVisibility()==View.GONE,"Tabs covered typed search results");
+        search.setText("");
+        check(tabs.getVisibility()==View.VISIBLE && recent.isSelected(),"Clearing text lost the selected tab");
+        store.preferences.edit().putBoolean("drawer_recent",false).apply();
+        call(activity,"renderDrawerSearch","");
+        check(recent.getVisibility()==View.GONE && frequent.isSelected(),"Disabled tab still selected");
+        newest.performClick();
+        check(newest.isSelected() && !frequent.isSelected(),"New/Updated did not become active");
+    }
+
     // Sample a column through a real tile and the fixed search bar above it.
     // A white tile foreground gives icons and text the same reference color.
     private static void checkSearchFade(SwipeDismissGrid grid){

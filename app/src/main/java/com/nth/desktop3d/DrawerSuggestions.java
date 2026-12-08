@@ -9,13 +9,14 @@ import java.util.HashMap;
 
 /** Local launcher activity, keyed by component, profile and installation. */
 enum DrawerSuggestions {
-    RECENT("drawer_recent", "Recently used apps", "Apps you last opened from Nth Desktop 3D."),
-    NEW("drawer_new", "Newly installed apps", "Apps ordered by their original installation date."),
-    FREQUENT("drawer_frequent", "Most frequently used apps", "Apps you open most often from Nth Desktop 3D.");
+    FREQUENT("drawer_frequent", "FREQUENT", "Most frequently used apps", "Apps you open most often from Nth Desktop 3D."),
+    RECENT("drawer_recent", "RECENT", "Recently used apps", "Apps you last opened from Nth Desktop 3D."),
+    NEW("drawer_new", "NEW/UPDATED", "New or updated apps", "Apps ordered by their latest installation or update.");
 
-    final String setting, title, description;
+    final String setting, tab, title, description;
 
-    DrawerSuggestions(String setting, String title, String description) {
+    DrawerSuggestions(String setting, String tab, String title, String description) {
+        this.tab = tab;
         this.setting = setting;
         this.title = title;
         this.description = description;
@@ -36,7 +37,7 @@ enum DrawerSuggestions {
         Map<AppCatalog.Entry,Long> scores = new HashMap<>();
         for (AppCatalog.Entry app : catalog) {
             if (app.key.startsWith("builtin:")) continue;
-            Object value = this == NEW ? Long.valueOf(app.installed)
+            Object value = this == NEW ? Long.valueOf(Math.max(app.installed,app.updated))
                     : history.get((this == RECENT ? "last:" : "count:") + historyKey(app));
             long score = value instanceof Long ? (Long)value : 0;
             if (score > 0) {

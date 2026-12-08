@@ -20,7 +20,7 @@ public final class AppCatalog {
         public final ComponentName component;
         public final UserHandle user;
         public final Drawable icon;public int category=-1;
-        long installed;
+        long installed, updated;
         Entry(String key, String label, ComponentName component, UserHandle user, Drawable icon) {
             this.key = key; this.label = label; this.component = component; this.user = user; this.icon = icon;
         }
@@ -36,6 +36,7 @@ public final class AppCatalog {
         for (String[] b : new String[][]{{"cards", "Crystal cards"}, {"nota", IconLabel.NOTA_AI}, {"notes", "Nth Notes"}, {"calculator", "Calculator"}, {"calendar", "Calendar"}, {"settings", "3D settings"}, {"modes", "Scene studio"}})
             next.add(new Entry("builtin:" + b[0], b[1], null, Process.myUserHandle(), null));
         UserManager users = context.getSystemService(UserManager.class);
+        Map<String,Long> updateTimes=new HashMap<>();
         for (UserHandle user : launcher.getProfiles()) {
             try {
                 for (LauncherActivityInfo info : launcher.getActivityList(null, user)) {
@@ -47,6 +48,13 @@ public final class AppCatalog {
                     Entry entry=new Entry(key, info.getLabel().toString(), info.getComponentName(), user, icon);
                     try { entry.installed=info.getFirstInstallTime(); }
                     catch (RuntimeException unavailable) { /* The profile may lock during enumeration. */ }
+                    if(user.equals(Process.myUserHandle())){
+                        String pkg=info.getComponentName().getPackageName();
+                        entry.updated=updateTimes.computeIfAbsent(pkg,name->{
+                            try { return context.getPackageManager().getPackageInfo(name,0).lastUpdateTime; }
+                            catch (android.content.pm.PackageManager.NameNotFoundException | SecurityException unavailable) { return 0L; }
+                        });
+                    }
                     entry.category=info.getApplicationInfo().category;next.add(entry);
                 }
             } catch (SecurityException | IllegalStateException ignored) { /* Locked/unavailable profile. */ }
