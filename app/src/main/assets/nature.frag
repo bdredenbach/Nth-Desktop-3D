@@ -202,38 +202,18 @@ vec3 environment(vec2 uv,vec2 p){
     vec4 tree=texture2D(mapleTree,clamp(treeUV,.001,.999));
 
 
-    if(flight>=0.0 && flight<duration){
-        for(int k=0;k<2;k++){
-            if(k==0 || mod(visit+1.0,16.0)==0.0){
-                float companion=float(k);
-                vec2 orbit=vec2(cos(flight*.65+companion*PI),sin(flight*.65+companion*PI))*.065;
-                vec2 position=center;
-                if(mod(visit+1.0,16.0)==0.0)position+=orbit/extent();
-                vec2 b=(uv-position)*extent()-tilt*.05*depth;
-                vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion)))*b;
-                float wingBeat=abs(sin(flight*6.0+companion*2.1));
-                wingBeat=mix(wingBeat,.15+.65*pow(max(0.0,sin(flight*1.1)),12.0),rest);
-                float wingspan=(.035+.064*wingBeat)*depth;
-                vec2 wingUV=flightPose/vec2(wingspan,.080*depth)+.5;
-                float species=mod(floor(hash(vec2(visit,45.0))*16.0)+companion*7.0,16.0);
-                vec2 tile=vec2(mod(species,4.0),floor(species/4.0));
-                vec4 butterfly=vec4(0.0);
-                if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
-                    butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
-                float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
-                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-smoothstep(.0,.5,depth)));
-            }
-        }
-    }
+    float foregroundAlpha=0.0;
     for(int i=0;i<4;i++){
         if(i==2){
             col=mix(col,tree.rgb,tree.a);
+            foregroundAlpha=tree.a;
             vec2 fernUV=(uv-vec2(.70,.13))*extent()/vec2(.69,.52)+.5;
             fernUV-=tilt*.075/vec2(.69,.52);
             fernUV.x+=.012*sin(t*.65+fernUV.y*3.0)*clamp(fernUV.y,0.0,1.0);
             if(min(fernUV.x,fernUV.y)>0.0 && max(fernUV.x,fernUV.y)<1.0){
                 vec4 frond=texture2D(fern,vec2(fernUV.x,1.0-fernUV.y));
                 col=mix(col,frond.rgb*(.91+.09*shafts),frond.a);
+                foregroundAlpha=1.0-(1.0-foregroundAlpha)*(1.0-frond.a);
             }
         }
         vec4 pose=leafPose[i];
@@ -267,7 +247,7 @@ vec3 environment(vec2 uv,vec2 p){
                 if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
                     butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
                 float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
-                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*smoothstep(.0,.5,depth));
+                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-foregroundAlpha*(1.0-smoothstep(.40,.70,depth))));
             }
         }
     }
