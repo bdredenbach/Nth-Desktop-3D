@@ -167,21 +167,34 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 dust=(p-tilt*.04-vec2(t*.004,t*.006))*27.0;
     vec2 cell=floor(dust),n=fract(dust)-.2-.6*vec2(hash(cell),hash(cell+6.0));
     col+=.02*vec3(.68,.55,.28)*(1.0-smoothstep(.018,.085,length(n)))*step(.80,hash(cell+8.0));
-    float flight=mod(t+2.0,24.0);
-    vec2 b=(uv-vec2(-.1+flight*.135,.61+.09*sin(flight*1.7)))*extent()-tilt*.05;
-    vec2 flightPose=rot(-.92+.24*sin(flight*2.0))*b;
-    float wingspan=.035+.064*abs(sin(t*10.5));
-    vec4 butterfly=life(flightPose/vec2(wingspan,.080)+.5,vec2(0,0));
-    col=mix(col,butterfly.rgb*(.79+.13*abs(sin(t*10.5))),butterfly.a);
+    // One visit per 150 seconds on average; jitter keeps the interval within 120–180 seconds.
+    float visit=floor(t/150.0);
+    float offset=15.0*hash(vec2(visit,19.0));
+    float flight=t-visit*150.0-30.0-offset;
+    float progress=clamp(flight/23.0,0.0,1.0);
+    float seed=hash(vec2(visit,4.0));
+    float direction=seed<.5?1.0:-1.0;
+    vec2 center=vec2(.5+direction*(progress-.5)*1.35,
+        .68+.18*sin(progress*PI+seed*TAU)-.19*progress+.035*sin(flight*.8));
+    float depth=mix(1.0,.30,smoothstep(.35,1.0,progress));
+    if(flight>=0.0 && flight<23.0){
+        vec2 b=(uv-center)*extent()-tilt*.05*depth;
+        vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9)))*b;
+        float wingspan=(.035+.064*abs(sin(flight*6.0)))*depth;
+        vec4 butterfly=life(flightPose/vec2(wingspan,.080*depth)+.5,vec2(0,0));
+        float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(18.0,23.0,flight));
+        col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
+    }
     // The sharp photographic bark and branches occlude the butterfly and distant sunlight.
     float aspect=resolution.x/resolution.y, treeAspect=2.0/3.0;
     vec2 fit=.86*min(vec2(1),vec2(aspect/treeAspect,treeAspect/aspect));
     vec2 treeUV=vec2(.065,.058+.07*(1.0-fit.y))+vec2(uv.x,1.0-uv.y)*fit;
     treeUV-=vec2(tilt.x,-tilt.y)*.055*fit/extent();
     vec4 tree=texture2D(mapleTree,clamp(treeUV,.001,.999));
-    col=mix(col,tree.rgb,tree.a);
+
 
     for(int i=0;i<4;i++){
+        if(i==2)col=mix(col,tree.rgb,tree.a);
         vec4 pose=leafPose[i];
         vec2 surface=leafSurface[i];
         vec2 local=rot(-pose.w)*((uv-pose.xy)*extent());
