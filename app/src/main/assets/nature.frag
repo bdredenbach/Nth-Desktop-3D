@@ -167,23 +167,35 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 dust=(p-tilt*.04-vec2(t*.004,t*.006))*27.0;
     vec2 cell=floor(dust),n=fract(dust)-.2-.6*vec2(hash(cell),hash(cell+6.0));
     col+=.02*vec3(.68,.55,.28)*(1.0-smoothstep(.018,.085,length(n)))*step(.80,hash(cell+8.0));
-    // One visit per 150 seconds on average; jitter keeps the interval within 120–180 seconds.
+    // Visits are separated by 135–165 seconds, with every sixteenth visit paired.
     float visit=floor(t/150.0);
-    float offset=15.0*hash(vec2(visit,19.0));
-    float flight=t-visit*150.0-30.0-offset;
-    float progress=clamp(flight/23.0,0.0,1.0);
+    float flight=t-visit*150.0-30.0-15.0*hash(vec2(visit,19.0));
     float seed=hash(vec2(visit,4.0));
     float direction=seed<.5?1.0:-1.0;
+    float route=floor(hash(vec2(visit,8.0))*4.0);
+    float duration=23.0+7.0*hash(vec2(visit,9.0));
+    float progress=clamp(flight/duration,0.0,1.0);
     vec2 center=vec2(.5+direction*(progress-.5)*1.35,
-        .68+.18*sin(progress*PI+seed*TAU)-.19*progress+.035*sin(flight*.8));
+        .62+.18*sin(progress*PI+seed*TAU)-.19*progress+.035*sin(flight*.8));
+    if(route==1.0)center.y+=.16*sin(progress*TAU);
+    if(route==2.0)center.y=.98-.76*progress+.08*sin(progress*TAU);
+    if(route==3.0)center.y=.23+.52*sin(progress*PI);
     float depth=mix(1.0,.30,smoothstep(.35,1.0,progress));
-    if(flight>=0.0 && flight<23.0){
-        vec2 b=(uv-center)*extent()-tilt*.05*depth;
-        vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9)))*b;
-        float wingspan=(.035+.064*abs(sin(flight*6.0)))*depth;
-        vec4 butterfly=life(flightPose/vec2(wingspan,.080*depth)+.5,vec2(0,0));
-        float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(18.0,23.0,flight));
-        col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
+    if(flight>=0.0 && flight<duration){
+        for(int k=0;k<2;k++){
+            if(k==0 || mod(visit+1.0,16.0)==0.0){
+                float companion=float(k);
+                vec2 orbit=vec2(cos(flight*.65+companion*PI),sin(flight*.65+companion*PI))*.065;
+                vec2 position=center;
+                if(mod(visit+1.0,16.0)==0.0)position+=orbit/extent();
+                vec2 b=(uv-position)*extent()-tilt*.05*depth;
+                vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion)))*b;
+                float wingspan=(.035+.064*abs(sin(flight*6.0+companion*2.1)))*depth;
+                vec4 butterfly=life(flightPose/vec2(wingspan,.080*depth)+.5,vec2(0,0));
+                float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
+                col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
+            }
+        }
     }
     // The sharp photographic bark and branches occlude the butterfly and distant sunlight.
     float aspect=resolution.x/resolution.y, treeAspect=2.0/3.0;
