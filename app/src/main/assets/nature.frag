@@ -185,7 +185,25 @@ vec3 environment(vec2 uv,vec2 p){
     bool restingVisit=mod(visit+1.0,16.0)!=0.0 && hash(vec2(visit,32.0))<.30;
     float rest=0.0;
     if(restingVisit){
-        vec2 perch=vec2(.25+.12*hash(vec2(visit,33.0)),.38+.18*hash(vec2(visit,34.0)));
+        // Perches measured in the source photographs, not fixed screen coordinates.
+        float choice=floor(hash(vec2(visit,33.0))*6.0);
+        float aspect=resolution.x/resolution.y;
+        vec2 fit=.86*min(vec2(1),vec2(aspect/(2.0/3.0),(2.0/3.0)/aspect));
+        vec2 anchor=vec2(.34,.156);
+        if(choice==1.0)anchor=vec2(.49,.137);
+        if(choice==2.0)anchor=vec2(.63,.115);
+        vec2 mapped=(anchor-vec2(.065,.058+.07*(1.0-fit.y)))/fit;
+        vec2 perch=vec2(mapped.x,1.0-mapped.y)+tilt*.055/extent();
+        if(choice>=3.0 || min(perch.x,perch.y)<.07 || max(perch.x,perch.y)>.93){
+            vec2 frond=vec2(.29,.82);
+            if(choice==4.0)frond=vec2(.67,.91);
+            if(choice==5.0)frond=vec2(.24,.52);
+            frond.x-=.012*sin(t*.65+frond.y*3.0)*frond.y;
+            perch=vec2(.70,.13)+((frond-.5)*vec2(.69,.52)+tilt*.075)/extent();
+        }
+        // Cancel the flight renderer's own parallax while attached to the perch.
+        perch-=tilt*.05/extent();
+        perch.y+=.018/extent().y;
         vec2 entry=vec2(.5-direction*.65,.70);
         vec2 exitPoint=vec2(.5+direction*.65,.58);
         center=mix(entry,perch,smoothstep(0.0,.32,progress));
@@ -236,7 +254,7 @@ vec3 environment(vec2 uv,vec2 p){
                 vec2 position=center;
                 if(mod(visit+1.0,16.0)==0.0)position+=orbit/extent();
                 vec2 b=(uv-position)*extent()-tilt*.05*depth;
-                vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion)))*b;
+                vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion))*(1.0-rest))*b;
                 float wingBeat=abs(sin(flight*6.0+companion*2.1));
                 wingBeat=mix(wingBeat,.15+.65*pow(max(0.0,sin(flight*1.1)),12.0),rest);
                 float wingspan=(.035+.064*wingBeat)*depth;
