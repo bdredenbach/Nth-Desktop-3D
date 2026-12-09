@@ -180,7 +180,20 @@ vec3 environment(vec2 uv,vec2 p){
     if(route==1.0)center.y+=.16*sin(progress*TAU);
     if(route==2.0)center.y=.98-.76*progress+.08*sin(progress*TAU);
     if(route==3.0)center.y=.23+.52*sin(progress*PI);
-    float depth=mix(1.0,.30,smoothstep(.35,1.0,progress));
+    // Reserve a landing phase for single visits. Anchor coordinates will be
+    // calibrated against the actual foreground photographs before release.
+    bool restingVisit=mod(visit+1.0,16.0)!=0.0 && hash(vec2(visit,32.0))<.30;
+    float rest=0.0;
+    if(restingVisit){
+        vec2 perch=vec2(.25+.12*hash(vec2(visit,33.0)),.38+.18*hash(vec2(visit,34.0)));
+        vec2 entry=vec2(.5-direction*.65,.70);
+        vec2 exitPoint=vec2(.5+direction*.65,.58);
+        center=mix(entry,perch,smoothstep(0.0,.32,progress));
+        center=mix(center,exitPoint,smoothstep(.68,1.0,progress));
+        rest=smoothstep(.26,.32,progress)*(1.0-smoothstep(.68,.74,progress));
+        center.y+=.045*sin(progress*TAU*3.0)*(1.0-rest);
+    }
+    float depth=mix(1.0,.30,smoothstep(restingVisit?.74:.35,1.0,progress));
     if(flight>=0.0 && flight<duration){
         for(int k=0;k<2;k++){
             if(k==0 || mod(visit+1.0,16.0)==0.0){
@@ -190,7 +203,9 @@ vec3 environment(vec2 uv,vec2 p){
                 if(mod(visit+1.0,16.0)==0.0)position+=orbit/extent();
                 vec2 b=(uv-position)*extent()-tilt*.05*depth;
                 vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion)))*b;
-                float wingspan=(.035+.064*abs(sin(flight*6.0+companion*2.1)))*depth;
+                float wingBeat=abs(sin(flight*6.0+companion*2.1));
+                wingBeat=mix(wingBeat,.15+.65*pow(max(0.0,sin(flight*1.1)),12.0),rest);
+                float wingspan=(.035+.064*wingBeat)*depth;
                 vec4 butterfly=life(flightPose/vec2(wingspan,.080*depth)+.5,vec2(0,0));
                 float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
                 col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
