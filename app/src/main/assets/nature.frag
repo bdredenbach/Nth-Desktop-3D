@@ -263,7 +263,19 @@ vec3 environment(vec2 uv,vec2 p){
                 vec2 tile=vec2(mod(species,4.0),floor(species/4.0));
                 vec4 butterfly=vec4(0.0);
                 if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
-                    butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
+                    {
+                    // The source sheet is 1024 x 683, with uneven row spacing.
+                    // Sample measured row interiors rather than equal quarters.
+                    float top=8.0, bottom=163.0;
+                    if(tile.y==1.0){top=174.0;bottom=330.0;}
+                    if(tile.y==2.0){top=336.0;bottom=491.0;}
+                    if(tile.y==3.0){top=500.0;bottom=674.0;}
+                    vec2 pixel=vec2(tile.x*256.0+4.0+wingUV.x*248.0,
+                        mix(top,bottom,1.0-wingUV.y));
+                    butterfly=texture2D(wildlife,pixel/vec2(1024.0,683.0));
+                    vec2 edge=min(wingUV,1.0-wingUV);
+                    butterfly.a*=smoothstep(0.0,.018,min(edge.x,edge.y));
+                }
                 float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-1.0,duration,flight));
                 col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-foregroundAlpha*step(depth,.70)));
             }
