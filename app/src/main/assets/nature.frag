@@ -147,7 +147,7 @@ vec3 environment(vec2 uv,vec2 p){
     return col;
 }
 #elif SCENE == 13
-uniform sampler2D mapleTree, mapleLeaves;
+uniform sampler2D mapleTree, mapleLeaves, fern;
 uniform vec4 leafPose[4];
 uniform vec2 leafSurface[4];
 
@@ -206,7 +206,12 @@ vec3 environment(vec2 uv,vec2 p){
                 float wingBeat=abs(sin(flight*6.0+companion*2.1));
                 wingBeat=mix(wingBeat,.15+.65*pow(max(0.0,sin(flight*1.1)),12.0),rest);
                 float wingspan=(.035+.064*wingBeat)*depth;
-                vec4 butterfly=life(flightPose/vec2(wingspan,.080*depth)+.5,vec2(0,0));
+                vec2 wingUV=flightPose/vec2(wingspan,.080*depth)+.5;
+                float species=mod(floor(hash(vec2(visit,45.0))*16.0)+companion*7.0,16.0);
+                vec2 tile=vec2(mod(species,4.0),floor(species/4.0));
+                vec4 butterfly=vec4(0.0);
+                if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
+                    butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
                 float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
                 col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
             }
@@ -221,7 +226,16 @@ vec3 environment(vec2 uv,vec2 p){
 
 
     for(int i=0;i<4;i++){
-        if(i==2)col=mix(col,tree.rgb,tree.a);
+        if(i==2){
+            col=mix(col,tree.rgb,tree.a);
+            vec2 fernUV=(uv-vec2(.70,.13))*extent()/vec2(.69,.52)+.5;
+            fernUV-=tilt*.075/vec2(.69,.52);
+            fernUV.x+=.012*sin(t*.65+fernUV.y*3.0)*clamp(fernUV.y,0.0,1.0);
+            if(min(fernUV.x,fernUV.y)>0.0 && max(fernUV.x,fernUV.y)<1.0){
+                vec4 frond=texture2D(fern,vec2(fernUV.x,1.0-fernUV.y));
+                col=mix(col,frond.rgb*(.91+.09*shafts),frond.a);
+            }
+        }
         vec4 pose=leafPose[i];
         vec2 surface=leafSurface[i];
         vec2 local=rot(-pose.w)*((uv-pose.xy)*extent());
