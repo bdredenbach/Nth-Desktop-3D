@@ -264,8 +264,8 @@ vec3 environment(vec2 uv,vec2 p){
                 vec4 butterfly=vec4(0.0);
                 if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
                     butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
-                float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
-                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-foregroundAlpha*(1.0-smoothstep(.40,.70,depth))));
+                float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-1.0,duration,flight));
+                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-foregroundAlpha*step(depth,.70)));
             }
         }
     }
