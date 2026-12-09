@@ -194,6 +194,14 @@ vec3 environment(vec2 uv,vec2 p){
         center.y+=.045*sin(progress*TAU*3.0)*(1.0-rest);
     }
     float depth=mix(1.0,.30,smoothstep(restingVisit?.74:.35,1.0,progress));
+    // The sharp photographic bark and branches occlude the butterfly and distant sunlight.
+    float aspect=resolution.x/resolution.y, treeAspect=2.0/3.0;
+    vec2 fit=.86*min(vec2(1),vec2(aspect/treeAspect,treeAspect/aspect));
+    vec2 treeUV=vec2(.065,.058+.07*(1.0-fit.y))+vec2(uv.x,1.0-uv.y)*fit;
+    treeUV-=vec2(tilt.x,-tilt.y)*.055*fit/extent();
+    vec4 tree=texture2D(mapleTree,clamp(treeUV,.001,.999));
+
+
     if(flight>=0.0 && flight<duration){
         for(int k=0;k<2;k++){
             if(k==0 || mod(visit+1.0,16.0)==0.0){
@@ -213,18 +221,10 @@ vec3 environment(vec2 uv,vec2 p){
                 if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
                     butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
                 float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
-                col=mix(col,butterfly.rgb*.86,butterfly.a*fade);
+                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*(1.0-smoothstep(.0,.5,depth)));
             }
         }
     }
-    // The sharp photographic bark and branches occlude the butterfly and distant sunlight.
-    float aspect=resolution.x/resolution.y, treeAspect=2.0/3.0;
-    vec2 fit=.86*min(vec2(1),vec2(aspect/treeAspect,treeAspect/aspect));
-    vec2 treeUV=vec2(.065,.058+.07*(1.0-fit.y))+vec2(uv.x,1.0-uv.y)*fit;
-    treeUV-=vec2(tilt.x,-tilt.y)*.055*fit/extent();
-    vec4 tree=texture2D(mapleTree,clamp(treeUV,.001,.999));
-
-
     for(int i=0;i<4;i++){
         if(i==2){
             col=mix(col,tree.rgb,tree.a);
@@ -246,6 +246,29 @@ vec3 environment(vec2 uv,vec2 p){
             vec4 leaf=texture2D(mapleLeaves,atlasUV);
             float light=.85+.12*surface.x+.10*shafts;
             col=mix(col,leaf.rgb*light,leaf.a);
+        }
+    }
+    if(flight>=0.0 && flight<duration){
+        for(int k=0;k<2;k++){
+            if(k==0 || mod(visit+1.0,16.0)==0.0){
+                float companion=float(k);
+                vec2 orbit=vec2(cos(flight*.65+companion*PI),sin(flight*.65+companion*PI))*.065;
+                vec2 position=center;
+                if(mod(visit+1.0,16.0)==0.0)position+=orbit/extent();
+                vec2 b=(uv-position)*extent()-tilt*.05*depth;
+                vec2 flightPose=rot(direction*(-.25+.22*sin(flight*.9+companion)))*b;
+                float wingBeat=abs(sin(flight*6.0+companion*2.1));
+                wingBeat=mix(wingBeat,.15+.65*pow(max(0.0,sin(flight*1.1)),12.0),rest);
+                float wingspan=(.035+.064*wingBeat)*depth;
+                vec2 wingUV=flightPose/vec2(wingspan,.080*depth)+.5;
+                float species=mod(floor(hash(vec2(visit,45.0))*16.0)+companion*7.0,16.0);
+                vec2 tile=vec2(mod(species,4.0),floor(species/4.0));
+                vec4 butterfly=vec4(0.0);
+                if(min(wingUV.x,wingUV.y)>0.0 && max(wingUV.x,wingUV.y)<1.0)
+                    butterfly=texture2D(wildlife,(tile+clamp(vec2(wingUV.x,1.0-wingUV.y),.004,.996))*.25);
+                float fade=smoothstep(0.0,2.0,flight)*(1.0-smoothstep(duration-5.0,duration,flight));
+                col=mix(col,butterfly.rgb*.86,butterfly.a*fade*smoothstep(.0,.5,depth));
+            }
         }
     }
     return col;
