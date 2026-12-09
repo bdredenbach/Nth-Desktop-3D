@@ -200,7 +200,7 @@ from functools import lru_cache
 rain_classes=tempfile.TemporaryDirectory()
 java_src=root/'app/src/main/java/com/nth/desktop3d'
 subprocess.run(['javac','-d',rain_classes.name,java_src/'GlassRain.java',java_src/'RainPane.java',
-                root/'tools/RainSnapshot.java'],check=True)
+                root/'tools/RainSnapshot.java',java_src/'CanopyLeaves.java',root/'tools/CanopySnapshot.java'],check=True)
 
 @lru_cache(maxsize=4)
 def rain_sample(w,h,seconds,x,y):
@@ -223,6 +223,16 @@ def upload_rain(sample,program):
         texture_image(0x0DE1,0,fmt,w,h,0,fmt,0x1401,C.cast(data,P))
     pixel_store(0x0CF5,4)
 
+@lru_cache(maxsize=4)
+def canopy_sample(w,h,seconds,x,y,tapped):
+    args=['java','-cp',rain_classes.name,'com.nth.desktop3d.CanopySnapshot',*map(str,(w,h,seconds,x,y))]
+    return subprocess.check_output(args+(['tap'] if tapped else []))
+
+def upload_canopy(sample,program):
+    values=struct.unpack('>24f',sample)
+    gl('glUniform4fv',None,I,I,C.POINTER(F))(uniform(program,b'leafPose[0]'),4,(F*16)(*values[:16]))
+    gl('glUniform2fv',None,I,I,C.POINTER(F))(uniform(program,b'leafSurface[0]'),4,(F*8)(*values[16:]))
+
 # Compile the same specialized programs as SceneSurface. Save real scene-gallery thumbnails.
 def check_nature(mode, texture_name):
     fragment=(root/'app/src/main/assets/nature.frag').read_text()
@@ -239,12 +249,16 @@ def check_nature(mode, texture_name):
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
     if mode==11:
         for name,unit in [('sill',4),('beadMap',6),('waterFilm',7)]:u1i(loc(name),unit)
+    if mode==13:
+        for name,unit,texture in [('mapleTree',6,'canopy_tree'),('mapleLeaves',7,'maple_leaves')]:
+            upload_texture(unit,texture)
+            u1i(loc(name),unit)
     u1i(loc('wildlife'),4)
     position=attribute(program,b'position')
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
@@ -252,6 +266,8 @@ def check_nature(mode, texture_name):
         u1(loc('touchAge'),age)
         if mode==11:
             upload_rain(rain_sample(w,h,seconds,x,y),program)
+        if mode==13:
+            upload_canopy(canopy_sample(w,h,seconds,x,y,tapped),program)
         draw(5,0,4)
         finish()
         assert error()==0
@@ -278,6 +294,12 @@ def check_nature(mode, texture_name):
         dry=np.frombuffer(pixels,dtype=np.uint8).reshape(height,width,4)[::-1,:,:3]
         changed=(np.abs(dry.astype(int)-with_film)>8).any(axis=2)
         assert changed[:height*3//4].sum()>160,'Deposited water film is invisible'
+    if mode==13:
+        resting=np.asarray(render(width,height,2.1))
+        lifted=np.asarray(render(width,height,2.1,tapped=True))
+        changed=(np.abs(lifted.astype(int)-resting)>12).any(axis=2)
+        assert changed.sum()>180,'Tapped canopy leaf did not move in the rendered frame'
+        assert not changed[:height//2].any(),'Tapping the nearest leaf displaced another layer'
     if mode==16:
         undisturbed=np.asarray(render(width,height,3.2))
         scattered=np.asarray(render(width,height,3.2,age=.20))

@@ -447,6 +447,14 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public void pageChanged(){
         if(dockContents!=null)dockContents.rebuild();updateAndroidWallpaperOffsets();int count=store.pages.get(store.page).size();pageLabel.setText("Desktop "+(store.page+1)+" of "+store.pageCount()+"  ·  "+count+" shortcut"+(count==1?"":"s"));
     }
+    @Override public boolean liftCanopyLeaf(float x,float y){
+        if(!scene.isShown() || store.preferences.getInt("wallpaper_source",0)!=0)return false;
+        int[] desktopOrigin=new int[2], sceneOrigin=new int[2];
+        desktop.getLocationInWindow(desktopOrigin);
+        scene.getLocationInWindow(sceneOrigin);
+        return scene.liftCanopyLeaf((x+desktopOrigin[0]-sceneOrigin[0])/Math.max(1,scene.getWidth()),
+                (y+desktopOrigin[1]-sceneOrigin[1])/Math.max(1,scene.getHeight()));
+    }
     @Override public void ripple(float x,float y){
         if(store.preferences.getInt("wallpaper_source",0)==2){int[] position=new int[2];desktop.getLocationInWindow(position);try{android.app.WallpaperManager.getInstance(this).sendWallpaperCommand(root.getWindowToken(),android.app.WallpaperManager.COMMAND_TAP,Math.round(x+position[0]),Math.round(y+position[1]),0,null);}catch(RuntimeException ignored){}return;}
         if(scene.getVisibility()!=View.VISIBLE)return;

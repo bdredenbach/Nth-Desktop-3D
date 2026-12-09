@@ -22,7 +22,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final NatureProgram[] naturePrograms = new NatureProgram[SceneCatalog.BACKDROPS.length];
     private final RainTextures rainTextures = new RainTextures();
     private final GlassRain rain = new GlassRain();
-    private float lastRainTime;
+    private final CanopyLeaves leaves = new CanopyLeaves();
+    private float lastNatureTime;
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
     private final FloatBuffer crystal;
@@ -92,6 +93,9 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         crystalParallax=prefs.parallax(); crystalShadows=prefs.shadows();
     }
     public void tilt(float x,float y) { tiltX=x;tiltY=y; }
+    boolean liftCanopyLeaf(float x,float y) {
+        return sceneMode==SceneCatalog.CANOPY && ambient && leaves.lift(x,1-y);
+    }
     public float elapsedSeconds(){return (SystemClock.uptimeMillis()-start)/1000f;}
     public void ripple(float x,float y) { synchronized(touchData) { int i=(touchIndex++%4)*3;touchData[i]=x;touchData[i+1]=1-y;touchData[i+2]=(SystemClock.uptimeMillis()-start)/1000f; } requestRender(); }
     private static int shader(int type,String source) {
@@ -159,16 +163,22 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             if (entering) {
                 if (selectedMode == SceneCatalog.RAIN) uploadTexture(4,R.drawable.rain_sill);
                 else if (textureBank <= SceneCatalog.RAIN) uploadTexture(4,R.drawable.nature_life);
+                if (selectedMode==SceneCatalog.CANOPY) {
+                    uploadTexture(6,R.drawable.canopy_tree);
+                    uploadTexture(7,R.drawable.maple_leaves);
+                }
                 uploadTexture(3, SceneCatalog.BACKDROPS[index]);
                 textureBank = selectedMode;
-                lastRainTime = t;
+                lastNatureTime = t;
             }
             if (naturePrograms[index] == null) naturePrograms[index] = new NatureProgram(selectedMode, natureFragment);
+            float dt = ambient ? Math.min(.05f, t-lastNatureTime) : 0;
+            lastNatureTime = t;
             if (selectedMode == SceneCatalog.RAIN) {
-                float dt = ambient ? Math.min(.05f, t-lastRainTime) : 0;
                 rain.step(dt, x, y, width/(float)Math.min(width,height), height/(float)Math.min(width,height));
                 rainTextures.sync(rain.pane,sceneTextures,entering,dt>0);
-                lastRainTime = t;
+            } else if (selectedMode == SceneCatalog.CANOPY) {
+                leaves.frame(dt,width,height,x,y);
             }
             float tx, ty, age;
             synchronized(touchData) {
@@ -177,7 +187,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                 ty = touchData[last+1];
                 age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
             }
-            naturePrograms[index].draw(quad,width,height,x,y,ambient?t:0,tx,ty,age,rain);
+            naturePrograms[index].draw(quad,width,height,x,y,ambient?t:0,tx,ty,age,rain,leaves);
             return;
         }
         selectTextureBank(selectedMode);

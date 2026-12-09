@@ -147,33 +147,53 @@ vec3 environment(vec2 uv,vec2 p){
     return col;
 }
 #elif SCENE == 13
+uniform sampler2D mapleTree, mapleLeaves;
+uniform vec4 leafPose[4];
+uniform vec2 leafSurface[4];
+
 vec3 environment(vec2 uv,vec2 p){
-    vec2 q=crop(uv);
-    vec3 col=softPhoto(q+tilt*.007,.0025);
-    // The bright central clearing is far away. The two larger trunks frame its near edges.
-    vec2 mid=q+tilt*.021;
-    float midMask=1.0-smoothstep(.055,.13,abs(mid.x-.59));
-    col=mix(col,photo(mid),midMask);
-    vec2 near=q+tilt*.038;
-    float foreground=max(1.0-smoothstep(.13,.26,near.x),smoothstep(.78,.91,near.x));
-    col=mix(col,photo(near),foreground);
+    vec2 screenCrop=resolution/max(resolution.x,resolution.y);
+    // Keep the photographed solar disk inside the clearing in both orientations.
+    vec2 q=crop(uv)+vec2(.04+.075*(1.0-screenCrop.x),.25*(1.0-screenCrop.y));
+    vec2 sun=vec2(.670,.751);
+    float foreground=max(1.0-smoothstep(.14,.29,q.x),1.0-smoothstep(.13,.58,q.y));
+    vec2 forest=q+tilt*mix(.007,.024,foreground);
+    vec3 col=mix(softPhoto(forest,.0015),photo(forest),foreground);
+    vec2 toSun=forest-sun;
+    col+=vec3(.17,.102,.036)*exp(-dot(toSun,toSun)*890.0);
     float ray=q.x-.48*q.y-tilt.x*.095+sin(t*.18)*.016;
     float shafts=pow(.5+.5*cos(ray*43.0+sin(ray*71.0)),5.0);
-    col+=vec3(.14,.105,.046)*shafts*(1.0-.75*foreground);
+    col+=vec3(.066,.045,.018)*shafts*(1.0-.75*foreground);
     vec2 dust=(p-tilt*.04-vec2(t*.004,t*.006))*27.0;
     vec2 cell=floor(dust),n=fract(dust)-.2-.6*vec2(hash(cell),hash(cell+6.0));
-    col+=vec3(.68,.55,.28)*(1.0-smoothstep(.018,.085,length(n)))*step(.80,hash(cell+8.0));
-    vec2 wind=p-tilt*.053+vec2(t*.017,t*.029);
-    vec2 leaves=wind*4.8,id=floor(leaves);
-    vec2 leaf=rot(t*1.4+hash(id)*TAU)*(fract(leaves)-.5-.24*sin(id.yx+vec2(t*.8,0)));
-    float blade=length(leaf/vec2(.077,.014+.018*abs(sin(t*1.8+id.x))));
-    col=mix(col,vec3(.35,.31,.065),step(.50,hash(id))* (1.0-smoothstep(.8,1.0,blade)));
+    col+=.02*vec3(.68,.55,.28)*(1.0-smoothstep(.018,.085,length(n)))*step(.80,hash(cell+8.0));
     float flight=mod(t+2.0,24.0);
     vec2 b=(uv-vec2(-.1+flight*.135,.61+.09*sin(flight*1.7)))*extent()-tilt*.05;
     vec2 flightPose=rot(-.92+.24*sin(flight*2.0))*b;
     float wingspan=.035+.064*abs(sin(t*10.5));
     vec4 butterfly=life(flightPose/vec2(wingspan,.080)+.5,vec2(0,0));
     col=mix(col,butterfly.rgb*(.79+.13*abs(sin(t*10.5))),butterfly.a);
+    // The sharp photographic bark and branches occlude the butterfly and distant sunlight.
+    float aspect=resolution.x/resolution.y, treeAspect=2.0/3.0;
+    vec2 fit=.86*min(vec2(1),vec2(aspect/treeAspect,treeAspect/aspect));
+    vec2 treeUV=vec2(.065,.058+.07*(1.0-fit.y))+vec2(uv.x,1.0-uv.y)*fit;
+    treeUV-=vec2(tilt.x,-tilt.y)*.055*fit/extent();
+    vec4 tree=texture2D(mapleTree,clamp(treeUV,.001,.999));
+    col=mix(col,tree.rgb,tree.a);
+
+    for(int i=0;i<4;i++){
+        vec4 pose=leafPose[i];
+        vec2 surface=leafSurface[i];
+        vec2 local=rot(-pose.w)*((uv-pose.xy)*extent());
+        vec2 leafUV=local/(pose.z*vec2(surface.x,1.0))+.5;
+        if(min(leafUV.x,leafUV.y)>0.0 && max(leafUV.x,leafUV.y)<1.0){
+            vec2 tile=vec2(mod(surface.y,3.0),floor(surface.y/3.0));
+            vec2 atlasUV=(tile+clamp(vec2(leafUV.x,1.0-leafUV.y),.002,.998))/vec2(3,2);
+            vec4 leaf=texture2D(mapleLeaves,atlasUV);
+            float light=.85+.12*surface.x+.10*shafts;
+            col=mix(col,leaf.rgb*light,leaf.a);
+        }
+    }
     return col;
 }
 #elif SCENE == 14

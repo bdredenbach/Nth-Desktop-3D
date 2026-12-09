@@ -49,8 +49,8 @@ final class SceneLighting {
         float w=root.getWidth(), h=root.getHeight(), longest=Math.max(w,h);
         if(longest<=0)return 0;
         view.getLocationInWindow(location);
-        float qx=.5f+(location[0]+view.getWidth()*.5f-w*.5f)*.88f/longest;
-        float qy=.5f-(location[1]+view.getHeight()*.5f-h*.5f)*.88f/longest;
+        float qx=.54f+.075f*(1-w/longest)+(location[0]+view.getWidth()*.5f-w*.5f)*.88f/longest;
+        float qy=.5f+.25f*(1-h/longest)-(location[1]+view.getHeight()*.5f-h*.5f)*.88f/longest;
         double ray=qx-.48*qy-.095*SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f)
                 +(moving?.016*Math.sin(seconds*.18):0);
         return (float)Math.pow(.5+.5*Math.cos(ray*43+Math.sin(ray*71)),5);

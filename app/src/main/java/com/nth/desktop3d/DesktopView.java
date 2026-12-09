@@ -15,7 +15,7 @@ import java.util.List;
 /** Accessible shortcut planes, with bounded physics and native inverse-transform input. */
 @android.annotation.SuppressLint("ViewConstructor") // Requires the canonical layout and launcher action host.
 final class DesktopView extends FrameLayout {
-    interface Host { DockView folderDock();void open(LauncherStore.Item item);void menu(LauncherStore.Item item);void backgroundMenu();void pageChanged();void ripple(float x,float y);void startMenu();boolean feed();void configureWidget(int id);void gesture(int action);void assignedGesture(String id);boolean startItemDrag(View tile,LauncherStore.Item item);default CrystalCards.Host cardHost(){return null;}default void moveCard(LauncherStore.Item item){}default boolean startSizedDrag(View view,LauncherStore.Item item,float x,float y){return startItemDrag(view,item);} }
+    interface Host { DockView folderDock();void open(LauncherStore.Item item);void menu(LauncherStore.Item item);void backgroundMenu();void pageChanged();void ripple(float x,float y);default boolean liftCanopyLeaf(float x,float y){return false;}void startMenu();boolean feed();void configureWidget(int id);void gesture(int action);void assignedGesture(String id);boolean startItemDrag(View tile,LauncherStore.Item item);default CrystalCards.Host cardHost(){return null;}default void moveCard(LauncherStore.Item item){}default boolean startSizedDrag(View view,LauncherStore.Item item,float x,float y){return startItemDrag(view,item);} }
     private final LauncherStore store;
     private final AppCatalog catalog;
     private final LauncherWidgetHost widgetHost;
@@ -543,7 +543,7 @@ final class DesktopView extends FrameLayout {
             touching=true;held=false;verticalGesture=false;doubleArmed=android.os.SystemClock.uptimeMillis()-lastBackgroundTap<320;downX=e.getX();downY=e.getY();
             boolean meadow = store.mode == SceneCatalog.FIREFLIES && store.preferences.getInt("wallpaper_source",0)==0;
             if (meadow && !modal) host.ripple(downX,downY);
-            if(!itemAt(downX,downY)&&(workspace==null||!workspace.resizing())){removeCallbacks(backgroundHold);postDelayed(backgroundHold,ViewConfiguration.getLongPressTimeout());if(!meadow)host.ripple(downX,downY);}
+            if(!itemAt(downX,downY)&&(workspace==null||!workspace.resizing())){removeCallbacks(backgroundHold);postDelayed(backgroundHold,ViewConfiguration.getLongPressTimeout());if(!meadow && (store.mode!=SceneCatalog.CANOPY || store.preferences.getInt("wallpaper_source",0)!=0))host.ripple(downX,downY);}
         }
         if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&Math.hypot(e.getX()-downX,e.getY()-downY)>ViewConfiguration.get(getContext()).getScaledTouchSlop())removeCallbacks(backgroundHold);
         boolean result=super.dispatchTouchEvent(e);
@@ -587,7 +587,11 @@ final class DesktopView extends FrameLayout {
                         float tilt=endDx>0?12f:-12f;
                         stage.animate().rotationY(tilt).setDuration(110).withEndAction(()->stage.animate().rotationY(0).setDuration(240).start()).start();
                     }else changePage(endDx<0?1:-1);
-                }else if(!swiping&&!verticalGesture){long now=android.os.SystemClock.uptimeMillis();if(now-lastBackgroundTap<320){lastBackgroundTap=0;host.assignedGesture("gesture_double");}else lastBackgroundTap=now;performClick();}
+                }else if(!swiping&&!verticalGesture){
+                    if(!modal && store.mode==SceneCatalog.CANOPY && host.liftCanopyLeaf(e.getX(),e.getY())){
+                        lastBackgroundTap=0;performClick();return true;
+                    }
+                    long now=android.os.SystemClock.uptimeMillis();if(now-lastBackgroundTap<320){lastBackgroundTap=0;host.assignedGesture("gesture_double");}else lastBackgroundTap=now;performClick();}
             }return true;
             case MotionEvent.ACTION_CANCEL:removeCallbacks(backgroundHold);return true;
             default:return true;

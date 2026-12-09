@@ -12,7 +12,7 @@ final class SceneCatalog {
     static final String[] DESCRIPTIONS={"A photographic dusk lake, near shoreline and optical glass orb.","Tilt, toss, and play with your shortcuts.","A sunlit planet turning against distant stars.","Koi, floating leaves, and touch ripples.","Layered architectural glass. Sky reflections in motion.","Moving northern lights above moonlit alpine peaks.","Luminous jellyfish drifting through deep blue water.","Photographic glasses. A clearer city through moving lenses.","Translucent ice floes drifting on cold blue water.","Molten currents through deeply textured basalt.","Cratered asteroids drifting at different depths among stars.",
             "Tilt to steer rain down a candlelit window. Watch the drops gather beads and leave wet trails.",
             "A swaying web holds tiny inverted garden reflections.",
-            "Sunbeams cross redwood trunks, floating dust and fluttering leaves.",
+            "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
             "Brass and steel gears advance with an audible escapement.",
             "Lightning illuminates layered thunderheads from within.",
             "Tap the dusk meadow to scatter the glowing fireflies.",
