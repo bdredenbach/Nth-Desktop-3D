@@ -192,6 +192,37 @@ assert strings,'Cannot locate mesh shaders'
 mesh=create_program();attach(mesh,shader(0x8B31,json.loads(strings[1])));attach(mesh,shader(0x8B30,json.loads(strings[2])));link(mesh);get_program(mesh,0x8B82,C.byref(ok));assert ok.value,'Mesh link failed'
 print(json.dumps({'renderer':get_string(0x1F01).decode(),'scenes':results,'mesh':'compiled and linked','tilted_pond_ripple':'rendered'}))
 
+# Generate the actual CPU simulation state for the GPU rain test.
+import struct
+import subprocess
+import tempfile
+from functools import lru_cache
+rain_classes=tempfile.TemporaryDirectory()
+java_src=root/'app/src/main/java/com/nth/desktop3d'
+subprocess.run(['javac','-d',rain_classes.name,java_src/'GlassRain.java',java_src/'RainPane.java',
+                root/'tools/RainSnapshot.java'],check=True)
+
+@lru_cache(maxsize=4)
+def rain_sample(w,h,seconds,x,y):
+    return subprocess.check_output(['java','-cp',rain_classes.name,'com.nth.desktop3d.RainSnapshot',
+                                    *map(str,(w,h,seconds,x,y))])
+
+def upload_rain(sample,program):
+    cols,rows,fw,fh=struct.unpack_from('>4i',sample)
+    centers=struct.unpack_from('>30f',sample,16)
+    split=136+cols*rows*4
+    u3v(uniform(program,b'drops[0]'),10,(F*30)(*centers))
+    pixel_store=gl('glPixelStorei',None,U,I)
+    pixel_store(0x0CF5,1)
+    for unit,w,h,fmt,raw in ((6,cols,rows,0x1908,sample[136:split]),(7,fw,fh,0x1909,sample[split:])):
+        active_texture(0x84C0+unit)
+        bind_texture(0x0DE1,textures[unit])
+        for key,value in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:
+            texture_parameter(0x0DE1,key,value)
+        data=(C.c_ubyte*len(raw)).from_buffer_copy(raw)
+        texture_image(0x0DE1,0,fmt,w,h,0,fmt,0x1401,C.cast(data,P))
+    pixel_store(0x0CF5,4)
+
 # Compile the same specialized programs as SceneSurface. Save real scene-gallery thumbnails.
 def check_nature(mode, texture_name):
     fragment=(root/'app/src/main/assets/nature.frag').read_text()
@@ -205,7 +236,9 @@ def check_nature(mode, texture_name):
     upload_texture(3,'nature_'+texture_name)
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
-    upload_texture(4,'nature_life')
+    upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==11:
+        for name,unit in [('sill',4),('beadMap',6),('waterFilm',7)]:u1i(loc(name),unit)
     u1i(loc('wildlife'),4)
     position=attribute(program,b'position')
     enable(position)
@@ -218,10 +251,7 @@ def check_nature(mode, texture_name):
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
         if mode==11:
-            centers=[]
-            for i in range(10):
-                centers.extend([(.19+i*.373)%1,(.04+i*.41-seconds*(.015+i*.002))%1,.010+.002*i])
-            u3v(loc('drops[0]'),10,(F*30)(*centers))
+            upload_rain(rain_sample(w,h,seconds,x,y),program)
         draw(5,0,4)
         finish()
         assert error()==0
@@ -237,6 +267,17 @@ def check_nature(mode, texture_name):
         assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
+    if mode==11:
+        data=rain_sample(width,height,3.2,0,0)
+        with_film=np.asarray(render(width,height,3.2))
+        cols,rows,fw,fh=struct.unpack_from('>4i',data)
+        upload_rain(data[:-fw*fh]+bytes(fw*fh),program)
+        draw(5,0,4);finish()
+        pixels=(C.c_ubyte*(width*height*4))()
+        read(0,0,width,height,0x1908,0x1401,pixels)
+        dry=np.frombuffer(pixels,dtype=np.uint8).reshape(height,width,4)[::-1,:,:3]
+        changed=(np.abs(dry.astype(int)-with_film)>8).any(axis=2)
+        assert changed[:height*3//4].sum()>160,'Deposited water film is invisible'
     if mode==16:
         undisturbed=np.asarray(render(width,height,3.2))
         scattered=np.asarray(render(width,height,3.2,age=.20))

@@ -20,6 +20,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     static final String QUAD_VERTEX = "attribute vec2 position;void main(){gl_Position=vec4(position,0,1);}";
     private final String fragment, natureFragment;
     private final NatureProgram[] naturePrograms = new NatureProgram[SceneCatalog.BACKDROPS.length];
+    private final RainTextures rainTextures = new RainTextures();
     private final GlassRain rain = new GlassRain();
     private float lastRainTime;
     private final long start = SystemClock.uptimeMillis();
@@ -154,8 +155,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         if (selectedMode >= SceneCatalog.RAIN) {
             int index = selectedMode - SceneCatalog.RAIN;
-            if (textureBank != selectedMode) {
-                if (textureBank < SceneCatalog.RAIN) uploadTexture(4, R.drawable.nature_life);
+            boolean entering = textureBank != selectedMode;
+            if (entering) {
+                if (selectedMode == SceneCatalog.RAIN) uploadTexture(4,R.drawable.rain_sill);
+                else if (textureBank <= SceneCatalog.RAIN) uploadTexture(4,R.drawable.nature_life);
                 uploadTexture(3, SceneCatalog.BACKDROPS[index]);
                 textureBank = selectedMode;
                 lastRainTime = t;
@@ -164,6 +167,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             if (selectedMode == SceneCatalog.RAIN) {
                 float dt = ambient ? Math.min(.05f, t-lastRainTime) : 0;
                 rain.step(dt, x, y, width/(float)Math.min(width,height), height/(float)Math.min(width,height));
+                rainTextures.sync(rain.pane,sceneTextures,entering,dt>0);
                 lastRainTime = t;
             }
             float tx, ty, age;

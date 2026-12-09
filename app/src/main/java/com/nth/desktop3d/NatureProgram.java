@@ -19,6 +19,11 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.RAIN) {
+            GLES20.glUniform1i(uniform("sill"), 4);
+            GLES20.glUniform1i(uniform("beadMap"), 6);
+            GLES20.glUniform1i(uniform("waterFilm"), 7);
+        }
     }
 
     private int uniform(String name) {

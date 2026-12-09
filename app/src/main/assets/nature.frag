@@ -53,23 +53,60 @@ vec3 bead(vec3 base,vec2 n,vec2 center){
 #endif
 
 #if SCENE == 11
+uniform sampler2D sill, beadMap, waterFilm;
+
+vec3 windowsill(vec3 col,vec2 uv){
+    // Anchor the photograph to the short side so the candle keeps its shape in landscape.
+    vec2 near=vec2(uv.x-.76,uv.y)*extent()-tilt*vec2(.058,.024);
+    float shelfY=min(.175,.12*extent().y);
+    vec2 pixel=vec2(1120.0,782.0)+vec2(near.x,shelfY-near.y)/.00080;
+    if(pixel.y<520.0)return col;
+    float flicker=.55*sin(t*3.4)+.29*sin(t*5.7)+.16*sin(t*8.3);
+    // Flex the flame about its wick. The glass holder and its contact shadow stay planted.
+    vec2 flame=pixel-vec2(1120,630);
+    float warm=exp(-dot(flame,flame)/9900.0);
+    col+=vec3(.088,.041,.009)*warm*(.94+.06*flicker);
+    float tip=(1.0-smoothstep(567.0,645.0,pixel.y))* (1.0-smoothstep(12.0,30.0,abs(flame.x)));
+    pixel.x-=tip*flicker*5.0;
+    pixel.y+=tip*flicker*2.5;
+    if(pixel.x<0.0)pixel.x=abs(mod(pixel.x+320.0,640.0)-320.0);
+    if(pixel.x>1536.0)pixel.x=1536.0-abs(mod(pixel.x-1536.0+100.0,200.0)-100.0);
+    vec4 wood=texture2D(sill,clamp((pixel-vec2(0,520))/vec2(1536,504),.001,.999));
+    wood.rgb*=1.0+.07*flicker*warm;
+    return mix(col,wood.rgb,wood.a);
+}
+
 vec3 environment(vec2 uv,vec2 p){
     vec2 q=crop(uv)+tilt*.011;
     float focus=clamp(.5+tilt.y*.5,0.0,1.0);
     vec3 col=softPhoto(q,.003+.013*abs(q.y-focus));
-    vec2 sheet=p-tilt*.041;
-    vec2 grid=sheet*34.0,cell=floor(grid);
-    vec2 offset=vec2(hash(cell),hash(cell+14.0))*.64+.18;
-    vec2 delta=(fract(grid)-offset)/(.05+.15*hash(cell+7.0));
-    col=bead(col,delta,q);
+    // Mobile drops, condensation and old tracks all live on the SAME pane.
+    vec2 pane=uv-tilt*.024/extent();
+    vec2 physical=pane*extent();
+    vec2 filmSize=floor(extent()*224.0+.5);
+    vec2 filmUV=physical*224.0/filmSize;
+    if(min(filmUV.x,filmUV.y)>0.0 && max(filmUV.x,filmUV.y)<1.0){
+        vec2 texel=1.0/filmSize;
+        float wet=texture2D(waterFilm,filmUV).r;
+        vec2 slope=vec2(texture2D(waterFilm,filmUV+vec2(texel.x,0)).r-texture2D(waterFilm,filmUV-vec2(texel.x,0)).r,
+                        texture2D(waterFilm,filmUV+vec2(0,texel.y)).r-texture2D(waterFilm,filmUV-vec2(0,texel.y)).r);
+        // A thin clear ribbon bends the pine image and catches daylight on its raised edge.
+        col=mix(col,photo(q+slope*.016),wet*.57);
+        float edge=dot(slope,normalize(vec2(-.87,.36)+tilt*.15));
+        col=col*(1.0-.24*max(-edge,0.0))+vec3(.35,.41,.43)*max(edge,0.0);
+    }
+    vec2 grid=physical*34.0+3.0;
+    vec2 cells=ceil(extent()*34.0)+6.0;
+    vec3 pin=texture2D(beadMap,(floor(grid)+.5)/cells).rgb;
+    if(pin.b>.001)col=bead(col,(fract(grid)-pin.rg)/pin.b,q);
     for(int i=0;i<10;i++){
-        vec2 center=drops[i].xy+tilt*.024/extent();
-        vec2 n=(uv-center)*extent()/drops[i].z;
+        vec2 center=drops[i].xy;
+        vec2 n=(pane-center)*extent()/drops[i].z;
         n.x+=clamp(n.y,-1.0,1.0)*tilt.x*.18;
         n.y*=.79;
         col=bead(col,n,crop(center));
     }
-    return col;
+    return windowsill(col,uv);
 }
 #elif SCENE == 12
 vec3 environment(vec2 uv,vec2 p){
