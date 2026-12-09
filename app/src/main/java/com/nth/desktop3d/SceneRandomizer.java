@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Foreground-only scene cycling; no alarm, service or background wakeup. */
 final class SceneRandomizer {
-    static final int ALL=(1<<11)-1;
+    static final int ALL=(1<<LauncherStore.MODES.length)-1;
     static final String[] INTERVALS={"15 minutes","30 minutes","1 hour","3 hours","6 hours","24 hours"};
     static final long[] MINUTES={15,30,60,180,360,1440};
     private final LauncherStore store;private final Random random;

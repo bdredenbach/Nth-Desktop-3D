@@ -110,6 +110,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private float currentX,currentY;
     private FolderMotion folderMotion;private String physicalFolderId;
     private SceneRandomizer sceneRandomizer;private long shuffleHomeAfter;private AlertDialog randomizerDialog;private AlertDialog scenePackConfirmation;
+    private final WatchTick watchTick = new WatchTick();
+    private boolean watchSound;
     private SceneLighting sceneLighting;
     SceneLighting sceneLighting(){return sceneLighting;}
 
@@ -123,6 +125,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
             // Rendering tiers govern GPU submission cadence; Android power saver always wins.
             long interval=(powerSave||crystal.qualityIndex()==0)?33_000_000L:16_000_000L;
             boolean animate=store.ambient&&!store.reducedMotion&&!systemReduced&&!powerSave;
+            watchTick.update(MainActivity.this,scene.elapsedSeconds(),animate && watchSound
+                    && store.mode==SceneCatalog.MOVEMENT && panel==null && hasWindowFocus() && scene.isShown());
             if(scene.getVisibility()==View.VISIBLE&&time-lastRender>=interval&&(animate||sceneDirty||android.os.SystemClock.uptimeMillis()<rippleUntil)){scene.requestRender();lastRender=time;sceneDirty=false;}
             Choreographer.getInstance().postFrameCallback(this);
         }
@@ -332,7 +336,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override protected void onStart(){super.onStart();if(discover!=null)discover.start();try{widgetHost.startListening();dockWidgetHost.startListening();widgetListening=true;}catch(RuntimeException error){android.util.Log.e("NthWidgets","Could not listen for widget updates",error);}}
     @Override protected void onStop(){if(discover!=null)discover.stop();if(widgetListening){widgetHost.stopListening();dockWidgetHost.stopListening();widgetListening=false;}super.onStop();}
     @Override protected void onResume(){super.onResume();resumed=true;shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;desktop.foreground(true);previousFrame=lastRender=0;scene.onResume();applySettings(false);Choreographer.getInstance().removeFrameCallback(frames);Choreographer.getInstance().postFrameCallback(frames);handler.removeCallbacks(clockTick);clockTick.run();if(loaded)reloadApps();if(discover!=null)discover.resume();if(cardsView!=null)cardsView.refresh();if(setupPending())queueSetupReturn();if(nativeFeed!=null)nativeFeed.resume();}
-    @Override protected void onPause(){desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null)sceneComposer.reduced(true);Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();if(!fullRestoreRunning){desktop.savePositions();store.save();savePanel();}if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
+    @Override protected void onPause(){watchTick.release();desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null)sceneComposer.reduced(true);Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();if(!fullRestoreRunning){desktop.savePositions();store.save();savePanel();}if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
     @Override protected void onDestroy(){desktop.disposeCards();if(randomizerDialog!=null)randomizerDialog.dismiss();if(scenePackConfirmation!=null)scenePackConfirmation.dismiss();stopFolderMotion();if(sceneComposer!=null){sceneComposer.persistNow();sceneComposer.dispose();sceneComposer=null;}if(layeredWallpaper!=null)layeredWallpaper.dispose();if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}destroyed=true;if(restoreConfirmation!=null){restoreConfirmation.dismiss();restoreConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacksAndMessages(null);catalog.launcher.unregisterCallback(packageCallback);unregisterReceiver(powerReceiver);loader.shutdownNow();sceneFiles.shutdown();if(desktopManager!=null)desktopManager.dispose();widgetHost.releaseViews();dockWidgetHost.releaseViews();if(shortcuts!=null)shortcuts.destroy();if(settingsStudio!=null)settingsStudio.dispose();if(cardsView!=null)cardsView.dispose();if(nativeFeed!=null)nativeFeed.dispose();if(discover!=null)discover.destroy();super.onDestroy();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(setupPending()){queueSetupReturn();return;}boolean alreadyHome=resumed&&getWindow().getDecorView().hasWindowFocus()&&overlay==null&&store.page==store.homePage();closePanel();motion.recenter();if(!shortcuts.handle(intent)&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)){if(alreadyHome)assignedGesture("gesture_home");else{store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){restoreDesktopMotion();if(store!=null&&setupPending())queueSetupReturn();}}
@@ -361,6 +365,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         systemReduced=Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1)==0;
         boolean reduced=store.reducedMotion||systemReduced;if(reduced||powerSave)stopFolderMotion();
         if(discover!=null&&(!crystal.feedEnabled()||crystal.feedProvider()!=0))discover.disable();
+        watchSound=store.preferences.getBoolean("watch_tick",true);
         sceneRandomizer.sync(System.currentTimeMillis());applyWallpaper(reduced);scene.configure(store,powerSave,systemReduced);scene.configureCrystal(crystal);sceneLighting.configure(store,crystal,powerSave,systemReduced);desktop.configure(reduced,powerSave);modeLabel.setText((store.preferences.getInt("wallpaper_source",0)==3?"My layered scene":store.preferences.getInt("wallpaper_source",0)==2?"Android wallpaper":store.preferences.getInt("wallpaper_source",0)==1?"Photo wallpaper":LauncherStore.MODES[store.mode])+(reduced?" · reduced motion":""));
         if(resumed)motion.resume(store.tilt&&crystal.parallax()&&!reduced&&!powerSave);if(rebuild)desktop.rebuild();sceneDirty=true;scene.requestRender();pageChanged();applyDesktopChrome();
     }
@@ -445,7 +450,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public void ripple(float x,float y){
         if(store.preferences.getInt("wallpaper_source",0)==2){int[] position=new int[2];desktop.getLocationInWindow(position);try{android.app.WallpaperManager.getInstance(this).sendWallpaperCommand(root.getWindowToken(),android.app.WallpaperManager.COMMAND_TAP,Math.round(x+position[0]),Math.round(y+position[1]),0,null);}catch(RuntimeException ignored){}return;}
         if(scene.getVisibility()!=View.VISIBLE)return;
-        if(store.mode==3&&store.ripples&&!store.reducedMotion&&!systemReduced)rippleUntil=android.os.SystemClock.uptimeMillis()+3600;
+        if((store.mode==3&&store.ripples||store.mode==SceneCatalog.FIREFLIES&&!powerSave)&&!store.reducedMotion&&!systemReduced)rippleUntil=android.os.SystemClock.uptimeMillis()+3600;
         int[] loc=new int[2];desktop.getLocationInWindow(loc);scene.ripple((x+loc[0])/Math.max(1,root.getWidth()),(y+loc[1])/Math.max(1,root.getHeight()));
     }
     @Override public void open(LauncherStore.Item item){if(item.card()){showCards(item.key);return;}if(item.folder())showFolder(item);else if(PinnedShortcuts.isShortcut(item)){closePanel();shortcuts.open(item);}else launch(item.key);}

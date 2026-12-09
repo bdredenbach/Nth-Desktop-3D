@@ -1,0 +1,287 @@
+// SceneSurface builds one GLES2 variant per scene, keeping the other environments off the GPU path.
+precision highp float;
+uniform sampler2D backdrop, wildlife;
+uniform vec2 resolution, tilt;
+uniform float t; // Ambient clock. Held at zero when ambient motion is off.
+uniform float touchAge;
+uniform vec2 touchPoint;
+uniform vec3 drops[10]; // UV center and physical radius (units of the short screen side).
+const float PI=3.14159265, TAU=6.28318531;
+
+float hash(vec2 p) {
+    vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p) {
+    vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.0),f.x),f.y);
+}
+mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+vec2 extent(){return resolution/min(resolution.x,resolution.y);}
+vec2 crop(vec2 uv){return .5+(uv-.5)*resolution/max(resolution.x,resolution.y)*.88;}
+vec3 photo(vec2 q){return texture2D(backdrop,vec2(q.x,1.0-q.y)).rgb;}
+vec3 softPhoto(vec2 q,float r){
+    return (photo(q)*2.0+photo(q+vec2(r,r))+photo(q-vec2(r,r))
+          +photo(q+vec2(r,-r))+photo(q-vec2(r,-r)))/6.0;
+}
+float segment(vec2 p,vec2 a,vec2 b){
+    vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/max(dot(v,v),.0000001),0.0,1.0));
+}
+float line(float d,float width){float aa=1.0/min(resolution.x,resolution.y);return 1.0-smoothstep(width,width+aa,d);}
+
+// Isolated foreground photographs share a two-by-two atlas, in bitmap (top-down) order.
+vec4 life(vec2 uv,vec2 tile){
+    if(min(uv.x,uv.y)<0.0 || max(uv.x,uv.y)>1.0)return vec4(0);
+    return texture2D(wildlife,(tile+clamp(vec2(uv.x,1.0-uv.y),.002,.998))*.5);
+}
+
+#if SCENE == 11 || SCENE == 12
+vec3 bead(vec3 base,vec2 n,vec2 center){
+    float d=dot(n,n);
+    if(d>=1.0)return base;
+    float z=sqrt(max(0.0,1.0-d));
+    vec3 normal=vec3(n,z);
+    // A bead acts as a small convex lens: the garden is inverted on BOTH axes.
+    vec3 refracted=photo(mix(vec2(.5),center,.25)-n*.41+tilt*.032);
+    vec3 light=normalize(vec3(-.46,.69,.69)+vec3(tilt*.32,0));
+    float rim=pow(1.0-z,3.0);
+    vec3 glass=refracted*(.82+.15*z)+vec3(.31,.39,.40)*rim;
+    glass+=vec3(1.0,.98,.86)*pow(max(dot(normal,light),0.0),48.0);
+    return mix(base,glass,1.0-smoothstep(.89,1.0,d));
+}
+#endif
+
+#if SCENE == 11
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=crop(uv)+tilt*.011;
+    float focus=clamp(.5+tilt.y*.5,0.0,1.0);
+    vec3 col=softPhoto(q,.003+.013*abs(q.y-focus));
+    vec2 sheet=p-tilt*.041;
+    vec2 grid=sheet*34.0,cell=floor(grid);
+    vec2 offset=vec2(hash(cell),hash(cell+14.0))*.64+.18;
+    vec2 delta=(fract(grid)-offset)/(.05+.15*hash(cell+7.0));
+    col=bead(col,delta,q);
+    for(int i=0;i<10;i++){
+        vec2 center=drops[i].xy+tilt*.024/extent();
+        vec2 n=(uv-center)*extent()/drops[i].z;
+        n.x+=clamp(n.y,-1.0,1.0)*tilt.x*.18;
+        n.y*=.79;
+        col=bead(col,n,crop(center));
+    }
+    return col;
+}
+#elif SCENE == 12
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=crop(uv)+tilt*.012;
+    vec3 col=softPhoto(q,.008)*.82;
+    vec2 web=p-vec2(-.075,.09)-tilt*.057;
+    web.x+=.012*sin(t*.7+web.y*3.8)+.014*web.y*web.y;
+    web.y+=.008*cos(t*.52+web.x*4.1);
+    float a=atan(web.y,web.x),r=length(web),sectors=22.0;
+    float sector=a/TAU*sectors;
+    float j=floor(sector+.5);
+    float local=(sector-j)*TAU/sectors;
+    float spoke=r*abs(sin(local));
+    // Silk sags between successive radial anchors, as do the beads attached to it.
+    float sag=1.0-.045*sin(PI*abs(sector-j)*2.0);
+    float turn=r/sag/.064-a/TAU;
+    float ring=abs(fract(turn+.5)-.5)*.064*sag;
+    float silk=line(min(spoke,ring),.00052);
+    col=mix(col,vec3(.80,.80,.65),silk*(.29+.32*pow(.5+.5*cos(a+tilt.x),3.0)));
+    float band=floor(turn+.5);
+    // Several beads hang between spokes; older outer turns collect the largest drops.
+    float along=(sector-j)*TAU/sectors*r;
+    float spacing=.040+.014*hash(vec2(j,band));
+    float beadNumber=floor(along/spacing+.5);
+    float seed=hash(vec2(j*7.0+beadNumber,band));
+    float radius=(.0028+.0125*pow(seed,2.4))*(.60+.65*smoothstep(.08,.65,r));
+    vec2 n=vec2(along-beadNumber*spacing,(turn-band)*.064+.16*radius)/radius;
+    col=bead(col,n,q);
+    float crossing=mod(t+6.0,31.0);
+    if(crossing<9.0){
+        float direction=TAU*3.0/sectors;
+        vec2 s=rot(-direction)*web-vec2(.79-crossing*.092,0);
+        vec2 stride=s/vec2(.098,.091)+.5;
+        stride.y+=.023*sin(t*8.0+s.x*70.0)*smoothstep(.10,.48,abs(stride.y-.5));
+        vec4 spider=life(stride,vec2(1,0));
+        col=mix(col,spider.rgb*.76,spider.a);
+    }
+    return col;
+}
+#elif SCENE == 13
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=crop(uv);
+    vec3 col=softPhoto(q+tilt*.007,.0025);
+    // The bright central clearing is far away. The two larger trunks frame its near edges.
+    vec2 mid=q+tilt*.021;
+    float midMask=1.0-smoothstep(.055,.13,abs(mid.x-.59));
+    col=mix(col,photo(mid),midMask);
+    vec2 near=q+tilt*.038;
+    float foreground=max(1.0-smoothstep(.13,.26,near.x),smoothstep(.78,.91,near.x));
+    col=mix(col,photo(near),foreground);
+    float ray=q.x-.48*q.y-tilt.x*.095+sin(t*.18)*.016;
+    float shafts=pow(.5+.5*cos(ray*43.0+sin(ray*71.0)),5.0);
+    col+=vec3(.14,.105,.046)*shafts*(1.0-.75*foreground);
+    vec2 dust=(p-tilt*.04-vec2(t*.004,t*.006))*27.0;
+    vec2 cell=floor(dust),n=fract(dust)-.2-.6*vec2(hash(cell),hash(cell+6.0));
+    col+=vec3(.68,.55,.28)*(1.0-smoothstep(.018,.085,length(n)))*step(.80,hash(cell+8.0));
+    vec2 wind=p-tilt*.053+vec2(t*.017,t*.029);
+    vec2 leaves=wind*4.8,id=floor(leaves);
+    vec2 leaf=rot(t*1.4+hash(id)*TAU)*(fract(leaves)-.5-.24*sin(id.yx+vec2(t*.8,0)));
+    float blade=length(leaf/vec2(.077,.014+.018*abs(sin(t*1.8+id.x))));
+    col=mix(col,vec3(.35,.31,.065),step(.50,hash(id))* (1.0-smoothstep(.8,1.0,blade)));
+    float flight=mod(t+2.0,24.0);
+    vec2 b=(uv-vec2(-.1+flight*.135,.61+.09*sin(flight*1.7)))*extent()-tilt*.05;
+    vec2 flightPose=rot(-.92+.24*sin(flight*2.0))*b;
+    float wingspan=.035+.064*abs(sin(t*10.5));
+    vec4 butterfly=life(flightPose/vec2(wingspan,.080)+.5,vec2(0,0));
+    col=mix(col,butterfly.rgb*(.79+.13*abs(sin(t*10.5))),butterfly.a);
+    return col;
+}
+#elif SCENE == 14
+vec3 alloy(vec2 p,vec3 metal,float angle){
+    float grain=noise(p*vec2(80,620))*.07;
+    float shine=pow(.5+.5*cos(angle-tilt.x*1.9+tilt.y+1.1),4.0);
+    return metal*(.49+shine*.88+grain)+vec3(.13)*shine;
+}
+vec3 gear(vec3 col,vec2 q,float radius,float count,float phase,vec3 metal,float blur){
+    vec2 g=q/radius;
+    float r=length(g),angle=atan(g.y,g.x);
+    float tooth=.94+.058*clamp(cos((angle-phase)*count)*2.1,-1.0,1.0);
+    float edge=tooth-r;
+    float spoke=abs(sin((angle-phase)*3.0))*r;
+    float metalDist=min(edge,max(max(r-.75,.23-r),.061-spoke));
+    float aa=blur+1.1/(min(resolution.x,resolution.y)*radius);
+    col*=1.0-.44*smoothstep(-.10,-.015,metalDist);
+    vec3 grain=alloy(g,metal,angle+sin(r*420.0)*.15);
+    grain+=vec3(.37,.32,.21)*(1.0-smoothstep(.006,.035,abs(metalDist)))*(.6+.4*sin(angle+tilt.x));
+    float bevel=1.0-smoothstep(.006,.035,metalDist);
+    grain=mix(grain,grain*(.55+.55*cos(angle-tilt.x-.8)),bevel*.72);
+    grain*=.88+.12*smoothstep(.69,.78,r);
+    grain+=vec3(.16)*exp(-abs(r-.815)*140.0);
+    col=mix(col,grain,smoothstep(-aa,aa,metalDist));
+    float hub=1.0-smoothstep(.102,.112,r);
+    col=mix(col,alloy(g,vec3(.68,.71,.73),angle),hub);
+    float slot=abs(dot(g,vec2(cos(phase+.6),sin(phase+.6))));
+    return mix(col,vec3(.08,.074,.068),hub*(1.0-smoothstep(.008,.021,slot)));
+}
+vec3 environment(vec2 uv,vec2 p){
+    vec2 plate=p-tilt*.009;
+    float milling=.5+.5*cos(length(fract(plate*8.0)-.5)*119.0);
+    vec3 col=softPhoto(crop(uv)+tilt*.009,.0016)*(.73+.055*milling);
+    vec3 brass=vec3(.79,.56,.24),steel=vec3(.58,.64,.69);
+    float tick=floor(t)+smoothstep(.0,.09,fract(t));
+    float a=tick*TAU/180.0;
+    col=gear(col,p-vec2(.03,.46)-tilt*.014,.33,36.0,a,steel,.018);
+    col=gear(col,p-vec2(-.28,-.37)-tilt*.026,.29,32.0,-a*1.125,brass,.009);
+    vec2 near=p-tilt*.043;
+    col=gear(col,near-vec2(.31,.15),.24,24.0,-a*1.25+PI/24.0,steel,.002);
+    col=gear(col,near-vec2(-.16,.04),.25,25.0,a*1.2,brass,.002);
+    col=gear(col,near-vec2(.17,-.25),.20,20.0,-a*1.5+PI/20.0,brass,.002);
+    // Balance spring and ruby-bearing bridge sit above the gear train.
+    vec2 jewel=p-tilt*.059-vec2(-.15,-.51);
+    float jr=length(jewel),ja=atan(jewel.y,jewel.x);
+    float spiral=abs(fract(jr/.014-ja/TAU+.5+sin(t*PI*2.0)*.13)-.5)*.014;
+    col=mix(col,steel,line(spiral,.0015)*(1.0-smoothstep(.09,.104,jr)));
+    float bridge=segment(jewel,vec2(0),vec2(-.52,-.25));
+    col=mix(col,alloy(jewel,steel,ja),1.0-smoothstep(.036,.041,bridge));
+    col=mix(col,vec3(.49,.035,.12)+vec3(.45,.28,.32)*pow(max(0.0,1.0-length(jewel-vec2(-.006,.007))/.012),2.0),1.0-smoothstep(.017,.02,jr));
+    return col;
+}
+#elif SCENE == 15
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=crop(uv);
+    vec2 drift=.012*vec2(sin(t*.052),cos(t*.065));
+    vec3 col=softPhoto(q+tilt*.009+drift,.005);
+    vec2 front=q+tilt*.040-drift*.8;
+    front+=.009*vec2(noise(front*7.0+t*.04),noise(front*11.0-t*.046));
+    vec3 cloud=photo(front);
+    float density=1.0-smoothstep(.17,.60,dot(cloud,vec3(.27,.58,.15)));
+    col=mix(col,cloud,.75*density);
+    float phase=mod(t,12.0)-5.0;
+    float flash=exp(-abs(phase)*5.5);
+    vec2 strike=(q-vec2(.62,.57)-tilt*.019)*vec2(1.15,1.0);
+    float scatter=exp(-dot(strike,strike)*9.0);
+    return col+vec3(.44,.49,.60)*flash*scatter*(1.0-.56*density)+vec3(.017,.021,.032)*density;
+}
+#elif SCENE == 16
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=crop(uv)+tilt*.009;
+    vec3 col=softPhoto(q,.004);
+    for(int i=0;i<4;i++){
+        float layer=float(i);
+        float width=.17+.072*layer;
+        vec2 position=(uv*extent()-tilt*(.011+layer*.013));
+        float horizontal=position.x/width+layer*2.43;
+        float id=floor(horizontal),seed=hash(vec2(id,layer));
+        float height=width*(.75+.48*seed);
+        float base=(.19-.077*layer)*extent().y;
+        float y=(position.y-base)/height;
+        float sway=(.037+.018*layer)*sin(t*(.66+layer*.07)+id+layer)*clamp(y,0.0,1.0);
+        float x=fract(horizontal)+sway;
+        if(seed>.5)x=1.0-x;
+        vec4 grass=life(vec2(x,y),vec2(mod(id+layer,2.0),1.0));
+        vec3 shade=mix(vec3(.42,.46,.52),vec3(.23,.31,.34),layer/3.0);
+        col=mix(col,grass.rgb*shade,grass.a);
+    }
+    // Compute each insect's position first so a tap repels the insect as a whole.
+    for(int i=0;i<22;i++){
+        float k=float(i);
+        vec2 home=vec2(hash(vec2(k,2)),.13+.49*hash(vec2(k,7)));
+        vec2 fly=home+.026*vec2(sin(t*.43+k*4.1),cos(t*.36+k*2.3))+tilt*.018/extent();
+        vec2 delta=(fly-touchPoint)*extent();
+        float repel=(1.0-smoothstep(.035,.37,length(delta)))*smoothstep(.0,.18,touchAge)*exp(-touchAge*1.7);
+        fly+=delta/max(.008,length(delta))*.21*repel/extent();
+        float d=length((uv-fly)*extent())/(.0032+.0015*hash(vec2(k,5)));
+        float pulse=pow(.5+.5*sin(t*(.86+.23*hash(vec2(k,1)))+k*1.83),1.8);
+        col+=vec3(1.0,.88,.29)*pulse*(exp(-d*d)+.23*exp(-d*.39));
+    }
+    return col;
+}
+#elif SCENE == 17
+vec3 environment(vec2 uv,vec2 p){
+    float wind=clamp(.34+tilt.x,-1.0,1.0);
+    vec2 q=crop(uv);
+    q+=tilt*(.009+.029*pow(1.0-q.y,2.0));
+    q.x+=sin(q.y*109.0+t*2.3+sin(q.x*21.0))*.0021*smoothstep(.39,.86,q.y);
+    vec3 col=mix(photo(q),softPhoto(q,.003),smoothstep(.4,.85,q.y));
+    float ridge=dot(photo(q+vec2(0,.007))-photo(q-vec2(0,.007)),vec3(.35,.50,.15));
+    float sand=noise(vec2(q.x*125.0-wind*t*2.6,q.y*240.0+cos(q.x*31.0)*2.0));
+    col+=vec3(.68,.50,.30)*smoothstep(.025,.20,abs(ridge))*sand*(.16+.36*abs(wind));
+    float ripple=sin(q.y*450.0+sin(q.x*24.0+wind*2.3)*2.7+q.x*wind*64.0-t*.75);
+    col+=vec3(.06,.037,.016)*ripple*(1.0-smoothstep(.08,.45,q.y));
+    return col;
+}
+#elif SCENE == 18
+vec3 environment(vec2 uv,vec2 p){
+    vec2 q=p-tilt*.032;
+    vec2 flow=q*vec2(1.8,3.6)+.49*vec2(sin(q.y*3.3+t*.11),cos(q.x*2.3-t*.13));
+    flow+=.24*vec2(sin(flow.y*2.8+.7*sin(flow.x)),cos(flow.x*2.1));
+    float film=noise(flow)+.19*noise(flow*2.5)+.045*noise(flow*7.7);
+    float wave=sin(q.y*29.0+q.x*3.0+t*.61+sin(q.x*8.0)*1.6);
+    vec3 normal=normalize(vec3(.17*cos(flow.y*3.1)+.11*wave,.25*sin(flow.x*4.3)+.12*wave,1.0));
+    vec3 eye=normalize(vec3(.4+tilt.x*.66,.23+tilt.y*.55,1.0));
+    float incidence=clamp(dot(normal,eye),0.0,1.0);
+    // Refraction into the film, followed by wavelength-dependent phase interference.
+    float cosInside=sqrt(1.0-(1.0-incidence*incidence)/(1.46*1.46));
+    float thickness=185.0+690.0*film;
+    vec3 phase=TAU*(2.0*1.46*thickness*cosInside)/vec3(650.0,535.0,455.0);
+    // Average a narrow wavelength band per channel to soften higher-order fringes.
+    vec3 spectral=.5+.5*cos(phase+PI)*(.54+.36*cos(phase*.048));
+    spectral=mix(vec3(dot(spectral,vec3(.25,.57,.18))),spectral,.77);
+    vec2 farUV=crop(uv)+tilt*.006+normal.xy*.035;
+    vec3 water=softPhoto(farUV,.018)*vec3(.20,.23,.27);
+    float coverage=smoothstep(.36,.76,film)*(.79+.12*wave);
+    vec3 col=mix(water,water*.48+spectral*vec3(.55,.50,.56),coverage);
+    vec3 light=normalize(vec3(-.53,.44,.88));
+    float glint=pow(max(0.0,dot(normal,normalize(eye+light))),70.0);
+    return col+vec3(.29,.31,.33)*glint*(.48+.52*wave);
+}
+#endif
+void main(){
+    vec2 uv=gl_FragCoord.xy/resolution;
+    vec3 col=environment(uv,(uv-.5)*extent());
+    float vignette=1.0-.15*dot(uv-.5,uv-.5);
+    gl_FragColor=vec4(col*vignette,1.0);
+}

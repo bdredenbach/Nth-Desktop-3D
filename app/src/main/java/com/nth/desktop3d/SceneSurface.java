@@ -17,7 +17,11 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** GPU scenery plus a lit 3D mesh. Native controls retain their accessibility. */
 public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.Renderer {
-    private final String fragment;
+    static final String QUAD_VERTEX = "attribute vec2 position;void main(){gl_Position=vec4(position,0,1);}";
+    private final String fragment, natureFragment;
+    private final NatureProgram[] naturePrograms = new NatureProgram[SceneCatalog.BACKDROPS.length];
+    private final GlassRain rain = new GlassRain();
+    private float lastRainTime;
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
     private final FloatBuffer crystal;
@@ -28,6 +32,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private volatile int sceneMode, count = 5;
     private volatile float tiltX, tiltY, strength = .5f, speed = .6f, crystalDepth = .60f, crystalMotion = .35f, waterLight=.75f;
     private volatile boolean crystalParallax = true, crystalShadows = true;
+    private volatile boolean allowScatter;
     private volatile boolean ambient = true, reduced, ripple = true, shadows = true;
     private int aPosition, uResolution, uTilt, uTime, uMotion, uMode, uCount, uSpeed, uRipple, uShadow, uTouches, uWaterLight;
     private int mPosition, mNormal, mMatrix, mNormalMatrix;
@@ -44,14 +49,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     };
     public SceneSurface(Context context) {
         super(context);
-        String source;
-        try (java.io.InputStream in = context.getAssets().open("scene.frag")) {
-            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] bytes=new byte[4096];int read;
-            while((read=in.read(bytes))!=-1)out.write(bytes,0,read);
-            source=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
-        }
-        catch (IOException e) { throw new IllegalStateException("Missing scene shader", e); }
-        fragment = source;
+        fragment = readShader(context, "scene.frag");
+        natureFragment = readShader(context, "nature.frag");
         float[] points={0,1,0, -1,0,0, 0,0,1, 1,0,0, 0,0,-1, 0,-1,0};
         int[] faces={0,1,2,0,2,3,0,3,4,0,4,1,5,2,1,5,3,2,5,4,3,5,1,4};
         float[] data=new float[faces.length*6];
@@ -67,10 +66,23 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         setPreserveEGLContextOnPause(true); setRenderer(this); setRenderMode(RENDERMODE_WHEN_DIRTY);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
+    private static String readShader(Context context, String name) {
+        try (java.io.InputStream in = context.getAssets().open(name)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] bytes = new byte[4096];
+            int read;
+            while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
+            return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Missing scene shader " + name, e);
+        }
+    }
+
     private static FloatBuffer buffer(float[] data) { FloatBuffer b=ByteBuffer.allocateDirect(data.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(data).position(0);return b; }
     public void configure(LauncherStore store, boolean powerSave, boolean systemReduced) {
         sceneMode=store.mode; count=store.fishCount; strength=store.strength; speed=store.fishSpeed;
         reduced=store.reducedMotion || systemReduced; ambient=store.ambient && !powerSave && !reduced;
+        allowScatter=!powerSave;
         ripple=store.ripples && !reduced; shadows=store.shadows;
         waterLight=Math.max(0,Math.min(100,store.preferences.getInt("aquatic_light",75)))/100f;
     }
@@ -86,7 +98,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         int[] ok=new int[1];GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,ok,0);
         if(ok[0]==0) throw new IllegalStateException("Scene shader: "+GLES20.glGetShaderInfoLog(s));return s;
     }
-    private static int link(String vs,String fs) {
+    static int link(String vs,String fs) {
         int p=GLES20.glCreateProgram(),v=shader(GLES20.GL_VERTEX_SHADER,vs),f=shader(GLES20.GL_FRAGMENT_SHADER,fs);
         GLES20.glAttachShader(p,v);GLES20.glAttachShader(p,f);GLES20.glLinkProgram(p);
         int[] ok=new int[1];GLES20.glGetProgramiv(p,GLES20.GL_LINK_STATUS,ok,0);
@@ -94,7 +106,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         if(ok[0]==0) throw new IllegalStateException("Scene program: "+GLES20.glGetProgramInfoLog(p));return p;
     }
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
-        program=link("attribute vec2 position;void main(){gl_Position=vec4(position,0,1);}",fragment);
+        java.util.Arrays.fill(naturePrograms, null);
+        program=link(QUAD_VERTEX,fragment);
         aPosition=GLES20.glGetAttribLocation(program,"position");
         uResolution=GLES20.glGetUniformLocation(program,"resolution");uTilt=GLES20.glGetUniformLocation(program,"tilt");uTime=GLES20.glGetUniformLocation(program,"clockTime");
         uMotion=GLES20.glGetUniformLocation(program,"motion");uMode=GLES20.glGetUniformLocation(program,"mode");uCount=GLES20.glGetUniformLocation(program,"fishCount");
@@ -134,12 +147,39 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     @Override public void onDrawFrame(GL10 gl) {
         if(width==0 || height==0)return;
         int selectedMode=sceneMode;
-        selectTextureBank(selectedMode);
+        float gain = reduced || !crystalParallax ? 0 : strength * crystalDepth * 2f * crystalMotion / .35f;
+        float x = SceneMath.clamp(SceneMath.clamp(tiltX,-1,1)*gain,-1.5f,1.5f);
+        float y = SceneMath.clamp(SceneMath.clamp(tiltY,-1,1)*gain,-1.5f,1.5f);
         float t=(SystemClock.uptimeMillis()-start)/1000f;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        if (selectedMode >= SceneCatalog.RAIN) {
+            int index = selectedMode - SceneCatalog.RAIN;
+            if (textureBank != selectedMode) {
+                if (textureBank < SceneCatalog.RAIN) uploadTexture(4, R.drawable.nature_life);
+                uploadTexture(3, SceneCatalog.BACKDROPS[index]);
+                textureBank = selectedMode;
+                lastRainTime = t;
+            }
+            if (naturePrograms[index] == null) naturePrograms[index] = new NatureProgram(selectedMode, natureFragment);
+            if (selectedMode == SceneCatalog.RAIN) {
+                float dt = ambient ? Math.min(.05f, t-lastRainTime) : 0;
+                rain.step(dt, x, y, width/(float)Math.min(width,height), height/(float)Math.min(width,height));
+                lastRainTime = t;
+            }
+            float tx, ty, age;
+            synchronized(touchData) {
+                int last = (touchIndex + 3) % 4 * 3;
+                tx = touchData[last];
+                ty = touchData[last+1];
+                age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
+            }
+            naturePrograms[index].draw(quad,width,height,x,y,ambient?t:0,tx,ty,age,rain);
+            return;
+        }
+        selectTextureBank(selectedMode);
         GLES20.glUseProgram(program);quad.position(0);GLES20.glEnableVertexAttribArray(aPosition);GLES20.glVertexAttribPointer(aPosition,2,GLES20.GL_FLOAT,false,0,quad);
         for(int i=0;i<8;i++){GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[i]);GLES20.glUniform1i(sceneUniforms[i],i);}
-        GLES20.glUniform2f(uResolution,width,height);float cameraX=SceneMath.clamp(tiltX,-1,1),cameraY=SceneMath.clamp(tiltY,-1,1);GLES20.glUniform2f(uTilt,reduced||!crystalParallax?0:SceneMath.clamp(cameraX*strength*crystalDepth*2f*crystalMotion/0.35f,-1.5f,1.5f),reduced||!crystalParallax?0:SceneMath.clamp(cameraY*strength*crystalDepth*2f*crystalMotion/0.35f,-1.5f,1.5f));
+        GLES20.glUniform2f(uResolution,width,height);GLES20.glUniform2f(uTilt,x,y);
         GLES20.glUniform1f(uTime,t);GLES20.glUniform1f(uMotion,ambient?1:0);GLES20.glUniform1f(uMode,selectedMode);GLES20.glUniform1f(uCount,count);
         GLES20.glUniform1f(uSpeed,speed);GLES20.glUniform1f(uRipple,ripple?1:0);GLES20.glUniform1f(uShadow,shadows&&crystalShadows?1:0);
         GLES20.glUniform1f(uWaterLight,waterLight);

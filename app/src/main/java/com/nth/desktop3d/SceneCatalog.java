@@ -2,8 +2,22 @@ package com.nth.desktop3d;
 
 /** Stable scene order: append new modes so saved desktops keep their environment. */
 final class SceneCatalog {
-    static final int[] PREVIEWS={R.drawable.scene_spatial,R.drawable.scene_gravity,R.drawable.scene_holographic,R.drawable.scene_pond,R.drawable.scene_atrium,R.drawable.scene_aurora,R.drawable.scene_reef,R.drawable.scene_focus,R.drawable.scene_ice,R.drawable.scene_lava,R.drawable.scene_asteroids};
-    static final String[] DESCRIPTIONS={"A photographic dusk lake, near shoreline and optical glass orb.","Tilt, toss, and play with your shortcuts.","A sunlit planet turning against distant stars.","Koi, floating leaves, and touch ripples.","Layered architectural glass. Sky reflections in motion.","Moving northern lights above moonlit alpine peaks.","Luminous jellyfish drifting through deep blue water.","Photographic glasses. A clearer city through moving lenses.","Translucent ice floes drifting on cold blue water.","Molten currents through deeply textured basalt.","Cratered asteroids drifting at different depths among stars."};
+    static final int RAIN = 11, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16;
+    static final int[] BACKDROPS = {
+        R.drawable.nature_forest, R.drawable.nature_garden, R.drawable.nature_canopy, R.drawable.nature_plate,
+        R.drawable.nature_cloud, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
+    };
+    static final int[] PREVIEWS={R.drawable.scene_spatial,R.drawable.scene_gravity,R.drawable.scene_holographic,R.drawable.scene_pond,R.drawable.scene_atrium,R.drawable.scene_aurora,R.drawable.scene_reef,R.drawable.scene_focus,R.drawable.scene_ice,R.drawable.scene_lava,R.drawable.scene_asteroids,
+            R.drawable.scene_rain, R.drawable.scene_web, R.drawable.scene_canopy, R.drawable.scene_movement, R.drawable.scene_storm, R.drawable.scene_fireflies, R.drawable.scene_dune, R.drawable.scene_oil};
+    static final String[] DESCRIPTIONS={"A photographic dusk lake, near shoreline and optical glass orb.","Tilt, toss, and play with your shortcuts.","A sunlit planet turning against distant stars.","Koi, floating leaves, and touch ripples.","Layered architectural glass. Sky reflections in motion.","Moving northern lights above moonlit alpine peaks.","Luminous jellyfish drifting through deep blue water.","Photographic glasses. A clearer city through moving lenses.","Translucent ice floes drifting on cold blue water.","Molten currents through deeply textured basalt.","Cratered asteroids drifting at different depths among stars.",
+            "Tilt the glass to steer and merge raindrops over misty pines.",
+            "A swaying web holds tiny inverted garden reflections.",
+            "Sunbeams cross redwood trunks, floating dust and fluttering leaves.",
+            "Brass and steel gears advance with an audible escapement.",
+            "Lightning illuminates layered thunderheads from within.",
+            "Tap the dusk meadow to scatter the glowing fireflies.",
+            "Tilt to change the wind across dune crests and rippled sand.",
+            "Angle the dark water to shift the colors of its thin film."};
     static void drawPreview(android.graphics.drawable.Drawable image,android.graphics.Canvas canvas,float left,float top,float width,float height){
         float iw=Math.max(1,image.getIntrinsicWidth()),ih=Math.max(1,image.getIntrinsicHeight()),scale=Math.max(width/iw,height/ih);
         int x=Math.round(left+(width-iw*scale)/2),y=Math.round(top+(height-ih*scale)/2);

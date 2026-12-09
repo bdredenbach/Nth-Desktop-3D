@@ -14,7 +14,7 @@ final class SceneLighting {
     private final Map<Integer,int[]> environments=new HashMap<>();
     private int[] mixed;private int mixedKey=Integer.MIN_VALUE;
     private int mode=-1,strength=VisualDefaults.LIGHT_STRENGTH;private boolean enabled,moving,steady;private long lastFrame;
-    private float seconds,tiltX,tiltY;
+    private float seconds,tiltX,tiltY,tiltGain;
     private SceneLight.Frame frame=SceneLight.frame(-1,false,0,false,true,0,0,0);
     SceneLighting(Context context){this.context=context;}
     static SceneLighting from(Context context){
@@ -25,6 +25,7 @@ final class SceneLighting {
         int source=store.preferences.getInt("wallpaper_source",0);mode=source==0||source==1&&!WallpaperStore.file(context).exists()?store.mode:-1;
         enabled=store.preferences.getBoolean("scene_lighting",true);strength=store.preferences.getInt("scene_light_strength",VisualDefaults.LIGHT_STRENGTH);
         steady=store.reducedMotion||systemReduced||powerSave;
+        tiltGain=store.strength*(crystal.depth()/100f)*2f*(crystal.motion()/35f);
         moving=store.ambient&&crystal.dynamicLighting()&&!steady;
         if(steady||!store.tilt||!crystal.parallax()||!crystal.dynamicLighting()){tiltX=0;tiltY=0;}
         update(true);
@@ -42,6 +43,18 @@ final class SceneLighting {
     SceneLight.Frame frame(){return frame;}
     void watch(View view){views.put(view,true);}
     void watch(Drawable drawable){drawables.put(drawable,true);}
+    // Sample the canopy shader's shaft at this icon's center so a beam crosses successive icons.
+    float canopyShaft(View view, int[] location) {
+        View root=view.getRootView();
+        float w=root.getWidth(), h=root.getHeight(), longest=Math.max(w,h);
+        if(longest<=0)return 0;
+        view.getLocationInWindow(location);
+        float qx=.5f+(location[0]+view.getWidth()*.5f-w*.5f)*.88f/longest;
+        float qy=.5f-(location[1]+view.getHeight()*.5f-h*.5f)*.88f/longest;
+        double ray=qx-.48*qy-.095*SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f)
+                +(moving?.016*Math.sin(seconds*.18):0);
+        return (float)Math.pow(.5+.5*Math.cos(ray*43+Math.sin(ray*71)),5);
+    }
     int environmentKey(){return frame.signature();}
     int[] environment(){
         int key=environmentKey();if(key==mixedKey&&mixed!=null)return mixed;
@@ -51,7 +64,7 @@ final class SceneLighting {
     }
     private int[] map(int mode){
         int[] cached=environments.get(mode);if(cached!=null)return cached;
-        int resource=mode==0?R.drawable.spatial_environment:mode==1?R.drawable.scene_gravity:mode==2?R.drawable.scene_holographic:mode==3?R.drawable.pond_bed:mode==5||mode==10?R.drawable.celestial_sky:mode==6?R.drawable.reef_water:mode==7?R.drawable.focus_city:mode==8?R.drawable.ice_material:mode==9?R.drawable.lava_material:R.drawable.glass_sky;
+        int resource=mode>=SceneCatalog.RAIN?SceneCatalog.PREVIEWS[mode]:mode==0?R.drawable.spatial_environment:mode==1?R.drawable.scene_gravity:mode==2?R.drawable.scene_holographic:mode==3?R.drawable.pond_bed:mode==5||mode==10?R.drawable.celestial_sky:mode==6?R.drawable.reef_water:mode==7?R.drawable.focus_city:mode==8?R.drawable.ice_material:mode==9?R.drawable.lava_material:R.drawable.glass_sky;
         BitmapFactory.Options options=new BitmapFactory.Options();options.inScaled=false;options.inSampleSize=8;
         Bitmap image=BitmapFactory.decodeResource(context.getResources(),resource,options);if(image==null)throw new IllegalStateException("Missing scene-light environment");
         try{

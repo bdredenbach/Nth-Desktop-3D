@@ -191,3 +191,58 @@ strings=re.search(r'meshProgram=link\(("(?:[^"\\]|\\.)*"),\s*("(?:[^"\\]|\\.)*")
 assert strings,'Cannot locate mesh shaders'
 mesh=create_program();attach(mesh,shader(0x8B31,json.loads(strings[1])));attach(mesh,shader(0x8B30,json.loads(strings[2])));link(mesh);get_program(mesh,0x8B82,C.byref(ok));assert ok.value,'Mesh link failed'
 print(json.dumps({'renderer':get_string(0x1F01).decode(),'scenes':results,'mesh':'compiled and linked','tilted_pond_ripple':'rendered'}))
+
+# Compile the same specialized programs as SceneSurface. Save real scene-gallery thumbnails.
+def check_nature(mode, texture_name):
+    fragment=(root/'app/src/main/assets/nature.frag').read_text()
+    program=create_program()
+    attach(program,shader(0x8B31,vs))
+    attach(program,shader(0x8B30,f'#define SCENE {mode}\n'+fragment))
+    link(program)
+    get_program(program,0x8B82,C.byref(ok))
+    assert ok.value,f'Nature scene {mode} failed to link'
+    use(program)
+    upload_texture(3,'nature_'+texture_name)
+    loc=lambda name: uniform(program,name.encode())
+    u1i(loc('backdrop'),3)
+    upload_texture(4,'nature_life')
+    u1i(loc('wildlife'),4)
+    position=attribute(program,b'position')
+    enable(position)
+    vertex(position,2,0x1406,0,0,C.cast(quad,P))
+    u2(loc('touchPoint'),.5,.39)
+    def render(w,h,seconds,x=0,y=0,age=100):
+        viewport(0,0,w,h)
+        u2(loc('resolution'),w,h)
+        u2(loc('tilt'),x,y)
+        u1(loc('t'),seconds)
+        u1(loc('touchAge'),age)
+        if mode==11:
+            centers=[]
+            for i in range(10):
+                centers.extend([(.19+i*.373)%1,(.04+i*.41-seconds*(.015+i*.002))%1,.010+.002*i])
+            u3v(loc('drops[0]'),10,(F*30)(*centers))
+        draw(5,0,4)
+        finish()
+        assert error()==0
+        pixels=(C.c_ubyte*(w*h*4))()
+        read(0,0,w,h,0x1908,0x1401,pixels)
+        return Image.frombytes('RGBA',(w,h),bytes(pixels)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
+    at_rest=render(width,height,0)
+    assert at_rest.tobytes()==render(width,height,0).tobytes()
+    assert at_rest.tobytes()!=render(width,height,0,.64,-.29).tobytes(),f'{mode} ignores tilt'
+    sample_time=4.99 if mode==15 else 3.2
+    for w,h,suffix in [(width,height,''),(height,width,'-landscape')]:
+        frame=render(w,h,sample_time)
+        assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
+        assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
+        frame.save(out/f'mode-{mode}{suffix}.png')
+    if mode==16:
+        undisturbed=np.asarray(render(width,height,3.2))
+        scattered=np.asarray(render(width,height,3.2,age=.20))
+        assert np.count_nonzero(scattered!=undisturbed)>100,'Fireflies did not scatter'
+    if mode==15:
+        assert np.mean(render(width,height,5))>np.mean(render(width,height,7))+3,'Internal lightning missing'
+for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','cloud','meadow','dunes','cloud'),11):
+    check_nature(new_mode,texture_name)
+print('All eight nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')

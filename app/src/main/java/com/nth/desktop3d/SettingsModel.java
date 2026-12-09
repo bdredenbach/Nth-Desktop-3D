@@ -89,6 +89,7 @@ final class SettingsModel {
         pref("aquatic_light","motion","Aquatic light","Caustic reflections over pond stones and reef rock, with moving jellyfish-scene light shafts. Ambient animation controls movement.",0,100,5,75,false);
         add("reduced_motion","motion","Reduced motion","Keep settings previews and navigation steady.",0,1,1,null,true,true,()->s.reducedMotion?1:0,v->s.reducedMotion=v==1);
         add("quality","motion","Rendering quality","Balance scene detail and battery use.",0,2,1,new String[]{"Performance","Balanced","Cinematic"},false,false,c::qualityIndex,c::setQuality);
+        bool("watch_tick","motion","Watch ticking","Play a quiet tick in Movement while the desktop is visible.",true,false);
         add("fish_count","motion","Fish count","Number of fish in Living Pond.",3,7,1,null,false,false,()->s.fishCount,v->s.fishCount=v);
         add("fish_speed","motion","Fish speed","Living Pond speed percentage.",20,150,5,null,false,false,()->Math.round(s.fishSpeed*100),v->s.fishSpeed=v/100f);
         add("ripples","motion","Water ripples","Respond to touches in Living Pond.",0,1,1,null,true,false,()->s.ripples?1:0,v->s.ripples=v==1);

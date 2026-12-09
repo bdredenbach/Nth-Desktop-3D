@@ -13,6 +13,8 @@ final class IconShellDrawable extends Drawable {
     private final Paint paint=new Paint(3),reflectionPaint=new Paint(3);
     private final Path clip=new Path();private final RectF face=new RectF();private final Matrix reflectionMatrix=new Matrix();
     private Bitmap image;private final int shape,material,transparency;private final boolean dynamic,shadows,folder;
+    private final int[] windowPosition = new int[2];
+    private final Paint sceneGlint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int environmentKey=Integer.MIN_VALUE;
     private LinearGradient reflection;private int alpha=255;private float lightX,lightY;
     IconShellDrawable(Context context,boolean folder){
@@ -45,7 +47,19 @@ final class IconShellDrawable extends Drawable {
     // Draw above the real app artwork so it appears beneath one continuous glass cover.
     void drawCover(Canvas canvas){
         if(reflection!=null){int save=canvas.save();canvas.clipPath(clip);reflectionMatrix.setTranslate(lightX*face.width()*.15f,lightY*face.height()*.12f);reflection.setLocalMatrix(reflectionMatrix);reflectionPaint.setShader(reflection);reflectionPaint.setAlpha(alpha);canvas.drawRect(face,reflectionPaint);canvas.restoreToCount(save);}
-        int save=canvas.save();canvas.clipPath(clip);sceneLight.draw(canvas,face,alpha,.55f);canvas.restoreToCount(save);
+        int save=canvas.save();canvas.clipPath(clip);sceneLight.draw(canvas,face,alpha,.55f);
+        SceneLight.Frame frame=sceneLight.lighting.frame();
+        if(frame.mode==SceneCatalog.CANOPY && getCallback() instanceof android.view.View){
+            float beam=sceneLight.lighting.canopyShaft((android.view.View)getCallback(), windowPosition);
+            sceneGlint.setColor(0xFFFFDB91);
+            sceneGlint.setAlpha(Math.round(alpha*.24f*frame.amount*beam));
+            canvas.drawRect(face,sceneGlint);
+        } else if(frame.mode==SceneCatalog.STORM){
+            sceneGlint.setColor(0xFFDCE7FF);
+            sceneGlint.setAlpha(Math.round(alpha*.55f*frame.amount*Math.max(0,frame.pulse-.58f)));
+            canvas.drawRect(face,sceneGlint);
+        }
+        canvas.restoreToCount(save);
     }
     @Override public void getOutline(Outline outline){float radius=shape==1?Math.min(face.width(),face.height())*.5f:shape==2?1:Math.min(face.width(),face.height())*.227f;outline.setRoundRect(Math.round(face.left),Math.round(face.top),Math.round(face.right),Math.round(face.bottom),radius);outline.setAlpha(shadows?alpha/255f*.55f:0);}
     @Override public void setAlpha(int value){alpha=Math.max(0,Math.min(255,value));invalidateSelf();}

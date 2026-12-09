@@ -541,7 +541,9 @@ final class DesktopView extends FrameLayout {
         }
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
             touching=true;held=false;verticalGesture=false;doubleArmed=android.os.SystemClock.uptimeMillis()-lastBackgroundTap<320;downX=e.getX();downY=e.getY();
-            if(!itemAt(downX,downY)&&(workspace==null||!workspace.resizing())){removeCallbacks(backgroundHold);postDelayed(backgroundHold,ViewConfiguration.getLongPressTimeout());host.ripple(downX,downY);}
+            boolean meadow = store.mode == SceneCatalog.FIREFLIES && store.preferences.getInt("wallpaper_source",0)==0;
+            if (meadow && !modal) host.ripple(downX,downY);
+            if(!itemAt(downX,downY)&&(workspace==null||!workspace.resizing())){removeCallbacks(backgroundHold);postDelayed(backgroundHold,ViewConfiguration.getLongPressTimeout());if(!meadow)host.ripple(downX,downY);}
         }
         if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&Math.hypot(e.getX()-downX,e.getY()-downY)>ViewConfiguration.get(getContext()).getScaledTouchSlop())removeCallbacks(backgroundHold);
         boolean result=super.dispatchTouchEvent(e);
