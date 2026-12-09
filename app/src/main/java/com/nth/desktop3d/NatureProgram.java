@@ -22,6 +22,7 @@ final class NatureProgram {
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
         if (mode == SceneCatalog.CANOPY) {
+            GLES20.glUniform1i(uniform("fern"), 5);
             GLES20.glUniform1i(uniform("mapleTree"), 6);
             GLES20.glUniform1i(uniform("mapleLeaves"), 7);
         }
