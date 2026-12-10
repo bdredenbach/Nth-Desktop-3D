@@ -66,12 +66,8 @@ final class RainPane {
 
     // All arguments are in short-screen-side units, before camera parallax.
     float collect(float x,float y,float nextX,float nextY,float radius) {
-        if (x==nextX && y==nextY) return 0;
-        return gather(x,y,nextX,nextY,radius);
-    }
-
-    float gather(float x,float y,float nextX,float nextY,float radius){
         float dx=nextX-x,dy=nextY-y,lengthSquared=dx*dx+dy*dy;
+        if (lengthSquared<1e-12f) return 0;
         float margin=radius+.22f/CELLS;
         int left=Math.max(0,(int)Math.floor((Math.min(x,nextX)-margin)*CELLS)+BORDER);
         int right=Math.min(columns-1,(int)Math.floor((Math.max(x,nextX)+margin)*CELLS)+BORDER);

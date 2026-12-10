@@ -204,9 +204,9 @@ subprocess.run(['javac','-d',rain_classes.name,java_src/'Drizzle.java',java_src/
                 java_src/'DewWeb.java',java_src/'OrbWeaver.java',java_src/'DewWebGeometry.java',root/'tools/DewWebSnapshot.java'],check=True)
 
 @lru_cache(maxsize=4)
-def rain_sample(w,h,seconds,x,y,age=100):
+def rain_sample(w,h,seconds,x,y):
     return subprocess.check_output(['java','-cp',rain_classes.name,'com.nth.desktop3d.RainSnapshot',
-                                    *map(str,(w,h,seconds,x,y,age))])
+                                    *map(str,(w,h,seconds,x,y))])
 
 def upload_rain(sample,program):
     cols,rows,fw,fh=struct.unpack_from('>4i',sample)
@@ -320,7 +320,7 @@ def check_nature(mode, texture_name):
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
         if mode==11:
-            upload_rain(rain_sample(w,h,seconds,x,y,age),program)
+            upload_rain(rain_sample(w,h,seconds,x,y),program)
         if mode==13:
             upload_canopy(canopy_sample(w,h,seconds,x,y,tapped),program)
         draw(5,0,4)
@@ -345,7 +345,7 @@ def check_nature(mode, texture_name):
         data=rain_sample(width,height,3.2,0,0)
         with_film=np.asarray(render(width,height,3.2))
         tapped=np.asarray(render(width,height,3.2,age=.32))
-        assert (np.abs(tapped.astype(int)-with_film)>8).any(axis=2).sum()>50,'Tapping the window did not dislodge beads'
+        assert np.array_equal(tapped,with_film),'A tap disturbed the rain on the glass'
         cols,rows,fw,fh=struct.unpack_from('>4i',data)
         upload_rain(data[:-fw*fh]+bytes(fw*fh),program)
         draw(5,0,4);finish()

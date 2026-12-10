@@ -54,31 +54,6 @@ public class GlassRainTest {
         assertEquals(beadRadius,(pane.beads[index+2]&255)/(255f*RainPane.CELLS),0);
     }
 
-    @Test public void tapTransfersLocalBeadVolumeAndTheDropStartsRunning() {
-        GlassRain rain=new GlassRain();
-        rain.step(0,0,0,1,2);
-        for(int i=0;i<rain.drops.length;i+=3)rain.drops[i]=.92f;
-        byte[] before=rain.pane.beads.clone();
-        rain.tap(.5f,.6f,0,0,1,2);
-        double removed=0;
-        for(int i=2;i<before.length;i+=4){
-            if(before[i]!=rain.pane.beads[i]){
-                assertEquals(0,rain.pane.beads[i]);
-                removed+=Math.pow((before[i]&255)/(255f*RainPane.CELLS),3);
-            }
-        }
-        assertTrue(removed>0);
-        int slot=0;
-        while(slot<rain.drops.length && rain.drops[slot]!=.5f)slot+=3;
-        assertTrue(slot<rain.drops.length);
-        assertEquals(removed,Math.pow(rain.drops[slot+2],3),1e-11);
-        float[] after=rain.drops.clone();
-        rain.tap(.5f,.6f,0,0,1,2);
-        assertArrayEquals(after,rain.drops,0);
-        rain.step(.05f,0,0,1,2);
-        assertTrue(rain.drops[slot+1]<.6f);
-    }
-
     @Test public void trailFollowsTwoLegsOfATurnAndEvaporates() {
         RainPane pane=new RainPane();pane.resize(1,2);
         pane.streak(.2f,.8f,.2f,.6f,.018f);

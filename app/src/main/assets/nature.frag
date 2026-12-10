@@ -5,7 +5,7 @@ uniform vec2 resolution, tilt;
 uniform float t; // Ambient clock. Held at zero when ambient motion is off.
 uniform float touchAge;
 uniform vec2 touchPoint;
-uniform vec3 drops[13]; // UV center and physical radius (units of the short screen side).
+uniform vec3 drops[10]; // UV center and physical radius (units of the short screen side).
 const float PI=3.14159265, TAU=6.28318531;
 
 float hash(vec2 p) {
@@ -124,8 +124,7 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 cells=ceil(extent()*34.0)+6.0;
     vec3 pin=texture2D(beadMap,(floor(grid)+.5)/cells).rgb;
     if(pin.b>.001)col=bead(col,(fract(grid)-pin.rg)/pin.b,q);
-    for(int i=0;i<13;i++){
-        if(drops[i].z<=0.0)continue;
+    for(int i=0;i<10;i++){
         vec2 center=drops[i].xy;
         vec2 n=(pane-center)*extent()/drops[i].z;
         n.x+=clamp(n.y,-1.0,1.0)*tilt.x*.18;
