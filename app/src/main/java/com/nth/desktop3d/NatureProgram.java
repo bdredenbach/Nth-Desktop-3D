@@ -26,6 +26,7 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.MOVEMENT) GLES20.glUniform1i(uniform("leatherMap"), 6);
         if (mode == SceneCatalog.CANOPY) {
             GLES20.glUniform1i(uniform("fern"), 5);
             GLES20.glUniform1i(uniform("mapleTree"), 6);
@@ -58,7 +59,7 @@ final class NatureProgram {
                 secondsOnDial = secondsOnDial(second, java.time.ZoneId.systemDefault());
                 lastWallSecond = second;
             }
-            GLES20.glUniform1f(dialTime, secondsOnDial);
+            GLES20.glUniform1f(dialTime, secondsOnDial + Math.min(.996f, Math.floorMod(now, 1000L) * .001f));
             // All wheels complete whole turns in this interval. Keep subsecond precision on the GPU.
             if (seconds > 0) seconds = Math.floorMod(now, 2925000L) / 1000f;
         }

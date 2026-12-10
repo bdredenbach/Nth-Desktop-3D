@@ -305,7 +305,8 @@ vec3 environment(vec2 uv,vec2 p){
     return col;
 }
 #elif SCENE == 14
-uniform float dialTime; // Whole local seconds since twelve. Independent of ambient motion.
+uniform sampler2D leatherMap;
+uniform float dialTime; // Local seconds since twelve. Independent of ambient motion.
 const vec3 brass=vec3(.79,.57,.27), nickel=vec3(.69,.74,.75), blueSteel=vec3(.18,.27,.34);
 float coverage(float d){
     float aa=.9/min(resolution.x,resolution.y);
@@ -418,7 +419,8 @@ vec3 dial(vec3 col,vec2 q){
     vec3 printColor=texture2D(wildlife,.5+vec2(q.x,-q.y)/(2.0*(r-.012))).rgb;
     col=mix(col,printColor,coverage(len-(r-.012)));
     if(len<r-.02){
-        float h=dialTime/43200.0,m=mod(dialTime,3600.0)/3600.0,s=mod(dialTime,60.0)/60.0;
+        float tick=floor(dialTime);
+        float h=tick/43200.0,m=mod(tick,3600.0)/3600.0,s=mod(tick,60.0)/60.0;
         vec2 shadowPoint=q-vec2(.0035,-.006);
         col=hand(col,shadowPoint,h,.125,.009,col*.44);
         col=hand(col,shadowPoint,m,.184,.0065,col*.44);
@@ -433,22 +435,104 @@ vec3 dial(vec3 col,vec2 q){
     }
     return col;
 }
+// A six-dye rotation divides both halves of the local day into equal quarter hours.
+vec3 strapDye(float quarter){
+    float n=mod(quarter,6.0);
+    if(n<1.0)return vec3(.41,.20,.103); // cognac
+    if(n<2.0)return vec3(.124,.236,.175); // forest
+    if(n<3.0)return vec3(.336,.10,.123); // oxblood
+    if(n<4.0)return vec3(.11,.175,.266); // midnight blue
+    if(n<5.0)return vec3(.49,.325,.176); // saddle tan
+    return vec3(.18,.175,.169); // charcoal
+}
+vec3 hideFinish(vec2 q,vec3 dye,float crown){
+    // R is scanned grain intensity, GB are its prefiltered slopes. Mirror at tile bounds.
+    vec2 tile=q*vec2(1.81,1.97)+vec2(.51,.47);
+    vec2 f=fract(tile*.5)*2.0;
+    vec3 grain=texture2D(leatherMap,1.0-abs(f-1.0)).rgb;
+    vec2 slope=(grain.gb-.5)*sign(1.0-f);
+    vec3 normal=normalize(vec3(crown+slope.x*.63,slope.y*.63,1.0));
+    vec3 light=normalize(vec3(-.57,.55,.89)+vec3(tilt*.24,0.0));
+    float sheen=pow(max(dot(normal,normalize(light+vec3(0,0,1))),0.0),19.0);
+    return dye*(.48+.57*grain.r)*(.65+.50*max(dot(normal,light),0.0))+
+        vec3(.105,.095,.085)*sheen*(.52+.55*grain.r);
+}
+float lugProfile(vec2 q,out float side,out float u){
+    u=clamp((q.y-.54)/.225,0.0,1.0);
+    float center=mix(.338,.275,u)-.009*sin(PI*u);
+    float w=mix(.046,.020,u);
+    side=(q.x-center)/w;
+    // Rounded free end and a flared root milled from the case.
+    return length(vec2(q.x-center,q.y-mix(.54,.765,u)))-w;
+}
+vec3 strapMount(vec2 p){
+    vec2 q=abs(p);
+    vec3 col=vec3(.046,.052,.057)*(.84+.28*noise(p*90.0));
+    float halfWidth=mix(.249,.207,smoothstep(.72,1.27,q.y));
+    float edge=q.x-halfWidth;
+    float quarter=floor(dialTime/900.0);
+    float fade=smoothstep(0.0,6.0,mod(dialTime,900.0));
+    vec3 dye=mix(strapDye(quarter-1.0),strapDye(quarter),fade);
+    // Light caught by the cylindrical spring bar through the small gaps beside the strap.
+    float bar=segment(vec2(p.x,q.y),vec2(-.279,.732),vec2(.279,.732))-.009;
+    float cylinder=clamp((q.y-.732)/.009,-1.0,1.0);
+    float barLight=.38+.46*sqrt(max(0.0,1.0-cylinder*cylinder))
+        +.32*exp(-24.0*(cylinder-.46)*(cylinder-.46));
+    float collar=1.0-.42*(1.0-smoothstep(.001,.0027,abs(q.x-.253)));
+    col=mix(col,nickel*barLight*collar,coverage(bar));
+    if(edge<.018 && q.y>.59){
+        float crown=sign(p.x)*(.21*q.x/halfWidth+.70*smoothstep(-.039,.0,edge));
+        vec3 hide=hideFinish(p,dye,crown);
+        float crease=exp(-abs(edge+.031)*430.0);
+        hide*=1.0-.23*crease;
+        // Saddler's angled stitch, recessed needle holes and short twisted waxed thread.
+        float stitchY=mod(q.y+.012,.044)-.022;
+        vec2 stitch=vec2(edge+.024,stitchY);
+        float hole=length(stitch-vec2(.003,.015))-.0033;
+        hide=mix(hide,hide*.29,coverage(hole));
+        float thread=segment(stitch,vec2(-.003,-.014),vec2(.003,.015))-.0024;
+        vec3 flax=mix(dye,vec3(.76,.64,.45),.48)*(.85+.14*cos(stitchY*1800.0));
+        hide=mix(hide,flax,coverage(thread));
+        hide=mix(hide,dye*.44+vec3(.025),smoothstep(-.006,-.002,edge));
+        // The leather turns over the bar. A shallow crease separates the roll from the strap.
+        float fold=q.y-.731-.005*crown*crown;
+        hide*=1.0+.16*exp(-fold*fold/.00023)-.22*exp(-abs(fold-.032)*94.0);
+        col=mix(col,hide,coverage(edge));
+        // Raised keeper on the upper strap: its contact shadow follows the padded leather.
+        vec2 loop=vec2(q.x-halfWidth-.008,abs(p.y-1.005)-.037);
+        float keeper=length(max(loop,0.0))+min(max(loop.x,loop.y),0.0)-.004;
+        col*=.70+.30*smoothstep(-.001,.014,abs(p.y-.998)-.039);
+        vec3 loopHide=hideFinish(vec2(p.y+.37,p.x),dye,crown);
+        float roll=(p.y-1.005)/.037;
+        loopHide*=.82+.23*exp(-8.0*(roll-.53)*(roll-.53));
+        col=mix(col,loopHide,coverage(keeper));
+    }
+    float side,u;
+    float shadow=lugProfile(abs(p-vec2(.006,-.010)),side,u);
+    col*=.54+.46*smoothstep(-.001,.012,shadow);
+    float lug=lugProfile(q,side,u);
+    if(lug<.003){
+        float chamfer=smoothstep(.61,.89,abs(side));
+        vec3 n=normalize(vec3(sign(p.x)*side*(.27+.85*chamfer),sign(p.y)*(.24+.36*u),1.0));
+        vec3 view=normalize(vec3(tilt*.31,1.0));
+        vec3 env=reflect(-view,n);
+        // A broad softbox crosses the brushed face; the polished chamfer reflects a narrow strip.
+        float softbox=exp(-5.0*pow(env.x+.35,2.0));
+        float strip=exp(-38.0*pow(env.x+.34*env.y-.42,2.0));
+        float brushing=.021*sin((q.x+.23*q.y)*1280.0);
+        vec3 steel=nickel*(.32+.57*softbox+brushing*(1.0-chamfer));
+        steel+=vec3(.65,.67,.69)*strip*(.33+.67*chamfer);
+        col=mix(col,steel,coverage(lug));
+    }
+    return col;
+}
 vec3 environment(vec2 uv,vec2 p){
     float scale=mix(.79,1.0,smoothstep(.9,1.35,extent().y));
     p=(p-vec2(0.0,.024*extent().y))/scale;
     vec2 base=p-tilt*.009;
     float r=length(base),az=atan(base.y,base.x);
-    // Dark grained strap, saddle stitching and the case lugs frame the movement beyond its bezel.
-    float grain=noise(base*vec2(105.,87.));
-    vec3 col=vec3(.050,.056,.060)*(.78+.38*grain);
-    float strap=abs(base.x)-.258;
-    vec3 leather=vec3(.153,.099,.077)*(.72+.43*grain+.19*noise(base*vec2(210.,14.)));
-    col=mix(col,leather*(.85+.15*cos(base.x*8.)),coverage(strap));
-    float stitch=length(vec2((abs(base.x)-.237)*1.7,abs(fract(base.y*22.0)-.5)/22.0))-.008;
-    col=mix(col,vec3(.30,.215,.16),coverage(stitch)*.72);
-    vec2 lug=abs(base);
-    float l=segment(lug,vec2(.31,.49),vec2(.26,.686))-.030;
-    col=finish(col,base,l,nickel,az+.65,.008);
+    vec2 strapCoords=resolution.x>resolution.y?vec2(-base.y,base.x):base;
+    vec3 col=r>.62?strapMount(strapCoords):vec3(.06);
     if(r>.681)return col;
     col=finish(col,base,r-.679,nickel,az,.012);
     col=finish(col,base,r-.656,blueSteel,az+.9,.005);
@@ -458,7 +542,7 @@ vec3 environment(vec2 uv,vec2 p){
     col=mix(col,plate*vec3(.70,.66,.61)+vec3(.023),coverage(r-.630));
     if(r>.623)return col;
     vec2 train=p-tilt*.026;
-    vec2 A=vec2(-.205,-.226);
+    vec2 A=vec2(-.180,-.269);
     vec2 B=A+.295*normalize(vec2(.99,.15));
     vec2 C=B+.2124*normalize(vec2(.67,.74));
     vec2 D=C+.2242*normalize(vec2(-.51,.86));
@@ -499,7 +583,7 @@ vec3 environment(vec2 uv,vec2 p){
     col=bridge(col,top,E,mount,.015);
     col=setting(col,top-mount,.017,false);
     col=setting(col,top-E,.018,true);
-    col=dial(col,p-tilt*.035-vec2(-.172,.202));
+    col=dial(col,(p-tilt*.021-vec2(-.180,.236))/1.18);
     // Weak sapphire reflection crosses the metal as the phone tilts.
     float reflectBand=dot(p,vec2(.88,.48))-.34-dot(tilt,vec2(.16,.09));
     col+=vec3(.040,.055,.061)*exp(-35.0*reflectBand*reflectBand);

@@ -300,6 +300,8 @@ def check_nature(mode, texture_name):
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
     if mode==14:
         upload_texture(4,'watch_dial')
+        upload_texture(6,'watch_leather')
+        u1i(loc('leatherMap'),6)
     if mode==12:
         overlay=make_dew_program()
         upload_texture(4,'dew_elm')
@@ -370,16 +372,33 @@ def check_nature(mode, texture_name):
         assert not changed[:height//2].any(),'Tapping the nearest leaf displaced another layer'
     if mode==14:
         # Pin the mechanism. A change to civil time must still place each hand on its index.
-        dial_x=int(width*(.5-.172))
-        dial_y=int(height*(.5-.024)-width*.202)
+        dial_x=int(width*(.5-.180))
+        dial_y=int(height*(.5-.024)-width*.236)
         for earlier,later,radius in [(3*3600,9*3600,.098),(15*60,45*60,.156),(15,45,.186)]:
             right=np.asarray(render(width,height,0,local_time=earlier)).astype(int)
             left=np.asarray(render(width,height,0,local_time=later)).astype(int)
             for side in (-1,1):
-                px=dial_x+round(side*width*radius)
+                px=dial_x+round(side*width*radius*1.18)
                 change=np.abs(right[dial_y-3:dial_y+4,px-3:px+4]-left[dial_y-3:dial_y+4,px-3:px+4])
                 assert change.max()>80,'Watch hand missed its expected index'
             assert np.array_equal(right[:,:20],left[:,:20]),'Wall time displaced the movement'
+        # Hold tilt and animation fixed. Only the dial and hide respond to civil time.
+        strap=(slice(0,32),slice(width//2-30,width//2+30))
+        def band_at(sec):
+            return np.asarray(render(width,height,0,local_time=sec))[strap]
+        shades=[band_at(q*900+6) for q in range(6)]
+        for q,shade in enumerate(shades):
+            assert np.array_equal(shade,band_at(q*900+899)),'Leather color drifted inside a quarter'
+            assert np.array_equal(shade,band_at((q+1)*900)),'Dye jumped at the quarter boundary'
+            for other in shades[:q]:
+                assert abs(shade.astype(float)-other).mean()>5,'Leather dyes are indistinguishable'
+        assert np.array_equal(band_at(43199),band_at(0)),'Leather color jumped at twelve'
+        assert not np.array_equal(band_at(900+3),shades[1]),'Quarter-hour transition is missing'
+        before=np.asarray(render(width,height,0,local_time=902.0))
+        after=np.asarray(render(width,height,0,local_time=902.5))
+        assert not np.array_equal(before[strap],after[strap]),'Dye transition steps only once per second'
+        area=(slice(dial_y-55,dial_y+55),slice(dial_x-55,dial_x+55))
+        assert np.array_equal(before[area],after[area]),'Second hand moved between ticks'
     if mode==16:
         undisturbed=np.asarray(render(width,height,3.2))
         scattered=np.asarray(render(width,height,3.2,age=.20))
