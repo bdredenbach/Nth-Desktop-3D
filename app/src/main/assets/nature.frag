@@ -5,7 +5,7 @@ uniform vec2 resolution, tilt;
 uniform float t; // Ambient clock. Held at zero when ambient motion is off.
 uniform float touchAge;
 uniform vec2 touchPoint;
-uniform vec3 drops[10]; // UV center and physical radius (units of the short screen side).
+uniform vec3 drops[13]; // UV center and physical radius (units of the short screen side).
 const float PI=3.14159265, TAU=6.28318531;
 
 float hash(vec2 p) {
@@ -55,6 +55,31 @@ vec3 bead(vec3 base,vec2 n,vec2 center){
 #if SCENE == 11
 uniform sampler2D sill, beadMap, waterFilm;
 
+#include "drizzle.glsl"
+
+float outdoorStreak(vec2 physical,float depth,float density,float phase){
+    float fall=.15+.58*depth, gust=.43*t+phase;
+    vec2 field=(physical-tilt*mix(.009,.022,depth)-drizzleDrift(fall,gust,t))*density;
+    vec2 cell=floor(field);
+    vec2 offset=vec2(hash(cell+phase),hash(cell.yx+phase+17.0));
+    vec2 p=(fract(field)-mix(vec2(.13),vec2(.87),offset))/density;
+    vec2 velocity=drizzleVelocity(fall,gust);
+    float pixel=1.0/min(resolution.x,resolution.y);
+    float trail=max(2.1*pixel,.0018+.023*length(velocity));
+    float width=max(.85*pixel,mix(.0010,.0028,depth))/trail;
+    return drizzleExposure(p/trail,normalize(velocity),width)*mix(.21,.52,offset.y);
+}
+
+vec3 outsideWindow(vec3 forest,vec2 uv){
+    vec2 p=uv*extent(),air=p-tilt*.015;
+    float bank=.5+.5*sin(4.1*air.x+5.0*air.y-.42*t+.65*sin(air.y*4.0));
+    float wisps=noise(air*vec2(2.9,6.3)-vec2(.16,-.05)*t);
+    vec3 haze=mix(forest,vec3(.77,.84,.86),(.035+.20*bank)*smoothstep(.14,.83,wisps));
+    float farRain=outdoorStreak(p,.24,13.4,.27);
+    float nearRain=outdoorStreak(p,.82,7.5,1.08);
+    return mix(haze,vec3(.87,.92,.93),1.0-(1.0-farRain)*(1.0-nearRain));
+}
+
 vec3 windowsill(vec3 col,vec2 uv){
     // Anchor the photograph to the short side so the candle keeps its shape in landscape.
     vec2 near=vec2(uv.x-.76,uv.y)*extent()-tilt*vec2(.058,.024);
@@ -79,7 +104,7 @@ vec3 windowsill(vec3 col,vec2 uv){
 vec3 environment(vec2 uv,vec2 p){
     vec2 q=crop(uv)+tilt*.011;
     float focus=clamp(.5+tilt.y*.5,0.0,1.0);
-    vec3 col=softPhoto(q,.003+.013*abs(q.y-focus));
+    vec3 col=outsideWindow(softPhoto(q,.003+.013*abs(q.y-focus)),uv);
     // Mobile drops, condensation and old tracks all live on the SAME pane.
     vec2 pane=uv-tilt*.024/extent();
     vec2 physical=pane*extent();
@@ -91,7 +116,7 @@ vec3 environment(vec2 uv,vec2 p){
         vec2 slope=vec2(texture2D(waterFilm,filmUV+vec2(texel.x,0)).r-texture2D(waterFilm,filmUV-vec2(texel.x,0)).r,
                         texture2D(waterFilm,filmUV+vec2(0,texel.y)).r-texture2D(waterFilm,filmUV-vec2(0,texel.y)).r);
         // A thin clear ribbon bends the pine image and catches daylight on its raised edge.
-        col=mix(col,photo(q+slope*.016),wet*.57);
+        if(wet>0.0)col=mix(col,outsideWindow(photo(q+slope*.016),uv+slope*.016),wet*.57);
         float edge=dot(slope,normalize(vec2(-.87,.36)+tilt*.15));
         col=col*(1.0-.24*max(-edge,0.0))+vec3(.35,.41,.43)*max(edge,0.0);
     }
@@ -99,7 +124,8 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 cells=ceil(extent()*34.0)+6.0;
     vec3 pin=texture2D(beadMap,(floor(grid)+.5)/cells).rgb;
     if(pin.b>.001)col=bead(col,(fract(grid)-pin.rg)/pin.b,q);
-    for(int i=0;i<10;i++){
+    for(int i=0;i<13;i++){
+        if(drops[i].z<=0.0)continue;
         vec2 center=drops[i].xy;
         vec2 n=(pane-center)*extent()/drops[i].z;
         n.x+=clamp(n.y,-1.0,1.0)*tilt.x*.18;

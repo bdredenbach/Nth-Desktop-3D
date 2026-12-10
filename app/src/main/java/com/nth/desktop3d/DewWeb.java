@@ -23,7 +23,7 @@ final class DewWeb {
 
         float beadFraction(){
             // A thin film gathers before a distinct bead is visible.
-            return Math.max(0,(moisture-.12f)/.88f);
+            return Drizzle.beadFraction(moisture);
         }
         Drop(Point seat,float radius){this.seat=seat;this.radius=radius;}
     }
@@ -148,9 +148,7 @@ final class DewWeb {
             }
             if(drop.moisture<1 && ambientDt>0){
                 // Match the drifting mist bank in nature.frag in web-space coordinates.
-                float bank=.5f+.5f*(float)Math.sin(4.1f*drop.seat.x+5.0f*drop.seat.y
-                        -.42f*shimmerTime+.65f*Math.sin(drop.seat.y*4));
-                float rate=(.035f+.058f*bank)/(1+95*drop.radius);
+                float rate=Drizzle.moistureRate(drop.seat.x,drop.seat.y,shimmerTime,drop.radius);
                 drop.moisture=Math.min(1,drop.moisture+ambientDt*rate);
             }
         }

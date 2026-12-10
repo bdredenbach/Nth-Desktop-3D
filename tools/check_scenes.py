@@ -199,23 +199,25 @@ import tempfile
 from functools import lru_cache
 rain_classes=tempfile.TemporaryDirectory()
 java_src=root/'app/src/main/java/com/nth/desktop3d'
-subprocess.run(['javac','-d',rain_classes.name,java_src/'GlassRain.java',java_src/'RainPane.java',
+subprocess.run(['javac','-d',rain_classes.name,java_src/'Drizzle.java',java_src/'GlassRain.java',java_src/'RainPane.java',
                 root/'tools/RainSnapshot.java',java_src/'CanopyLeaves.java',root/'tools/CanopySnapshot.java',
                 java_src/'DewWeb.java',java_src/'OrbWeaver.java',java_src/'DewWebGeometry.java',root/'tools/DewWebSnapshot.java'],check=True)
 
 @lru_cache(maxsize=4)
-def rain_sample(w,h,seconds,x,y):
+def rain_sample(w,h,seconds,x,y,age=100):
     return subprocess.check_output(['java','-cp',rain_classes.name,'com.nth.desktop3d.RainSnapshot',
-                                    *map(str,(w,h,seconds,x,y))])
+                                    *map(str,(w,h,seconds,x,y,age))])
 
 def upload_rain(sample,program):
     cols,rows,fw,fh=struct.unpack_from('>4i',sample)
-    centers=struct.unpack_from('>30f',sample,16)
-    split=136+cols*rows*4
-    u3v(uniform(program,b'drops[0]'),10,(F*30)(*centers))
+    count,=struct.unpack_from('>i',sample,16)
+    centers=struct.unpack_from(f'>{count*3}f',sample,20)
+    bead_start=20+count*12
+    split=bead_start+cols*rows*4
+    u3v(uniform(program,b'drops[0]'),count,(F*len(centers))(*centers))
     pixel_store=gl('glPixelStorei',None,U,I)
     pixel_store(0x0CF5,1)
-    for unit,w,h,fmt,raw in ((6,cols,rows,0x1908,sample[136:split]),(7,fw,fh,0x1909,sample[split:])):
+    for unit,w,h,fmt,raw in ((6,cols,rows,0x1908,sample[bead_start:split]),(7,fw,fh,0x1909,sample[split:])):
         active_texture(0x84C0+unit)
         bind_texture(0x0DE1,textures[unit])
         for key,value in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:
@@ -235,10 +237,14 @@ def upload_canopy(sample,program):
     gl('glUniform2fv',None,I,I,C.POINTER(F))(uniform(program,b'leafSurface[0]'),4,(F*8)(*values[16:]))
 
 # Draw the same silk mesh, bead centers and spider pose used on the phone.
+def read_scene_shader(name):
+    assets=root/'app/src/main/assets'
+    return (assets/name).read_text().replace('#include "drizzle.glsl"',(assets/'drizzle.glsl').read_text())
+
 def make_dew_program():
     overlay=create_program()
     for kind,filename in [(0x8B31,'dew.vert'),(0x8B30,'dew.frag')]:
-        attach(overlay,shader(kind,(root/'app/src/main/assets'/filename).read_text()))
+        attach(overlay,shader(kind,read_scene_shader(filename)))
     link(overlay)
     get_program(overlay,0x8B82,C.byref(ok))
     if not ok.value:
@@ -280,7 +286,7 @@ def draw_dew(overlay,w,h,seconds,x,y,age):
 
 # Compile the same specialized programs as SceneSurface. Save real scene-gallery thumbnails.
 def check_nature(mode, texture_name):
-    fragment=(root/'app/src/main/assets/nature.frag').read_text()
+    fragment=read_scene_shader('nature.frag')
     program=create_program()
     attach(program,shader(0x8B31,vs))
     attach(program,shader(0x8B30,f'#define SCENE {mode}\n'+fragment))
@@ -314,7 +320,7 @@ def check_nature(mode, texture_name):
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
         if mode==11:
-            upload_rain(rain_sample(w,h,seconds,x,y),program)
+            upload_rain(rain_sample(w,h,seconds,x,y,age),program)
         if mode==13:
             upload_canopy(canopy_sample(w,h,seconds,x,y,tapped),program)
         draw(5,0,4)
@@ -338,6 +344,8 @@ def check_nature(mode, texture_name):
     if mode==11:
         data=rain_sample(width,height,3.2,0,0)
         with_film=np.asarray(render(width,height,3.2))
+        tapped=np.asarray(render(width,height,3.2,age=.32))
+        assert (np.abs(tapped.astype(int)-with_film)>8).any(axis=2).sum()>50,'Tapping the window did not dislodge beads'
         cols,rows,fw,fh=struct.unpack_from('>4i',data)
         upload_rain(data[:-fw*fh]+bytes(fw*fh),program)
         draw(5,0,4);finish()

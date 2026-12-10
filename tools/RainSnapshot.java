@@ -9,6 +9,7 @@ public final class RainSnapshot {
         RainPane pane=rain.pane;
         out.writeInt(pane.columns); out.writeInt(pane.rows);
         out.writeInt(pane.filmWidth); out.writeInt(pane.filmHeight);
+        out.writeInt(rain.drops.length/3);
         for (float value:rain.drops) out.writeFloat(value);
         out.write(pane.beads); out.write(pane.film);
     }
@@ -20,7 +21,11 @@ public final class RainSnapshot {
         float tx=Float.parseFloat(args[3]),ty=Float.parseFloat(args[4]);
         GlassRain rain=new GlassRain();
         rain.step(0,tx,ty,ax,ay);
-        for (int i=0;i<steps;i++) rain.step(1f/60,tx,ty,ax,ay);
+        int tapStep=args.length>5?steps-Math.round(Float.parseFloat(args[5])*60):-1;
+        for (int i=0;i<=steps;i++) {
+            if(i==tapStep)rain.tap(.5f,.39f,tx,ty,ax,ay);
+            if(i<steps)rain.step(1f/60,tx,ty,ax,ay);
+        }
         write(rain,new DataOutputStream(System.out));
     }
 }

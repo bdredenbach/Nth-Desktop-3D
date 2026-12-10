@@ -9,8 +9,10 @@ final class RainPane {
     byte[] beads, film;
     boolean beadsChanged;
     private byte[] fullRadius;
-    private float[] clearedAt;
+    private float[] moisture;
     private float time, fadeTime;
+
+    float elapsed(){return time;}
 
     boolean resize(float aspectX, float aspectY) {
         int w = Math.round(aspectX * FILM_RESOLUTION), h = Math.round(aspectY * FILM_RESOLUTION);
@@ -19,7 +21,7 @@ final class RainPane {
         if (w == filmWidth && h == filmHeight && cols == columns && lines == rows) return false;
         filmWidth=w; filmHeight=h; columns=cols; rows=lines;
         film=new byte[w*h]; beads=new byte[cols*lines*4];
-        fullRadius=new byte[cols*lines]; clearedAt=new float[cols*lines];
+        fullRadius=new byte[cols*lines]; moisture=new float[cols*lines];
         Random random=new Random(19073);
         for (int i=0; i<fullRadius.length; i++) {
             beads[4*i]=(byte)(42+random.nextInt(172));
@@ -27,7 +29,7 @@ final class RainPane {
             fullRadius[i]=(byte)(15+random.nextInt(39)); // radius in 1/255 cell units
             beads[4*i+2]=fullRadius[i];
             beads[4*i+3]=(byte)255;
-            clearedAt[i]=-100;
+            moisture[i]=1;
         }
         time=0; fadeTime=0; beadsChanged=true;
         return true;
@@ -36,13 +38,18 @@ final class RainPane {
     void advance(float dt) {
         time+=dt; fadeTime+=dt;
         if (fadeTime < .1f) return;
-        int fade=Math.round(fadeTime*50);
+        float elapsed=fadeTime;
+        int fade=Math.round(elapsed*50);
         fadeTime=0;
         for (int i=0; i<film.length; i++)
             film[i]=(byte)Math.max(0,(film[i]&255)-fade);
         for (int i=0; i<fullRadius.length; i++) {
             if (beads[4*i+2]==fullRadius[i]) continue;
-            float growth=Math.max(0,Math.min(1,(time-clearedAt[i]-4f)/3f));
+            float x=(i%columns-BORDER+(beads[4*i]&255)/255f)/CELLS;
+            float y=(i/columns-BORDER+(beads[4*i+1]&255)/255f)/CELLS;
+            float radius=(fullRadius[i]&255)/(255f*CELLS);
+            moisture[i]=Math.min(1,moisture[i]+elapsed*Drizzle.moistureRate(x,y,time,radius));
+            float growth=Drizzle.beadFraction(moisture[i]);
             byte size=(byte)Math.round((fullRadius[i]&255)*growth);
             if (size!=beads[4*i+2]) {
                 beads[4*i+2]=size;
@@ -59,8 +66,12 @@ final class RainPane {
 
     // All arguments are in short-screen-side units, before camera parallax.
     float collect(float x,float y,float nextX,float nextY,float radius) {
-        float dx=nextX-x,dy=nextY-y, lengthSquared=dx*dx+dy*dy;
-        if (lengthSquared<1e-12f) return 0;
+        if (x==nextX && y==nextY) return 0;
+        return gather(x,y,nextX,nextY,radius);
+    }
+
+    float gather(float x,float y,float nextX,float nextY,float radius){
+        float dx=nextX-x,dy=nextY-y,lengthSquared=dx*dx+dy*dy;
         float margin=radius+.22f/CELLS;
         int left=Math.max(0,(int)Math.floor((Math.min(x,nextX)-margin)*CELLS)+BORDER);
         int right=Math.min(columns-1,(int)Math.floor((Math.max(x,nextX)+margin)*CELLS)+BORDER);
@@ -74,7 +85,7 @@ final class RainPane {
             float cx=(col-BORDER+(beads[index]&255)/255f)/CELLS;
             float cy=(row-BORDER+(beads[index+1]&255)/255f)/CELLS;
             if (distanceSquared(cx-x,cy-y,dx,dy,lengthSquared)>(radius+r)*(radius+r)) continue;
-            clearedAt[cell]=time;
+            moisture[cell]=0;
             beads[index+2]=0;
             beadsChanged=true;
             volume+=r*r*r;

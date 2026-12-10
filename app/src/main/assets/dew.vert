@@ -8,6 +8,7 @@ uniform float pixels, clock;
 uniform vec3 impact;
 varying vec2 uv;
 varying float coverage, stretch;
+#include "drizzle.glsl"
 void main(){
     vec2 p=geometry.xy;
     if(layer>=3){
@@ -17,8 +18,8 @@ void main(){
         float fall=(.15+.58*depth)*(.84+.32*geometry.w);
         // Terminal fall plus a shared lateral gust; use its derivative for the exposure trail.
         float gust=.43*clock+phase*.18;
-        float wind=fall*(.19+.10*sin(gust));
-        vec2 drift=vec2(fall*(.19*clock-.10/.43*cos(gust)),-fall*clock);
+        float wind=drizzleVelocity(fall,gust).x;
+        vec2 drift=drizzleDrift(fall,gust,clock);
         vec2 span=size+.16;
         p=mod(geometry.xy*span+drift+tilt*(nearPlane?.024+.062*depth:.011+.031*depth),span)-.08;
         float trail=max(2.1,pixels*(.0018+.023*length(vec2(wind,fall))));

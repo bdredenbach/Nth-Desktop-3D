@@ -25,7 +25,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final CanopyLeaves leaves = new CanopyLeaves();
     private float lastNatureTime;
     private DewWebRenderer dew;
-    private int dewTouchIndex;
+    private int natureTouchIndex;
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
     private final FloatBuffer crystal;
@@ -76,7 +76,9 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             byte[] bytes = new byte[4096];
             int read;
             while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
-            return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+            String source=new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+            String include="#include \"drizzle.glsl\"";
+            return source.contains(include)?source.replace(include,readShader(context,"drizzle.glsl")):source;
         } catch (IOException e) {
             throw new IllegalStateException("Missing scene shader " + name, e);
         }
@@ -164,12 +166,14 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             int index = selectedMode - SceneCatalog.RAIN;
             boolean entering = textureBank != selectedMode;
             if (entering) {
+                if (selectedMode == SceneCatalog.RAIN || selectedMode == SceneCatalog.DEW_WEB){
+                    synchronized(touchData){natureTouchIndex=touchIndex;}
+                }
                 if (selectedMode == SceneCatalog.RAIN) uploadTexture(4,R.drawable.rain_sill);
                 else if (selectedMode == SceneCatalog.DEW_WEB) {
                     uploadTexture(4,R.drawable.dew_elm);
                     uploadTexture(6,R.drawable.dew_spider);
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
-                    synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
                 else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY)) uploadTexture(4,R.drawable.nature_life);
                 if (selectedMode==SceneCatalog.CANOPY) {
@@ -188,7 +192,6 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             lastNatureTime = t;
             if (selectedMode == SceneCatalog.RAIN) {
                 rain.step(dt, x, y, width/(float)Math.min(width,height), height/(float)Math.min(width,height));
-                rainTextures.sync(rain.pane,sceneTextures,entering,dt>0);
             } else if (selectedMode == SceneCatalog.CANOPY) {
                 leaves.frame(dt,width,height,x,y);
             }
@@ -200,19 +203,25 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                 age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
             }
             float sceneTime=ambient?t:0;
-            if(selectedMode==SceneCatalog.DEW_WEB){
-                dew.prepare(width,height);
+            if(selectedMode==SceneCatalog.RAIN || selectedMode==SceneCatalog.DEW_WEB){
+                if(selectedMode==SceneCatalog.DEW_WEB)dew.prepare(width,height);
                 synchronized(touchData){
-                    int first=Math.max(dewTouchIndex,touchIndex-4);
+                    int first=Math.max(natureTouchIndex,touchIndex-4);
                     if(!reduced && allowScatter){
                         for(int n=first;n<touchIndex;n++){
                             int entry=(n%4)*3;
-                            dew.tap(touchData[entry],touchData[entry+1],x,y);
+                            if(selectedMode==SceneCatalog.DEW_WEB)dew.tap(touchData[entry],touchData[entry+1],x,y);
+                            else if(ambient)rain.tap(touchData[entry],touchData[entry+1],x,y,
+                                    width/(float)Math.min(width,height),height/(float)Math.min(width,height));
                         }
                     }
-                    dewTouchIndex=touchIndex;
+                    natureTouchIndex=touchIndex;
                 }
-                sceneTime=dew.advance(dt,reduced||!allowScatter?0:frameDt);
+                if(selectedMode==SceneCatalog.DEW_WEB)sceneTime=dew.advance(dt,reduced||!allowScatter?0:frameDt);
+                else{
+                    rainTextures.sync(rain.pane,sceneTextures,entering,dt>0);
+                    sceneTime=rain.pane.elapsed();
+                }
             }
             naturePrograms[index].draw(quad,width,height,x,y,sceneTime,tx,ty,age,rain,leaves);
             if(selectedMode==SceneCatalog.DEW_WEB)dew.draw(x,y);

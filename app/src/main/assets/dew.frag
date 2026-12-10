@@ -6,14 +6,12 @@ uniform float pixels;
 uniform vec2 size, tilt;
 varying vec2 uv;
 varying float coverage, stretch;
+#include "drizzle.glsl"
 void main(){
     if(layer>=3){
         vec2 point=gl_PointCoord-.5;
         float along=dot(point,uv);
-        float side=dot(point,vec2(-uv.y,uv.x));
-        float crossSection=1.0-smoothstep(0.0,stretch,abs(side));
-        float exposure=smoothstep(-.49,-.19,along)*(1.0-smoothstep(.22,.49,along));
-        float alpha=coverage*crossSection*exposure;
+        float alpha=coverage*drizzleExposure(point,uv,stretch);
         if(layer==4){
             vec2 twigUV=(gl_FragCoord.xy/pixels-tilt*.032)/size;
             alpha*=1.0-texture2D(elm,clamp(vec2(twigUV.x,1.0-twigUV.y),.001,.999)).a;
