@@ -3,7 +3,6 @@ package com.nth.desktop3d;
 import android.content.Context;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
-import android.opengl.Matrix;
 import android.opengl.GLUtils;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -15,7 +14,7 @@ import java.nio.FloatBuffer;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** GPU scenery plus a lit 3D mesh. Native controls retain their accessibility. */
+/** GPU scenery for the launcher. Native controls retain their accessibility. */
 public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.Renderer {
     static final String QUAD_VERTEX = "attribute vec2 position;void main(){gl_Position=vec4(position,0,1);}";
     private final String fragment, natureFragment;
@@ -29,9 +28,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final float[] oilTaps = new float[12];
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
-    private final FloatBuffer crystal;
-    private int program, meshProgram, width, height;
-    private final float[] projection = new float[16], view = new float[16], model = new float[16], mvp = new float[16], temp = new float[16], inverse = new float[16], normalMatrix = new float[16];
+    private int program, width, height;
     private final float[] touchData = {0,0,-100, 0,0,-100, 0,0,-100, 0,0,-100};
     private int touchIndex;
     private volatile int sceneMode, count = 5;
@@ -40,12 +37,11 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private volatile boolean allowScatter;
     private volatile boolean ambient = true, reduced, ripple = true, shadows = true;
     private int aPosition, uResolution, uTilt, uTime, uMotion, uMode, uCount, uSpeed, uRipple, uShadow, uTouches, uWaterLight;
-    private int mPosition, mNormal, mMatrix, mNormalMatrix;
     private final int[] sceneTextures=new int[8];
     private final int[] sceneUniforms=new int[8];
     // GLES2 guarantees eight fragment samplers. Swap four unused materials on the GL
     // thread instead of requiring twelve samplers or retaining all decoded bitmaps.
-    private static final int SPATIAL_BANK=2;
+    private static final int SPATIAL_BANK=2, GRAVITY_BANK=3;
     private int textureBank=-1;
     private static final int[] BANK_SLOTS={3,4,6,7};
     private static final int[][] BANK_IMAGES={
@@ -57,17 +53,6 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         super(context);
         fragment = readShader(context, "scene.frag");
         natureFragment = readShader(context, "nature.frag");
-        float[] points={0,1,0, -1,0,0, 0,0,1, 1,0,0, 0,0,-1, 0,-1,0};
-        int[] faces={0,1,2,0,2,3,0,3,4,0,4,1,5,2,1,5,3,2,5,4,3,5,1,4};
-        float[] data=new float[faces.length*6];
-        for(int f=0;f<faces.length;f+=3) {
-            int a=faces[f]*3,b=faces[f+1]*3,c=faces[f+2]*3;
-            float ux=points[b]-points[a],uy=points[b+1]-points[a+1],uz=points[b+2]-points[a+2];
-            float vx=points[c]-points[a],vy=points[c+1]-points[a+1],vz=points[c+2]-points[a+2];
-            float nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-            for(int j=0;j<3;j++) { int dst=(f+j)*6,src=faces[f+j]*3; data[dst]=points[src];data[dst+1]=points[src+1];data[dst+2]=points[src+2];data[dst+3]=nx;data[dst+4]=ny;data[dst+5]=nz; }
-        }
-        crystal=buffer(data);
         setEGLContextClientVersion(2); setEGLConfigChooser(8,8,8,0,16,0);
         setPreserveEGLContextOnPause(true); setRenderer(this); setRenderMode(RENDERMODE_WHEN_DIRTY);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -140,10 +125,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
             if(images[i]!=0)uploadTexture(i,images[i]);
+            else GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,null);
         }
-        meshProgram=link("attribute vec3 position;attribute vec3 normal;uniform mat4 matrix;uniform mat4 normalMatrix;varying vec3 n;void main(){n=mat3(normalMatrix)*normal;gl_Position=matrix*vec4(position,1.0);}",
-            "precision mediump float;varying vec3 n;void main(){vec3 N=normalize(n);float d=.27+.73*max(0.0,dot(N,normalize(vec3(-.4,.8,1.0))));float rim=pow(1.0-abs(N.z),3.0);gl_FragColor=vec4(vec3(.40,.64,.94)*d+vec3(.12,.18,.25)*rim,1.0);}");
-        mPosition=GLES20.glGetAttribLocation(meshProgram,"position");mNormal=GLES20.glGetAttribLocation(meshProgram,"normal");mMatrix=GLES20.glGetUniformLocation(meshProgram,"matrix");mNormalMatrix=GLES20.glGetUniformLocation(meshProgram,"normalMatrix");
     }
     private void uploadTexture(int unit,int resource) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[unit]);
@@ -163,12 +146,13 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         } finally {image.recycle();}
     }
     private void selectTextureBank(int mode) {
-        int bank=mode==0?SPATIAL_BANK:mode==2||mode==5||mode==7||mode==10?1:0;
+        int bank=mode==0?SPATIAL_BANK:mode==1?GRAVITY_BANK:mode==2||mode==5||mode==7||mode==10?1:0;
         if(textureBank==bank)return;
-        for(int i=0;i<BANK_SLOTS.length;i++)uploadTexture(BANK_SLOTS[i],BANK_IMAGES[bank][i]);
+        if(bank==GRAVITY_BANK)uploadTexture(4,R.drawable.gravity_chamber);
+        else for(int i=0;i<BANK_SLOTS.length;i++)uploadTexture(BANK_SLOTS[i],BANK_IMAGES[bank][i]);
         textureBank=bank;
     }
-    @Override public void onSurfaceChanged(GL10 gl,int w,int h) { width=w;height=h;GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(projection,0,42,(float)w/h,.1f,100); }
+    @Override public void onSurfaceChanged(GL10 gl,int w,int h) { width=w;height=h;GLES20.glViewport(0,0,w,h); }
     @Override public void onDrawFrame(GL10 gl) {
         if(width==0 || height==0)return;
         int selectedMode=sceneMode;
@@ -298,16 +282,5 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         GLES20.glUniform1f(uWaterLight,waterLight);
         synchronized(touchData){GLES20.glUniform3fv(uTouches,4,touchData,0);}
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);GLES20.glDisableVertexAttribArray(aPosition);
-        if(selectedMode==1) {
-            GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glUseProgram(meshProgram);
-            Matrix.setLookAtM(view,0,(crystalParallax?tiltX:0)*strength*crystalDepth*.28f,(crystalParallax?tiltY:0)*strength*crystalDepth*.28f,5,0,0,0,0,1,0);
-            Matrix.setIdentityM(model,0);Matrix.translateM(model,0,.48f,-.35f,0);
-            Matrix.rotateM(model,0,ambient?t*7:22,0,1,0);Matrix.rotateM(model,0,20,1,0,0);Matrix.scaleM(model,0,.20f,.29f,.20f);
-            Matrix.invertM(inverse,0,model,0);Matrix.transposeM(normalMatrix,0,inverse,0);GLES20.glUniformMatrix4fv(mNormalMatrix,1,false,normalMatrix,0);
-            Matrix.multiplyMM(temp,0,view,0,model,0);Matrix.multiplyMM(mvp,0,projection,0,temp,0);GLES20.glUniformMatrix4fv(mMatrix,1,false,mvp,0);
-            crystal.position(0);GLES20.glEnableVertexAttribArray(mPosition);GLES20.glVertexAttribPointer(mPosition,3,GLES20.GL_FLOAT,false,24,crystal);
-            crystal.position(3);GLES20.glEnableVertexAttribArray(mNormal);GLES20.glVertexAttribPointer(mNormal,3,GLES20.GL_FLOAT,false,24,crystal);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,24);GLES20.glDisableVertexAttribArray(mPosition);GLES20.glDisableVertexAttribArray(mNormal);
-        }
     }
 }

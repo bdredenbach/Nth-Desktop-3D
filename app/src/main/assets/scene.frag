@@ -143,14 +143,13 @@ vec3 asteroidField(vec2 uv) {
 }
 
 vec3 gravityScene(vec2 uv) {
-    vec2 p=uv+tilt*.025;
-    vec3 col=mix(vec3(.04,.035,.12),vec3(.17,.10,.30),p.y);
-    col+=vec3(.13,.08,.22)*exp(-length(p-vec2(.5,.45))*4.0);
-    float ring=abs(length((p-vec2(.5,.55))*vec2(1.0,.65))-.26);
-    col+=vec3(.12,.10,.24)*(1.0-smoothstep(.001,.003,ring));
-    float floorMask=1.0-smoothstep(.12,.4,p.y);
-    col=mix(col,vec3(.055,.045,.13),floorMask*.6);
-    return col;
+    // Keep the chamber walls in view on a tall display and preserve the scale of the central glass.
+    vec2 offset=uv-.5;
+    float aspect=resolution.x/resolution.y/1.5;
+    vec2 centerScale=min(vec2(aspect,1.0/aspect),vec2(1.0));
+    vec2 q=.5+offset*mix(centerScale,vec2(1.0),smoothstep(vec2(.15),vec2(.5),abs(offset)));
+    q=.5+(q-.5)*.969+tilt*.009;
+    return texture2D(glassSky,vec2(q.x,1.0-q.y)).rgb;
 }
 
 // Sample straight-alpha photographs with the same vertical orientation on Android and EGL.

@@ -31,6 +31,11 @@ final class DesktopView extends FrameLayout {
     void disposeCards(){for(DesktopCardView card:liveCards.values())card.dispose();liveCards.clear();}
     boolean idleForShuffle(){return !touching&&!animating&&dragId==null&&(workspace==null||!workspace.resizing())&&android.os.SystemClock.uptimeMillis()-lastInteraction>5000;}
     private WorkspaceFrame workspace;
+    private final GravityGlass glass=new GravityGlass();
+    private final java.util.Map<String,GravityGlass.Shell> shells=new java.util.HashMap<>();
+    private PlaygroundGlassArt glassArt;
+    private PlaygroundGlassArt.Debris debris;
+    private long nextThrow;
     private final java.util.Map<String,View> cellViews=new java.util.LinkedHashMap<>();
     private final java.util.Map<Integer,android.appwidget.AppWidgetProviderInfo> providers=new java.util.HashMap<>();
     private java.util.List<DesktopGrid.Cell> cells=new ArrayList<>(),originalPlan,previewPlan;
@@ -56,7 +61,10 @@ final class DesktopView extends FrameLayout {
     private final Runnable backgroundHold;
     private static final class Body {
         final IconTile tile;final LauncherStore.Item item;
-        float x,y,vx,vy,rotation;
+        float x,y,vx,vy,rotation,throwTime;
+        long throwId;
+        GravityGlass.Shell shell;
+        PlaygroundGlassArt.Cover cover;
         Body(IconTile tile,LauncherStore.Item item){this.tile=tile;this.item=item;}
     }
     DesktopView(Context c,LauncherStore store,AppCatalog catalog,Host host,LauncherWidgetHost widgetHost,android.appwidget.AppWidgetManager widgetManager) {
@@ -76,6 +84,13 @@ final class DesktopView extends FrameLayout {
     void rebuild(){
         clearSelection();if(animator!=null)animator.cancel();animating=false;stage.animate().cancel();resetTransform();
         disposeCards();stage.removeAllViews();bodies.clear();appTiles.clear();cellViews.clear();providers.clear();cells=new ArrayList<>();
+        debris=null;
+        if(store.mode!=1){shells.clear();glass.pieces.clear();glassArt=null;}
+        if(gravity()){
+            if(glassArt==null)glassArt=new PlaygroundGlassArt(getResources());
+            debris=glassArt.new Debris(getContext(),glass,store.page);
+            stage.addView(debris,new LayoutParams(-1,-1));
+        }
         widgetHost.releaseViews();
         workspace=new WorkspaceFrame(getContext());
         workspace.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{if(pendingRevealId>=0)post(this::revealPendingWidget);});
@@ -87,8 +102,13 @@ final class DesktopView extends FrameLayout {
             AppCatalog.Entry entry=catalog.find(item.key);
             IconTile tile=new IconTile(getContext(),item.label,catalog.icon(item),item.key);tile.setTag("shortcut:"+item.id);tile.appearance(store.preferences,"desktop");
             tile.setOnClickListener(v->host.open(item));tile.setOnLongClickListener(v->{host.menu(item);return true;});
-            if(gravity())tile.physicsStyle();
-            Body body=new Body(tile,item);bodies.add(body);cellViews.put(item.id,tile);
+            Body body=new Body(tile,item);
+            if(debris!=null){
+                body.shell=shells.computeIfAbsent(item.id,id->new GravityGlass.Shell());
+                body.cover=glassArt.new Cover(body.shell);
+                tile.physicsStyle(body.cover);
+            }
+            bodies.add(body);cellViews.put(item.id,tile);
             workspace.addView(tile,new LayoutParams(Ui.dp(getContext(),84),Ui.dp(getContext(),112)));installDrag(body);
         }
         for(int id:widgetIds()){
@@ -400,13 +420,13 @@ final class DesktopView extends FrameLayout {
     private int physicsTileHeight(){return Ui.dp(getContext(),98+Math.max(0,getResources().getConfiguration().fontScale-1)*30);}
     private void installDrag(Body body){
         body.tile.setOnTouchListener(new View.OnTouchListener(){
-            float sx,sy,bx,by,lastX,lastY;long last;boolean moved,held,cancelledTap;
+            float sx,sy,bx,by;boolean moved,held,cancelledTap;
             private void resetPosition(){body.x=bx;body.y=by;body.vx=body.vy=0;body.tile.setTranslationX(bx);body.tile.setTranslationY(by);}
             final Runnable hold=()->{held=true;body.tile.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);body.tile.getParent().requestDisallowInterceptTouchEvent(true);};
             @Override public boolean onTouch(View v,MotionEvent e){
                 switch(e.getActionMasked()){
                     case MotionEvent.ACTION_DOWN:
-                        sx=lastX=e.getRawX();sy=lastY=e.getRawY();bx=body.x;by=body.y;last=e.getEventTime();moved=held=cancelledTap=false;v.setPressed(true);v.postDelayed(hold,ViewConfiguration.getLongPressTimeout());return true;
+                        sx=e.getRawX();sy=e.getRawY();bx=body.x;by=body.y;body.throwId=0;moved=held=cancelledTap=false;v.setPressed(true);v.postDelayed(hold,ViewConfiguration.getLongPressTimeout());return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx=e.getRawX()-sx,dy=e.getRawY()-sy;
                         if(!held&&!gravity()&&Math.hypot(dx,dy)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){cancelledTap=true;v.removeCallbacks(hold);return true;}
@@ -417,7 +437,7 @@ final class DesktopView extends FrameLayout {
                                     DockView dock=host.folderDock();
                                     dock.previewFolder(true,dock.spaceAt(e.getRawX(),e.getRawY()));
                                 }
-                                body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));long dt=Math.max(1,e.getEventTime()-last);body.vx=(e.getRawX()-lastX)*1000/dt;body.vy=(e.getRawY()-lastY)*1000/dt;v.setTranslationX(body.x);v.setTranslationY(body.y);last=e.getEventTime();lastX=e.getRawX();lastY=e.getRawY();}
+                                body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));body.vx=body.vy=0;v.setTranslationX(body.x);v.setTranslationY(body.y);}
                         }return true;
                     case MotionEvent.ACTION_UP:
                         v.removeCallbacks(hold);v.setPressed(false);
@@ -428,7 +448,7 @@ final class DesktopView extends FrameLayout {
                             if(space>=0){
                                 if(store.moveFolderToDock(body.item,space))post(()->{rebuild();host.pageChanged();});
                                 else {resetPosition();android.widget.Toast.makeText(getContext(),"Choose an empty dock space.",android.widget.Toast.LENGTH_SHORT).show();}
-                            }else{savePositions();store.save();}
+                            }else{releaseThrow(body);savePositions();store.save();}
                         }}
                         else if(held)host.menu(body.item);else if(!cancelledTap)v.performClick();
                         v.getParent().requestDisallowInterceptTouchEvent(false);return true;
@@ -439,6 +459,31 @@ final class DesktopView extends FrameLayout {
             }
         });
     }
+    private void releaseThrow(Body body){
+        if(body.item.fixed || swipeVelocity==null || powerSave)return;
+        float density=getResources().getDisplayMetrics().density;
+        swipeVelocity.computeCurrentVelocity(1000,Math.min(2300*density,ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity()));
+        body.vx=swipeVelocity.getXVelocity();body.vy=swipeVelocity.getYVelocity();
+        if(Math.hypot(body.vx,body.vy)>=GravityGlass.HARD_HIT*density){
+            body.throwId=++nextThrow;body.throwTime=1.5f;
+        }
+    }
+
+    private void impact(Body b,long throwId,float incoming,int side,float density){
+        if(b.shell==null || !b.shell.impact(incoming/density,side,throwId))return;
+        b.cover.invalidateSelf();
+        if(b.shell.hits==3){
+            View pane=b.tile.getChildAt(0);
+            // View rotation is around the tile center, below the glass center when labels are enabled.
+            double rad=Math.toRadians(b.tile.getRotation());
+            float dx=pane.getLeft()+pane.getWidth()*.5f-b.tile.getPivotX();
+            float dy=pane.getTop()+pane.getHeight()*.5f-b.tile.getPivotY();
+            float x=b.x+b.tile.getPivotX()+(float)(dx*Math.cos(rad)-dy*Math.sin(rad));
+            float y=b.y+b.tile.getPivotY()+(float)(dx*Math.sin(rad)+dy*Math.cos(rad));
+            glass.shatter(store.page,x/density,y/density,pane.getWidth()/density,b.tile.getRotation(),b.vx/density,b.vy/density,side);
+        }
+    }
+
     private void updateLayout(){
         width=getWidth();height=getHeight();if(width==0||height==0||workspace==null)return;
         restoreCells();
@@ -448,11 +493,11 @@ final class DesktopView extends FrameLayout {
                 LayoutParams lp=(LayoutParams)body.tile.getLayoutParams();lp.width=size;lp.height=h;body.tile.setLayoutParams(lp);
                 body.x=SceneMath.clamp(body.item.x<0?(i%cols)*(width/(float)cols)+4:body.item.x*Math.max(0,width-size),0,Math.max(0,width-size));
                 body.y=SceneMath.clamp(body.item.y<0?Math.max(0,height-h-(i/cols)*(h+Ui.dp(getContext(),7))):body.item.y*Math.max(0,height-h),0,Math.max(0,height-h));
-                avoidWidgets(body);body.tile.setTranslationX(body.x);body.tile.setTranslationY(body.y);i++;
+                avoidWidgets(body,0);body.tile.setTranslationX(body.x);body.tile.setTranslationY(body.y);i++;
             }
         }
     }
-    private void avoidWidgets(Body body){
+    private void avoidWidgets(Body body,float density){
         if(obstaclePlan!=cells){
             obstaclePlan=cells;java.util.List<float[]> boxes=new ArrayList<>();float padding=Ui.dp(getContext(),12);
             for(DesktopGrid.Cell cell:cells)if(cell.widget){android.graphics.RectF box=rectangle(cell);boxes.add(new float[]{box.left-padding,box.top-padding,box.right+padding,box.bottom+padding});}
@@ -463,6 +508,11 @@ final class DesktopView extends FrameLayout {
         if(!SceneMath.overlapsObstacle(body.x,body.y,w,h,widgetObstacles)){body.tile.setVisibility(View.VISIBLE);return;}
         float[] position=SceneMath.vacantPosition(body.x,body.y,w,h,width,height,widgetObstacles);
         if(position==null){body.tile.setVisibility(View.INVISIBLE);return;} // Still accessible in All shortcuts when widgets cover the entire physics viewport.
+        if(density>0 && body.throwId!=0){
+            float dx=position[0]-body.x,dy=position[1]-body.y;
+            if(Math.abs(dx)>Math.abs(dy))impact(body,body.throwId,dx>0?-body.vx:body.vx,dx>0?GravityGlass.LEFT:GravityGlass.RIGHT,density);
+            else impact(body,body.throwId,dy>0?-body.vy:body.vy,dy>0?GravityGlass.TOP:GravityGlass.BOTTOM,density);
+        }
         body.tile.setVisibility(View.VISIBLE);body.x=position[0];body.y=position[1];body.vx*= -.35f;body.vy*= -.35f;
     }
     void frame(float dt){
@@ -470,22 +520,71 @@ final class DesktopView extends FrameLayout {
         if(!gravity()){stage.setRotationY(reduced?0:tiltX*store.strength*3);stage.setRotationX(reduced?0:-tiltY*store.strength*2);return;}
         if(powerSave)return;
         float scale=getResources().getDisplayMetrics().density;float time=Math.min(dt,.025f);
+        if(time<=0 || width==0 || height==0)return;
+        // Substeps keep fast flings from passing through a small shortcut between display frames.
+        int steps=Math.max(1,(int)Math.ceil(time/.009f));
+        for(int i=0;i<steps;i++)physicsStep(time/steps,scale);
         for(Body b:bodies){
-            if(b.item.fixed)continue;
-            b.vx+=tiltX*store.strength*950*scale*time;b.vy+=(250+tiltY*store.strength*700)*scale*time;
-            b.vx*=Math.pow(.88,time*60);b.vy*=Math.pow(.985,time*60);b.x+=b.vx*time;b.y+=b.vy*time;
-            float[] hit=SceneMath.constrain(b.x,b.y,b.vx,b.vy,width,height,b.tile.getWidth());b.x=hit[0];b.vx=hit[2];
-            float maxY=Math.max(0,height-b.tile.getHeight());if(b.y<0){b.y=0;b.vy=Math.abs(b.vy)*.45f;}if(b.y>maxY){b.y=maxY;b.vy=-Math.abs(b.vy)*.36f;}
+            b.rotation=SceneMath.smooth(b.rotation,SceneMath.clamp(b.vx/(22*scale),-12,12),time,3);
+            b.tile.setTranslationX(b.x);b.tile.setTranslationY(b.y);
+            b.tile.setRotation(b.item.fixed?0:b.rotation);b.tile.setRotationY(tiltX*store.strength*6);
         }
-        for(int pass=0;pass<2;pass++)for(int i=0;i<bodies.size();i++)for(int j=i+1;j<bodies.size();j++){
-            Body a=bodies.get(i),b=bodies.get(j);float dx=b.x-a.x,dy=b.y-a.y;float w=(a.tile.getWidth()+b.tile.getWidth())*.47f,h=(a.tile.getHeight()+b.tile.getHeight())*.46f;
-            if(Math.abs(dx)<w&&Math.abs(dy)<h){
-                float overlapX=w-Math.abs(dx),overlapY=h-Math.abs(dy),sign;
-                if(overlapX<overlapY){sign=dx>=0?1:-1;float amount=overlapX*.51f;if(!a.item.fixed)a.x-=sign*amount;if(!b.item.fixed)b.x+=sign*amount;float v=a.vx;if(!a.item.fixed)a.vx=b.vx*.55f;if(!b.item.fixed)b.vx=v*.55f;}
-                else{sign=dy>=0?1:-1;float amount=overlapY*.51f;if(!a.item.fixed)a.y-=sign*amount;if(!b.item.fixed)b.y+=sign*amount;float v=a.vy;if(!a.item.fixed)a.vy=b.vy*.3f;if(!b.item.fixed)b.vy=v*.3f;}
+        if(debris!=null && !glass.pieces.isEmpty()){
+            glass.step(store.page,time,width/scale,height/scale,tiltX*store.strength,tiltY*store.strength);
+            debris.invalidate();
+        }
+    }
+    private void physicsStep(float dt,float density){
+        float dragX=(float)Math.pow(.976,dt*60),restDragX=(float)Math.pow(.88,dt*60),dragY=(float)Math.pow(.985,dt*60);
+        for(Body b:bodies){
+            if(b.item.fixed || b.tile.getWidth()==0)continue;
+            if(b.throwId!=0 && (b.throwTime-=dt)<=0)b.throwId=0;
+            // Lighter lateral damping while a shortcut is in flight lets a fling cross the desktop.
+            b.vx=(b.vx+tiltX*store.strength*950*density*dt)*(b.throwId!=0?dragX:restDragX);
+            b.vy=(b.vy+(250+tiltY*store.strength*700)*density*dt)*dragY;
+            b.x+=b.vx*dt;b.y+=b.vy*dt;
+            float maxX=Math.max(0,width-b.tile.getWidth()),maxY=Math.max(0,height-b.tile.getHeight());
+            if(b.x<0 || b.x>maxX){
+                boolean left=b.x<0;
+                b.x=left?0:maxX;
+                impact(b,b.throwId,left?-b.vx:b.vx,left?GravityGlass.LEFT:GravityGlass.RIGHT,density);
+                b.vx=(left?1:-1)*Math.abs(b.vx)*.50f;
+            }
+            if(b.y<0 || b.y>maxY){
+                boolean top=b.y<0;
+                b.y=top?0:maxY;
+                impact(b,b.throwId,top?-b.vy:b.vy,top?GravityGlass.TOP:GravityGlass.BOTTOM,density);
+                b.vy=(top?.45f:-.36f)*Math.abs(b.vy);
             }
         }
-        for(Body b:bodies){avoidWidgets(b);b.x=SceneMath.clamp(b.x,0,Math.max(0,width-b.tile.getWidth()));b.y=SceneMath.clamp(b.y,0,Math.max(0,height-b.tile.getHeight()));b.rotation=SceneMath.smooth(b.rotation,SceneMath.clamp(b.vx/22,-12,12),time,3);b.tile.setTranslationX(b.x);b.tile.setTranslationY(b.y);b.tile.setRotation(b.item.fixed?0:b.rotation);b.tile.setRotationY(tiltX*store.strength*6);}
+        for(int pass=0;pass<2;pass++)for(int i=0;i<bodies.size();i++)for(int j=i+1;j<bodies.size();j++)
+            collide(bodies.get(i),bodies.get(j),density);
+        for(Body b:bodies)avoidWidgets(b,density);
+    }
+    private void collide(Body a,Body b,float density){
+        View ap=a.tile.getChildAt(0),bp=b.tile.getChildAt(0);
+        if(ap.getWidth()==0 || bp.getWidth()==0 || (a.item.fixed && b.item.fixed)
+                || a.tile.getVisibility()!=VISIBLE || b.tile.getVisibility()!=VISIBLE)return;
+        float dx=b.x+bp.getLeft()+bp.getWidth()*.5f-a.x-ap.getLeft()-ap.getWidth()*.5f;
+        float dy=b.y+bp.getTop()+bp.getHeight()*.5f-a.y-ap.getTop()-ap.getHeight()*.5f;
+        float overlapX=(ap.getWidth()+bp.getWidth())*.49f-Math.abs(dx);
+        float overlapY=(ap.getHeight()+bp.getHeight())*.49f-Math.abs(dy);
+        if(overlapX<=0 || overlapY<=0)return;
+        boolean horizontal=overlapX<overlapY;
+        float sign=(horizontal?dx:dy)>=0?1:-1;
+        float amount=(horizontal?overlapX:overlapY)*(a.item.fixed||b.item.fixed?1.001f:.501f)*sign;
+        float av=horizontal?a.vx:a.vy,bv=horizontal?b.vx:b.vy;
+        float incoming=(av-bv)*sign;
+        if(horizontal){if(!a.item.fixed)a.x-=amount;if(!b.item.fixed)b.x+=amount;}
+        else{if(!a.item.fixed)a.y-=amount;if(!b.item.fixed)b.y+=amount;}
+        if(incoming<=0)return;
+        int side=horizontal?(sign>0?GravityGlass.RIGHT:GravityGlass.LEFT):(sign>0?GravityGlass.BOTTOM:GravityGlass.TOP);
+        long throwId=Math.max(a.throwId,b.throwId);
+        impact(a,throwId,incoming,side,density);impact(b,throwId,incoming,(side+2)%4,density);
+        float bounce=horizontal?.55f:.30f;
+        float nextA=b.item.fixed?-av*bounce:bv*bounce,nextB=a.item.fixed?-bv*bounce:av*bounce;
+        if(horizontal){if(!a.item.fixed)a.vx=nextA;if(!b.item.fixed)b.vx=nextB;}
+        else{if(!a.item.fixed)a.vy=nextA;if(!b.item.fixed)b.vy=nextB;}
     }
     void savePositions(){
         if(!gravity())return;

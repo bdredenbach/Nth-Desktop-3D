@@ -81,7 +81,7 @@ final class SceneLighting {
     }
     private int[] map(int mode){
         int[] cached=environments.get(mode);if(cached!=null)return cached;
-        int resource=mode>=SceneCatalog.RAIN?SceneCatalog.PREVIEWS[mode]:mode==0?R.drawable.spatial_environment:mode==1?R.drawable.scene_gravity:mode==2?R.drawable.scene_holographic:mode==3?R.drawable.pond_bed:mode==5||mode==10?R.drawable.celestial_sky:mode==6?R.drawable.reef_water:mode==7?R.drawable.focus_city:mode==8?R.drawable.ice_material:mode==9?R.drawable.lava_material:R.drawable.glass_sky;
+        int resource=mode>=SceneCatalog.RAIN?SceneCatalog.PREVIEWS[mode]:mode==0?R.drawable.spatial_environment:mode==1?R.drawable.gravity_chamber:mode==2?R.drawable.scene_holographic:mode==3?R.drawable.pond_bed:mode==5||mode==10?R.drawable.celestial_sky:mode==6?R.drawable.reef_water:mode==7?R.drawable.focus_city:mode==8?R.drawable.ice_material:mode==9?R.drawable.lava_material:R.drawable.glass_sky;
         BitmapFactory.Options options=new BitmapFactory.Options();options.inScaled=false;options.inSampleSize=8;
         Bitmap image=BitmapFactory.decodeResource(context.getResources(),resource,options);if(image==null)throw new IllegalStateException("Missing scene-light environment");
         try{

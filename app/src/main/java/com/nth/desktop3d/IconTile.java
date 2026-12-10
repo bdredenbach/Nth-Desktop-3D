@@ -37,12 +37,19 @@ final class IconTile extends LinearLayout {
         FrameLayout plinth=(FrameLayout)getChildAt(0);plinth.setBackground(Ui.iconSurface(getContext(),folder));plinth.setElevation(new CrystalPreferences(getContext()).shadows()&&Ui.iconShell(getContext(),folder)?Ui.dp(getContext(),9):0);plinth.setLayoutParams(new LayoutParams(desiredSize,desiredSize));int icon=Ui.iconShell(getContext(),folder)?desiredSize*3/4:desiredSize;plinth.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams(icon,icon,Gravity.CENTER));
     }
     void light(float x,float y){Drawable shell=getChildAt(0).getBackground();if(shell instanceof IconShellDrawable)((IconShellDrawable)shell).light(x,y);}
-    void physicsStyle(){
-        setPadding(Ui.dp(getContext(),3),Ui.dp(getContext(),4),Ui.dp(getContext(),3),Ui.dp(getContext(),4));
-        int size=Math.round(desiredSize*.8f);FrameLayout plinth=(FrameLayout)getChildAt(0);plinth.setLayoutParams(new LayoutParams(size,size));
-        plinth.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams((Ui.iconShell(getContext(),folder)?size*3/4:size),(Ui.iconShell(getContext(),folder)?size*3/4:size),Gravity.CENTER));
+    void physicsStyle(PlaygroundGlassArt.Cover cover){
+        int pad=Ui.dp(getContext(),3);
+        setPadding(pad,pad,pad,pad);
+        FrameLayout plinth=(FrameLayout)getChildAt(0);
+        int size=Math.min(Ui.dp(getContext(),72),Math.round(desiredSize*1.16f));
+        plinth.setLayoutParams(new LayoutParams(size,size));
+        plinth.setBackground(null);
+        plinth.setElevation(0);
+        plinth.setForeground(cover);
+        int icon=Math.round(size*.70f);
+        plinth.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams(icon,icon,Gravity.CENTER));
         ((LayoutParams)label.getLayoutParams()).topMargin=Ui.dp(getContext(),4);
-        setBackground(Ui.touch(getContext(),Ui.iconShell(getContext(),folder)?Ui.satin(getContext(),0xEF2B3752,0xEE172137,18):null,18));setElevation(new CrystalPreferences(getContext()).shadows()&&Ui.iconShell(getContext(),folder)?Ui.dp(getContext(),6):0);}
+    }
     void fitCell(int width,int height){fitCell(width,height,false);}
     void fitCell(int width,int height,boolean countedGrid){
         fitDesktopCell=countedGrid;

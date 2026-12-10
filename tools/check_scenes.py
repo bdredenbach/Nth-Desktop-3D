@@ -100,10 +100,12 @@ for unit,(name,filename) in enumerate([('pondBed','pond_bed'),('koiFish','koi_fi
 shared_bank=-1
 def set_mode(chosen):
     global shared_bank
-    bank=2 if chosen==0 else int(chosen in (2,5,7,10))
+    bank=2 if chosen==0 else 3 if chosen==1 else int(chosen in (2,5,7,10))
     if bank!=shared_bank:
         names=('spatial_foreground','spatial_environment','spatial_trail','spatial_wildlife') if bank==2 else ('optical_frame','alpine_foreground','celestial_material','celestial_sky') if bank==1 else ('jellyfish','glass_sky','ice_material','lava_material')
-        for unit,name in zip((3,4,6,7),names):upload_texture(unit,name)
+        if bank==3:upload_texture(4,'gravity_chamber')
+        else:
+            for unit,name in zip((3,4,6,7),names):upload_texture(unit,name)
         if bank==2:upload_texture(5,'spatial_relief')
         elif shared_bank==2:upload_texture(5,'focus_city')
         shared_bank=bank
@@ -256,9 +258,9 @@ u1(uniform(p,b'waterLight'),.75);u1(uniform(p,b'fishCount'),5)
 # A bank change must restore exactly the same animals/materials at a frozen time.
 u1(uniform(p,b'motion'),0);u1(uniform(p,b'clockTime'),20);u2(uniform(p,b'tilt'),0,0)
 baselines={}
-for checked in (0,3,6,4,8,9):
+for checked in (0,1,3,6,4,8,9):
     set_mode(checked);baselines[checked]=aquatic_frame()
-for checked in (2,0,3,5,6,0,7,4,10,8,2,9,7,6,10,0,3):
+for checked in (1,2,0,3,5,6,1,0,7,4,10,8,2,9,7,6,10,0,1,3):
     set_mode(checked)
     result=aquatic_frame()
     if checked in baselines:assert result==baselines[checked],f'Scene {checked} changed after a texture-bank round trip'
@@ -285,13 +287,7 @@ u2(uniform(p,b'resolution'),width,height);u1(uniform(p,b'motion'),1);u1(uniform(
 set_mode(3);u2(uniform(p,b'tilt'),.7,-.3);u3v(uniform(p,b'touches[0]'),4,(F*12)(.5,.5,19.7,0,0,-100,0,0,-100,0,0,-100));draw(5,0,4);finish();assert error()==0
 pixels=(C.c_ubyte*(width*height*4))();read(0,0,width,height,0x1908,0x1401,pixels)
 Image.frombytes('RGBA',(width,height),bytes(pixels)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(out/'pond-tilt-ripple.png')
-# Compile the exact shipped lit-mesh shaders, too.
-import re
-source=(root/'app/src/main/java/com/nth/desktop3d/SceneSurface.java').read_text()
-strings=re.search(r'meshProgram=link\(("(?:[^"\\]|\\.)*"),\s*("(?:[^"\\]|\\.)*")\)',source)
-assert strings,'Cannot locate mesh shaders'
-mesh=create_program();attach(mesh,shader(0x8B31,json.loads(strings[1])));attach(mesh,shader(0x8B30,json.loads(strings[2])));link(mesh);get_program(mesh,0x8B82,C.byref(ok));assert ok.value,'Mesh link failed'
-print(json.dumps({'renderer':get_string(0x1F01).decode(),'scenes':results,'mesh':'compiled and linked','tilted_pond_ripple':'rendered'}))
+print(json.dumps({'renderer':get_string(0x1F01).decode(),'scenes':results,'tilted_pond_ripple':'rendered'}))
 
 # Generate the actual CPU simulation state for the GPU rain test.
 import struct
