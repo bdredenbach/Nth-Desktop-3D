@@ -808,39 +808,7 @@ vec3 environment(vec2 uv,vec2 p){
     return col*(1.0-fog.a)+fog.rgb+mistLight;
 }
 #elif SCENE == 16
-vec3 environment(vec2 uv,vec2 p){
-    vec2 q=crop(uv)+tilt*.009;
-    vec3 col=softPhoto(q,.004);
-    for(int i=0;i<4;i++){
-        float layer=float(i);
-        float width=.17+.072*layer;
-        vec2 position=(uv*extent()-tilt*(.011+layer*.013));
-        float horizontal=position.x/width+layer*2.43;
-        float id=floor(horizontal),seed=hash(vec2(id,layer));
-        float height=width*(.75+.48*seed);
-        float base=(.19-.077*layer)*extent().y;
-        float y=(position.y-base)/height;
-        float sway=(.037+.018*layer)*sin(t*(.66+layer*.07)+id+layer)*clamp(y,0.0,1.0);
-        float x=fract(horizontal)+sway;
-        if(seed>.5)x=1.0-x;
-        vec4 grass=life(vec2(x,y),vec2(mod(id+layer,2.0),1.0));
-        vec3 shade=mix(vec3(.42,.46,.52),vec3(.23,.31,.34),layer/3.0);
-        col=mix(col,grass.rgb*shade,grass.a);
-    }
-    // Compute each insect's position first so a tap repels the insect as a whole.
-    for(int i=0;i<22;i++){
-        float k=float(i);
-        vec2 home=vec2(hash(vec2(k,2)),.13+.49*hash(vec2(k,7)));
-        vec2 fly=home+.026*vec2(sin(t*.43+k*4.1),cos(t*.36+k*2.3))+tilt*.018/extent();
-        vec2 delta=(fly-touchPoint)*extent();
-        float repel=(1.0-smoothstep(.035,.37,length(delta)))*smoothstep(.0,.18,touchAge)*exp(-touchAge*1.7);
-        fly+=delta/max(.008,length(delta))*.21*repel/extent();
-        float d=length((uv-fly)*extent())/(.0032+.0015*hash(vec2(k,5)));
-        float pulse=pow(.5+.5*sin(t*(.86+.23*hash(vec2(k,1)))+k*1.83),1.8);
-        col+=vec3(1.0,.88,.29)*pulse*(exp(-d*d)+.23*exp(-d*.39));
-    }
-    return col;
-}
+#include "bayou.glsl"
 #elif SCENE == 17
 vec3 environment(vec2 uv,vec2 p){
     float wind=clamp(.34+tilt.x,-1.0,1.0);

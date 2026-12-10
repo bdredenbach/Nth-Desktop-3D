@@ -29,6 +29,10 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.FIREFLIES) {
+            GLES20.glUniform1i(uniform("marshReeds"), 6);
+            GLES20.glUniform1i(uniform("frogPerch"), 7);
+        }
         if (mode == SceneCatalog.STORM) {
             GLES20.glUniform1i(uniform("stormFog"), 4);
             GLES20.glUniform1i(uniform("stormSky"), 6);

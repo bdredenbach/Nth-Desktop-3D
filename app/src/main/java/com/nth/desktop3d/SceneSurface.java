@@ -77,8 +77,11 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             int read;
             while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
             String source=new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-            String include="#include \"drizzle.glsl\"";
-            return source.contains(include)?source.replace(include,readShader(context,"drizzle.glsl")):source;
+            for (String file : new String[]{"drizzle.glsl", "bayou.glsl"}) {
+                String include = "#include \"" + file + "\"";
+                if (source.contains(include)) source = source.replace(include,readShader(context,file));
+            }
+            return source;
         } catch (IOException e) {
             throw new IllegalStateException("Missing scene shader " + name, e);
         }
@@ -177,12 +180,16 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
                     synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
+                else if (selectedMode == SceneCatalog.FIREFLIES) {
+                    uploadTexture(6,R.drawable.bayou_reeds);
+                    uploadTexture(7,R.drawable.bayou_frog);
+                }
                 else if (selectedMode == SceneCatalog.STORM) {
                     uploadTexture(4,R.drawable.storm_fog);
                     uploadTexture(6,R.drawable.storm_sky);
                     uploadTexture(7,R.drawable.storm_overhang);
                 }
-                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT || textureBank == SceneCatalog.STORM)) uploadTexture(4,R.drawable.nature_life);
+                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT || textureBank == SceneCatalog.STORM || textureBank == SceneCatalog.FIREFLIES)) uploadTexture(4,R.drawable.nature_life);
                 if (selectedMode==SceneCatalog.CANOPY) {
                     uploadTexture(4,R.drawable.canopy_butterflies);
                     uploadTexture(5,R.drawable.canopy_fern);

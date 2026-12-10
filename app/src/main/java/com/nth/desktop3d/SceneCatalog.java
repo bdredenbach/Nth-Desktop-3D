@@ -15,7 +15,7 @@ final class SceneCatalog {
             "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
             "A mechanical watch shows local time. Its stitched leather strap changes color every quarter hour. Tilt to catch the light on the balance wheel and polished steel.",
             "A dark cloud rolls overhead with the shelf as distant thunderheads drift left. Tilting reveals their depth. Flashes and forked bolts light the low fog above the ridge.",
-            "Tap the dusk meadow to scatter the glowing fireflies.",
+            "Fireflies blink over a cypress bayou at dusk. Tilt past the reeds to find a treefrog, or tap near the fireflies to scatter them.",
             "Tilt to change the wind across dune crests and rippled sand.",
             "Angle the dark water to shift the colors of its thin film."};
     static void drawPreview(android.graphics.drawable.Drawable image,android.graphics.Canvas canvas,float left,float top,float width,float height){

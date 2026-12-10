@@ -241,7 +241,11 @@ def upload_canopy(sample,program):
 # Draw the same silk mesh, bead centers and spider pose used on the phone.
 def read_scene_shader(name):
     assets=root/'app/src/main/assets'
-    return (assets/name).read_text().replace('#include "drizzle.glsl"',(assets/'drizzle.glsl').read_text())
+    source=(assets/name).read_text()
+    for filename in ('drizzle.glsl','bayou.glsl'):
+        include=f'#include "{filename}"'
+        if include in source:source=source.replace(include,(assets/filename).read_text())
+    return source
 
 def make_dew_program():
     overlay=create_program()
@@ -300,6 +304,11 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==16:
+        upload_texture(6,'bayou_reeds')
+        upload_texture(7,'bayou_frog')
+        u1i(loc('marshReeds'),6)
+        u1i(loc('frogPerch'),7)
     if mode==15:
         upload_texture(4,'storm_fog')
         u1i(loc('stormFog'),4)
@@ -415,9 +424,38 @@ def check_nature(mode, texture_name):
         area=(slice(dial_y-55,dial_y+55),slice(dial_x-55,dial_x+55))
         assert np.array_equal(before[area],after[area]),'Second hand moved between ticks'
     if mode==16:
-        undisturbed=np.asarray(render(width,height,3.2))
-        scattered=np.asarray(render(width,height,3.2,age=.20))
-        assert np.count_nonzero(scattered!=undisturbed)>100,'Fireflies did not scatter'
+        still=np.asarray(render(width,height,3.2),dtype=np.int16)
+        u2(loc('touchPoint'),.52,.19)
+        tapped=np.asarray(render(width,height,3.2,age=.32),dtype=np.int16)
+        water_patch=np.abs(tapped-still)[int(height*.75):int(height*.85),int(width*.42):int(width*.64)]
+        assert (water_patch.max(axis=2)>3).sum()>100,'Tap missed the bayou water'
+        assert np.array_equal(still[:height//4],tapped[:height//4]),'Tap disturbed the canopy'
+
+        # Isolate the fireflies from the new water response. A nearby tap must move a whole lantern.
+        clear=Image.new('RGBA',(1,1),(0,0,0,0))
+        upload_image(3,Image.new('RGBA',(1,1),'black'))
+        upload_image(6,clear)
+        upload_image(7,clear)
+        lights=np.asarray(render(width,height,3.2),dtype=np.int16)
+        region=lights[height//3:height//2,width//6:width*5//6,1]
+        py,px=np.unravel_index(np.argmax(region),region.shape)
+        y,x=py+height//3,px+width//6
+        assert lights[y,x,1]>95,'No bright firefly over the far bank'
+        u2(loc('touchPoint'),x/width+.035,1-y/height)
+        evading=np.asarray(render(width,height,3.2,age=.20),dtype=np.int16)
+        assert lights[y,x,1]-evading[y,x,1]>45,'Firefly stayed at its original position'
+        nearby=evading[y-35:y+36,x-35:x+36,1]
+        assert nearby.max()>lights[y,x,1]*.66,'Firefly disappeared when scattered'
+
+        # The frog breathes while its perch stays still in the camera frame.
+        upload_texture(7,'bayou_frog')
+        inhale=np.asarray(render(width,height,.58),dtype=np.int16)
+        exhale=np.asarray(render(width,height,1.86),dtype=np.int16)
+        movement=np.abs(inhale-exhale).max(axis=2)
+        throat=movement[int(height*.75):int(height*.78),int(width*.66):int(width*.75)]
+        assert (throat>3).sum()>15,'Treefrog throat did not breathe'
+        branch=movement[int(height*.77):int(height*.80),int(width*.88):int(width*.96)]
+        assert np.percentile(branch,95)<=1,'Breathing displaced the supporting branch'
     if mode==15:
         quiet=np.asarray(render(width,height,5)).astype(int)
         patterns=[]
