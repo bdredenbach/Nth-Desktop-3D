@@ -11,6 +11,8 @@ float gustStrength(float x){
     return .12+.88*smoothstep(-.40,.72,front);
 }
 
+float gaussian(float x){return exp(-x*x);}
+
 // Each crest emits a low sheet and a higher, longer stream of grains. Trace the
 // high stream upstream to its photographed launch point so steering works both ways.
 float crestSpray(vec2 q,float edge,float nearLayer,float wind,float gust){
@@ -28,7 +30,7 @@ float crestSpray(vec2 q,float edge,float nearLayer,float wind,float gust){
         float source=q.x-wind*age*mix(.24,.19,nearLayer);
         vec2 edges=duneEdges(source);
         float launch=mix(edges.x,edges.y,nearLayer);
-        float focus=exp(-pow((source-summit)/mix(.048,.081,nearLayer),2.0));
+        float focus=gaussian((source-summit)/mix(.048,.081,nearLayer));
         float emission=.07+.16*noise(vec2(source*21.0,t*.24-age))+1.25*focus;
         float lift=(1.0-exp(-2.4*age))*(.018+.029*gust)-.007*age*age;
         float curl=noise(vec2(q.x*18.0-wind*t*.38,age*2.1+t*.19));
@@ -73,7 +75,7 @@ float soaringBird(vec2 q,float pixel,float wide){
 vec3 farLandscape(vec2 q,float pixel,float wide){
     float skyline=1.0-(.18+.20*texture2D(duneCrests,vec2(q.x,.5)).b);
     float rock=1.0-smoothstep(-.002,.003,q.y-skyline);
-    float heat=exp(-pow((q.y-.707)/.058,2.0))*rock*(1.0-.85*duneDusk);
+    float heat=gaussian((q.y-.707)/.058)*rock*(1.0-.85*duneDusk);
     vec2 refraction=vec2(.00135*sin(q.y*213.0+t*1.3+q.x*14.0),
                          .00087*sin(q.x*101.0-t*1.15+q.y*21.0));
     vec3 col=texture2D(farDesert,vec2(q.x,1.0-q.y)+heat*refraction).rgb;
@@ -105,7 +107,7 @@ vec3 slipFaceLight(vec3 col,vec2 q,float edge,float nearLayer,float pixel){
     col*=1.0-.33*lee;
     float view=clamp(dot(tilt,vec2(.78,.44)),-1.0,1.0);
     float hotspot=.47+.145*view;
-    float rim=exp(-depth/(.0021+.0026*(.5+.5*view)))*exp(-pow((q.x-hotspot)/.20,2.0));
+    float rim=exp(-depth/(.0021+.0026*(.5+.5*view)))*gaussian((q.x-hotspot)/.20);
     col+=vec3(.51,.32,.13)*rim*(1.0-.81*duneDusk);
     if(nearLayer<.5)return col;
     // Texture gradients keep the changing highlights attached to individual ripple faces.
