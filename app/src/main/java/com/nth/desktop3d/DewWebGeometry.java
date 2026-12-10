@@ -9,7 +9,7 @@ import java.util.Random;
 final class DewWebGeometry {
     static final int STRIDE=5;
     final DewWeb web;
-    final FloatBuffer threads,beads,body=buffer(4),mist;
+    final FloatBuffer threads,beads,body=buffer(4),mist,distantMist;
     private static FloatBuffer buffer(int vertices){
         return ByteBuffer.allocateDirect(vertices*STRIDE*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
@@ -27,12 +27,16 @@ final class DewWebGeometry {
             vertex(threads,b.x,b.y,nx,ny,1);vertex(threads,a.x,a.y,-nx,-ny,-1);vertex(threads,b.x,b.y,-nx,-ny,-1);
         }
         beads=buffer(web.drops.size());
-        // Stable seeds keep the nearby mist continuous when the phone tilts.
-        int motes=Math.round(32*web.width*web.height);
-        mist=buffer(motes);
+        // A fine curtain beyond the fork and a sparser plane close to the lens.
         Random seeds=new Random(9317);
-        for(int i=0;i<motes;i++)vertex(mist,seeds.nextFloat(),seeds.nextFloat(),
+        distantMist=rainSeeds(Math.round(180*web.width*web.height),seeds);
+        mist=rainSeeds(Math.round(56*web.width*web.height),seeds);
+    }
+    private static FloatBuffer rainSeeds(int count,Random seeds){
+        FloatBuffer data=buffer(count);
+        for(int i=0;i<count;i++)vertex(data,seeds.nextFloat(),seeds.nextFloat(),
                 seeds.nextFloat(),seeds.nextFloat(),1);
+        return data;
     }
     void update(){
         beads.clear();

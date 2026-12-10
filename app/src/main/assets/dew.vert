@@ -11,17 +11,22 @@ varying vec2 uv;
 varying float coverage, stretch;
 void main(){
     vec2 p=geometry.xy;
-    if(layer==3){
-        float depth=geometry.z;
+    if(layer>=3){
+        bool nearPlane=layer==3;
+        float grain=geometry.z, phase=geometry.w*6.2832;
+        float depth=nearPlane?mix(.58,1.0,grain):mix(.06,.40,grain);
+        float fall=(.15+.58*depth)*(.84+.32*geometry.w);
+        // Terminal fall plus a shared lateral gust; use its derivative for the exposure trail.
+        float gust=.43*clock+phase*.18;
+        float wind=fall*(.19+.10*sin(gust));
+        vec2 drift=vec2(fall*(.19*clock-.10/.43*cos(gust)),-fall*clock);
         vec2 span=size+.16;
-        vec2 wind=vec2(.035+.045*depth,-.012-.023*geometry.w);
-        vec2 air=geometry.xy*span+clock*wind+tilt*mix(.048,.087,depth);
-        air.y+=.012*sin(air.x*5.3+geometry.w*17.0);
-        p=mod(air,span)-.08;
-        gl_PointSize=max(2.0,pixels*mix(.003,.013,depth*depth));
-        coverage=mix(.13,.28,geometry.w);
-        stretch=depth;
-        uv=vec2(0);
+        p=mod(geometry.xy*span+drift+tilt*(nearPlane?.024+.062*depth:.011+.031*depth),span)-.08;
+        float trail=max(2.1,pixels*(.0018+.023*length(vec2(wind,fall))));
+        gl_PointSize=trail;
+        uv=normalize(vec2(wind,fall)); // gl_PointCoord increases downward
+        stretch=max(.85,pixels*mix(.0010,.0028,depth))/trail;
+        coverage=mix(.21,.52,geometry.w)*(.85+.15*sin(gust+p.y*3.1));
         gl_Position=vec4(p/size*2.0-1.0,0.0,1.0);
         return;
     }

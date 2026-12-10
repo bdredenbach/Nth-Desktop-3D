@@ -256,20 +256,24 @@ def draw_dew(overlay,w,h,seconds,x,y,age):
     u3=gl('glUniform3f',None,I,F,F,F)
     u2(loc('size'),sx,sy);u2(loc('tilt'),x,y);u1(loc('pixels'),min(w,h));u1(loc('clock'),t)
     u3(loc('impact'),ix,iy,it);u3(loc('spider'),px,py,angle);u2(loc('stride'),phase,walking)
-    u1i(loc('garden'),3);u1i(loc('animal'),6)
+    u1i(loc('garden'),3);u1i(loc('animal'),6);u1i(loc('elm'),4)
     geom=attribute(overlay,b'geometry');edge=attribute(overlay,b'edge')
     enable(geom);enable(edge)
     gl('glEnable',None,U)(0x0BE2)
     gl('glBlendFunc',None,U,U)(0x0302,0x0303)
     offset=44
-    for layer,primitive in enumerate((4,0,5,0)):
+    batches=[]
+    for _ in range(5):
         count,=struct.unpack_from('>i',snapshot,offset)
         data=np.frombuffer(snapshot,dtype='>f4',count=count,offset=offset+4).astype('float32')
         offset+=4+count*4
+        batches.append(data)
+    for layer,primitive in ((4,0),(0,4),(1,0),(2,5),(3,0)):
+        data=batches[layer]
         u1i(loc('layer'),layer)
         vertex(geom,4,0x1406,0,20,P(data.ctypes.data))
         vertex(edge,1,0x1406,0,20,P(data.ctypes.data+16))
-        draw(primitive,0,count//5)
+        draw(primitive,0,data.size//5)
     gl('glDisableVertexAttribArray',None,U)(geom)
     gl('glDisableVertexAttribArray',None,U)(edge)
     gl('glDisable',None,U)(0x0BE2)

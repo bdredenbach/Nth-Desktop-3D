@@ -20,6 +20,7 @@ final class DewWebRenderer {
         clock=uniform("clock");impact=uniform("impact");spider=uniform("spider");stride=uniform("stride");
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("garden"),3);GLES20.glUniform1i(uniform("animal"),6);
+        GLES20.glUniform1i(uniform("elm"),4);
     }
     private int uniform(String name){return GLES20.glGetUniformLocation(program,name);}
     void prepare(int w,int h){
@@ -50,6 +51,7 @@ final class DewWebRenderer {
         GLES20.glUniform3f(spider,web.x,web.y,web.heading);GLES20.glUniform2f(stride,web.walkPhase,web.walking);
         GLES20.glEnable(GLES20.GL_BLEND);GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
         GLES20.glEnableVertexAttribArray(geometry);GLES20.glEnableVertexAttribArray(edge);
+        batch(4,GLES20.GL_POINTS,mesh.distantMist);
         GLES20.glUniform1i(layer,0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,silkBuffer[0]);
         GLES20.glVertexAttribPointer(geometry,4,GLES20.GL_FLOAT,false,STRIDE*4,0);

@@ -110,7 +110,13 @@ vec3 environment(vec2 uv,vec2 p){
 }
 #elif SCENE == 12
 vec3 environment(vec2 uv,vec2 p){
-    vec3 garden=softPhoto(crop(uv)+tilt*.010,.013)*vec3(.67,.74,.62);
+    // Favor the overhanging leaves in both orientations. The clearing stays behind the silk.
+    vec2 framing=.94*sqrt(resolution/max(resolution.x,resolution.y));
+    vec2 foliageUV=vec2(.50,.97)+(uv-vec2(.50,1.0))*framing;
+    float canopy=smoothstep(.60,.94,foliageUV.y);
+    foliageUV-=tilt*mix(.006,.021,canopy)/extent();
+    foliageUV.x+=.0028*canopy*sin(t*.72+foliageUV.y*8.0);
+    vec3 garden=softPhoto(foliageUV,.0026)*vec3(.80,.84,.77);
     // Backlit drifting moisture sits between the distant garden and the elm.
     vec2 air=uv*extent()-tilt*.018;
     float bank=.5+.5*sin(4.1*air.x+5.0*air.y-.42*t+.65*sin(air.y*4.0));

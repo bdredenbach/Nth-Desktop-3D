@@ -23,7 +23,7 @@ public final class DewWebSnapshot {
         DataOutputStream out=new DataOutputStream(new BufferedOutputStream(System.out));
         for(float v:new float[]{web.width,web.height,web.time(),web.impactX(),web.impactY(),Math.min(web.impactAge(),5),
                 web.x,web.y,web.heading,web.walkPhase,web.walking})out.writeFloat(v);
-        write(out,geometry.threads);write(out,geometry.beads);write(out,geometry.body);write(out,geometry.mist);
+        write(out,geometry.threads);write(out,geometry.beads);write(out,geometry.body);write(out,geometry.mist);write(out,geometry.distantMist);
         out.flush();
     }
 }
