@@ -25,7 +25,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final CanopyLeaves leaves = new CanopyLeaves();
     private float lastNatureTime;
     private DewWebRenderer dew;
-    private int dewTouchIndex;
+    private int dewTouchIndex, oilFirstTouch;
+    private final float[] oilTaps = new float[12];
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
     private final FloatBuffer crystal;
@@ -77,7 +78,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             int read;
             while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
             String source=new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-            for (String file : new String[]{"drizzle.glsl", "bayou.glsl", "dunes.glsl"}) {
+            for (String file : new String[]{"drizzle.glsl", "bayou.glsl", "dunes.glsl", "oil.glsl"}) {
                 String include = "#include \"" + file + "\"";
                 if (source.contains(include)) source = source.replace(include,readShader(context,file));
             }
@@ -184,6 +185,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
                     synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
+                else if (selectedMode == SceneCatalog.OIL) {
+                    uploadTexture(4,R.drawable.oil_thickness);
+                    synchronized (touchData) { oilFirstTouch=touchIndex; }
+                }
                 else if (selectedMode == SceneCatalog.DUNES) {
                     uploadTexture(4,R.drawable.dune_crests);
                     uploadTexture(5,R.drawable.dune_grass);
@@ -223,6 +228,17 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             float tx, ty, age;
             synchronized(touchData) {
                 int last = (touchIndex + 3) % 4 * 3;
+                if (selectedMode == SceneCatalog.OIL) {
+                    int count = Math.min(4, touchIndex-oilFirstTouch);
+                    for (int i=0; i<4; i++) {
+                        int target=i*3;
+                        int source=((touchIndex+3-i)&3)*3;
+                        oilTaps[target]=touchData[source];
+                        oilTaps[target+1]=touchData[source+1];
+                        oilTaps[target+2]=i<count && ripple && allowScatter
+                                ? Math.max(0,t-touchData[source+2]) : 100;
+                    }
+                }
                 tx = touchData[last];
                 ty = touchData[last+1];
                 age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
@@ -242,7 +258,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                 }
                 sceneTime=dew.advance(dt,reduced||!allowScatter?0:frameDt);
             }
-            naturePrograms[index].draw(quad,width,height,x,y,sceneTime,tx,ty,age,rain,leaves);
+            naturePrograms[index].draw(quad,width,height,x,y,sceneTime,tx,ty,age,rain,leaves,oilTaps);
             if(selectedMode==SceneCatalog.DEW_WEB)dew.draw(x,y);
             return;
         }

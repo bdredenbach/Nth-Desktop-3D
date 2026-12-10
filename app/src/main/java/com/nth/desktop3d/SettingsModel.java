@@ -92,7 +92,7 @@ final class SettingsModel {
         bool("watch_tick","motion","Watch ticking","Play a quiet tick in Movement while the desktop is visible.",true,false);
         add("fish_count","motion","Fish count","Number of fish in Living Pond.",3,7,1,null,false,false,()->s.fishCount,v->s.fishCount=v);
         add("fish_speed","motion","Fish speed","Living Pond speed percentage.",20,150,5,null,false,false,()->Math.round(s.fishSpeed*100),v->s.fishSpeed=v/100f);
-        add("ripples","motion","Water ripples","Respond to touches in Living Pond.",0,1,1,null,true,false,()->s.ripples?1:0,v->s.ripples=v==1);
+        add("ripples","motion","Water ripples","Respond to touches in Living Pond and Oil Slick.",0,1,1,null,true,false,()->s.ripples?1:0,v->s.ripples=v==1);
         add("shadows","motion","Scene shadows","Draw fish and leaf shadows in Living Pond.",0,1,1,null,true,false,()->s.shadows?1:0,v->s.shadows=v==1);
         add("crystal_shadows","look","Icon shadows","Elevation shadows under Crystal icon surfaces.",0,1,1,null,true,true,()->c.shadows()?1:0,v->c.setShadows(v==1));
         for(String[] gesture:GestureAssignments.GESTURES)enumeration(gesture[0],"gestures",gesture[1],"Choose a launcher action, installed app or saved shortcut.",GestureAssignments.ACTIONS,gesture[0].equals("gesture_up")?0:gesture[0].equals("gesture_down")?3:gesture[0].equals("gesture_pinch_in")?14:4,false);

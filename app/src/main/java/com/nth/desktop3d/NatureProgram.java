@@ -7,7 +7,7 @@ import java.nio.FloatBuffer;
 final class NatureProgram {
     private final int program, position, resolution, tilt, clock, touchAge, touchPoint, drops, leafPose, leafSurface;
 
-    private final int duneDusk, dialTime, stormEvent, stormRoute;
+    private final int oilTouches, duneDusk, dialTime, stormEvent, stormRoute;
     private final float[] endpoints=new float[4];
     private long lastWallSecond = -1;
     private int secondsOnDial;
@@ -18,6 +18,7 @@ final class NatureProgram {
         resolution = uniform("resolution");
         tilt = uniform("tilt");
         clock = uniform("t");
+        oilTouches = uniform("oilTouches[0]");
         duneDusk = uniform("duneDusk");
         dialTime = uniform("dialTime");
         stormEvent = uniform("stormEvent");
@@ -30,6 +31,7 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.OIL) GLES20.glUniform1i(uniform("oilThickness"), 4);
         if (mode == SceneCatalog.DUNES) {
             GLES20.glUniform1i(uniform("duneCrests"), 4);
             GLES20.glUniform1i(uniform("dryGrass"), 5);
@@ -67,10 +69,11 @@ final class NatureProgram {
     }
 
     void draw(FloatBuffer quad, int w, int h, float x, float y, float seconds,
-              float tapX, float tapY, float age, GlassRain rain, CanopyLeaves leaves) {
+              float tapX, float tapY, float age, GlassRain rain, CanopyLeaves leaves, float[] oilTaps) {
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(resolution, w, h);
         GLES20.glUniform2f(tilt, x, y);
+        if (oilTouches >= 0) GLES20.glUniform3fv(oilTouches, 4, oilTaps, 0);
         if (duneDusk >= 0) {
             // Five minutes from golden hour to blue hour. Reduced motion holds the opening light.
             double phase = (seconds % 600.0) * (2.0 * Math.PI / 600.0);

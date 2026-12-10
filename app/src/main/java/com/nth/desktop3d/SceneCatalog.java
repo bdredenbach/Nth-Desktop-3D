@@ -2,10 +2,10 @@ package com.nth.desktop3d;
 
 /** Stable scene order: append new modes so saved desktops keep their environment. */
 final class SceneCatalog {
-    static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16, DUNES = 17;
+    static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16, DUNES = 17, OIL = 18;
     static final int[] BACKDROPS = {
         R.drawable.nature_forest, R.drawable.nature_garden, R.drawable.nature_canopy, R.drawable.nature_plate,
-        R.drawable.nature_storm, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
+        R.drawable.nature_storm, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_oil
     };
     static final int[] PREVIEWS={R.drawable.scene_spatial,R.drawable.scene_gravity,R.drawable.scene_holographic,R.drawable.scene_pond,R.drawable.scene_atrium,R.drawable.scene_aurora,R.drawable.scene_reef,R.drawable.scene_focus,R.drawable.scene_ice,R.drawable.scene_lava,R.drawable.scene_asteroids,
             R.drawable.scene_rain, R.drawable.scene_web, R.drawable.scene_canopy, R.drawable.scene_movement, R.drawable.scene_storm, R.drawable.scene_fireflies, R.drawable.scene_dune, R.drawable.scene_oil};
@@ -17,7 +17,7 @@ final class SceneCatalog {
             "A dark cloud rolls overhead with the shelf as distant thunderheads drift left. Tilting reveals their depth. Flashes and forked bolts light the low fog above the ridge.",
             "Fireflies blink over a cypress bayou at dusk. Tilt past the reeds to find a treefrog, or tap near the fireflies to scatter them.",
             "Tilt to steer the glowing sand plumes and catch light on the ripples. Beyond the grass, a bird soars past the buttes as golden hour slowly turns blue.",
-            "Angle the dark water to shift the colors of its thin film."};
+            "Tilt to catch copper, violet and teal in a drifting oil film. Tap open water to send a ripple through the slick and the reflected branches."};
     static void drawPreview(android.graphics.drawable.Drawable image,android.graphics.Canvas canvas,float left,float top,float width,float height){
         float iw=Math.max(1,image.getIntrinsicWidth()),ih=Math.max(1,image.getIntrinsicHeight()),scale=Math.max(width/iw,height/ih);
         int x=Math.round(left+(width-iw*scale)/2),y=Math.round(top+(height-ih*scale)/2);

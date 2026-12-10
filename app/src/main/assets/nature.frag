@@ -812,30 +812,7 @@ vec3 environment(vec2 uv,vec2 p){
 #elif SCENE == 17
 #include "dunes.glsl"
 #elif SCENE == 18
-vec3 environment(vec2 uv,vec2 p){
-    vec2 q=p-tilt*.032;
-    vec2 flow=q*vec2(1.8,3.6)+.49*vec2(sin(q.y*3.3+t*.11),cos(q.x*2.3-t*.13));
-    flow+=.24*vec2(sin(flow.y*2.8+.7*sin(flow.x)),cos(flow.x*2.1));
-    float film=noise(flow)+.19*noise(flow*2.5)+.045*noise(flow*7.7);
-    float wave=sin(q.y*29.0+q.x*3.0+t*.61+sin(q.x*8.0)*1.6);
-    vec3 normal=normalize(vec3(.17*cos(flow.y*3.1)+.11*wave,.25*sin(flow.x*4.3)+.12*wave,1.0));
-    vec3 eye=normalize(vec3(.4+tilt.x*.66,.23+tilt.y*.55,1.0));
-    float incidence=clamp(dot(normal,eye),0.0,1.0);
-    // Refraction into the film, followed by wavelength-dependent phase interference.
-    float cosInside=sqrt(1.0-(1.0-incidence*incidence)/(1.46*1.46));
-    float thickness=185.0+690.0*film;
-    vec3 phase=TAU*(2.0*1.46*thickness*cosInside)/vec3(650.0,535.0,455.0);
-    // Average a narrow wavelength band per channel to soften higher-order fringes.
-    vec3 spectral=.5+.5*cos(phase+PI)*(.54+.36*cos(phase*.048));
-    spectral=mix(vec3(dot(spectral,vec3(.25,.57,.18))),spectral,.77);
-    vec2 farUV=crop(uv)+tilt*.006+normal.xy*.035;
-    vec3 water=softPhoto(farUV,.018)*vec3(.20,.23,.27);
-    float coverage=smoothstep(.36,.76,film)*(.79+.12*wave);
-    vec3 col=mix(water,water*.48+spectral*vec3(.55,.50,.56),coverage);
-    vec3 light=normalize(vec3(-.53,.44,.88));
-    float glint=pow(max(0.0,dot(normal,normalize(eye+light))),70.0);
-    return col+vec3(.29,.31,.33)*glint*(.48+.52*wave);
-}
+#include "oil.glsl"
 #endif
 void main(){
     vec2 uv=gl_FragCoord.xy/resolution;

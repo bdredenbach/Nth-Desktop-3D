@@ -242,7 +242,7 @@ def upload_canopy(sample,program):
 def read_scene_shader(name):
     assets=root/'app/src/main/assets'
     source=(assets/name).read_text()
-    for filename in ('drizzle.glsl','bayou.glsl','dunes.glsl'):
+    for filename in ('drizzle.glsl','bayou.glsl','dunes.glsl','oil.glsl'):
         include=f'#include "{filename}"'
         if include in source:source=source.replace(include,(assets/filename).read_text())
     return source
@@ -304,6 +304,9 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==18:
+        upload_texture(4,'oil_thickness')
+        u1i(loc('oilThickness'),4)
     if mode==17:
         for unit,name,filename in [(4,'duneCrests','dune_crests'),(5,'dryGrass','dune_grass'),(6,'farDesert','dune_distance'),(7,'darkling','dune_beetle')]:
             upload_texture(unit,filename)
@@ -339,12 +342,15 @@ def check_nature(mode, texture_name):
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0),route=None,dusk=None):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0),route=None,dusk=None,oil_taps=()):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
+        if mode==18:
+            taps=list(oil_taps)+[(0,0,100)]*(4-len(oil_taps))
+            u3v(loc('oilTouches[0]'),4,(F*12)(*(v for tap in taps for v in tap)))
         if mode==17:u1(loc('duneDusk'),.5-.5*np.cos(seconds*2*np.pi/600) if dusk is None else dusk)
         if mode==14:u1(loc('dialTime'),local_time)
         if mode==15:
@@ -375,6 +381,43 @@ def check_nature(mode, texture_name):
         assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
+    if mode==18:
+        def surface(seconds,x=0,taps=()):
+            return np.asarray(render(width,height,seconds,x,.11*x,oil_taps=taps),dtype=np.int16)
+
+        # Removing only the film leaves the real water optics and moving reflections exposed.
+        full=[surface(second) for second in (0,24)]
+        upload_image(4,Image.new('RGBA',(1,1),'black'))
+        clear=[surface(second) for second in (0,24)]
+        film=[np.abs(f-b).max(axis=2)>13 for f,b in zip(full,clear)]
+        assert .2<film[0].mean()<.80,'Expose clear water between the drifting patches'
+        assert (film[0]^film[1]).mean()>.035,'Oil edges must drift relative to the bed'
+        assert np.abs(clear[0]-clear[1])[~(film[0]|film[1])].mean()>4,'The water must move independently'
+        upload_texture(4,'oil_thickness')
+
+        # The same clock isolates a tap from the ambient swell. A second wave
+        # must leave the first intact outside the new disturbance.
+        still=surface(6)
+        yy,xx=np.mgrid[0:height,0:width]
+        radius=np.hypot((xx+.5)/width-.48,(1-(yy+.5)/height-.45)*height*1.12/width)
+        radii=[]
+        for age in (.36,1.15):
+            ring=surface(6,taps=[(.48,.45,age)])
+            changed=np.abs(ring-still).max(axis=2)>6
+            assert changed.sum()>500 and not changed[radius>.37*age+.20].any(),'Tap disturbance escaped the wavefront'
+            radii.append(radius[changed].mean())
+        assert radii[1]-radii[0]>.18,'Wavefront failed to travel'
+        two=surface(6,taps=[(.48,.45,1.15),(.22,.81,.32)])
+        assert np.abs(two-ring).sum()>2000 and np.array_equal(two[height//2:],ring[height//2:]),'Multiple ripples must coexist'
+        assert np.array_equal(still,surface(6,taps=[(.48,.45,3.6)])),'Old touch wave persisted'
+
+        # Flat photographs and a uniform thickness remove every texture cue to tilt.
+        upload_image(3,Image.new('RGBA',(2,1),(174,174,174,255)))
+        for value in (0,143):
+            upload_image(4,Image.new('RGBA',(1,1),(value,value,value,255)))
+            shift=(surface(3,.69)-surface(3,-.69)).mean(axis=(0,1))
+            if value==0:assert np.ptp(shift)<3,'Bare water acquired a false interference hue'
+            else:assert np.ptp(shift)>30,'A fixed point on the film must shift hue with view angle'
     if mode==17:
         # Track the distant tower, middle slip face and near ripples under the same tilt.
         for w,h,patches in [(width,height,[(328,228),(236,361),(294,733)]),
@@ -595,6 +638,6 @@ def check_nature(mode, texture_name):
         assert np.max(np.abs(lip[step:]-lip[:-step]))<.6*step,'Shelf pinched into a steep fold'
 
 
-for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','cloud'),11):
+for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','oil'),11):
     check_nature(new_mode,texture_name)
 print('All eight nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')
