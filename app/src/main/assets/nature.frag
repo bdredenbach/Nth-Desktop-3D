@@ -592,7 +592,7 @@ vec3 environment(vec2 uv,vec2 p){
 #elif SCENE == 15
 // Stable path seed, leader travel, channel intensity, diffuse cloud light.
 uniform vec4 stormEvent, stormRoute;
-uniform sampler2D stormSky;
+uniform sampler2D stormSky, stormOverhang, stormFog;
 
 // Wrap in an overlap between opposite ends of each photograph, keeping travel continuous.
 const float stripPeriod=.82;
@@ -625,6 +625,56 @@ vec4 lowClouds(vec2 uv){
     if(x>=overlap)return nearCloud;
     vec4 incoming=shelfSample(.09+x+period,y,depth);
     return mix(incoming,nearCloud,smoothstep(0.0,overlap,x));
+}
+
+// Premultiply before blending the overlapping ends so translucent edges carry their own color.
+vec4 vaporStrip(sampler2D layer,vec2 uv){
+    float x=mod(uv.x,stripPeriod);
+    vec4 a=texture2D(layer,vec2(x,uv.y));
+    a.rgb*=a.a;
+    if(x>=.18)return a;
+    vec4 b=texture2D(layer,vec2(x+stripPeriod,uv.y));
+    b.rgb*=b.a;
+    return mix(b,a,smoothstep(0.0,.18,x));
+}
+vec4 overheadBank(vec2 corner,float frameHeight){
+    vec2 near=corner+tilt*.035;
+    // Project onto the face of an inclined cloud. Orthogonal axes keep its billows round.
+    float along=dot(near,vec2(.985,-.174))-.00385*t;
+    float above=dot(near,vec2(.174,.985))+.177*frameHeight;
+    above-=.195*smoothstep(.058,.335,-near.x);
+    float curl=.010*sin(13.0*along+.070*t)+.004*sin(29.0*along-.045*t);
+    float y=.63-(above+curl)/.37;
+    if(y>.75)return vec4(0);
+    vec4 bank=vaporStrip(stormOverhang,vec2(.61+along/.56,y));
+    bank.rgb=bank.rgb*vec3(.85,.97,1.06)+vec3(.015,.028,.038)*bank.a;
+    return bank*.94;
+}
+
+// The long bands share the valley wind. Displacing their density field curls the
+// smaller wisps into and out of the bank, so each band changes shape as it travels.
+float distantFog(vec2 air){
+    vec2 field=air*vec2(7.1,26.0);
+    vec2 eddy=vec2(noise(field*.82+vec2(.038*t,2.7)),
+                   noise(field*.94+vec2(2.7,-.050*t)))-.5;
+    vec2 folded=field+2.15*eddy;
+    float folds=.63*noise(folded)+.26*noise(folded*2.14+4.0)+.11*noise(folded*4.1);
+    float depth=.165+.015*sin(9.3*air.x+1.5)-air.y+.085*(folds-.48);
+    float edge=smoothstep(-.024,.038,depth);
+    return edge*(.18+.82*smoothstep(.22,.74,folds));
+}
+vec4 valleyFog(vec2 q,float land){
+    if(q.y>.255 || land>=.999)return vec4(0);
+    vec2 far=q+tilt*.012-vec2(.0018*t,0);
+    vec2 near=q+tilt*.025-vec2(.0046*t,0);
+    float back=.40*distantFog(far);
+    float roll=near.x*15.0+.065*t;
+    vec2 drift=vec2(.006*cos(roll),.009*sin(roll)+.003*sin(2.4*roll-.11*t));
+    vec2 film=vec2(.37+(near.x+drift.x)/.58,(.210-near.y+drift.y)/.18);
+    vec4 front=vaporStrip(stormFog,film)*(.64+.12*sin(roll));
+    front.rgb=front.rgb*vec3(.65,.71,.75)+vec3(.067,.095,.108)*front.a;
+    vec3 mist=front.rgb+vec3(.56,.63,.69)*(1.0-front.a)*back;
+    return vec4(mist,front.a+(1.0-front.a)*back)*(1.0-land);
 }
 
 float channelNoise(float u,float n,float seed){
@@ -706,14 +756,17 @@ vec3 environment(vec2 uv,vec2 p){
            fringe*vec2(.0025*cos(2.2*roll+7.0*q.y),.004*sin(2.2*roll+7.0*q.y));
     vec4 terrain=texture2D(backdrop,vec2(fixedUV.x,1.0-fixedUV.y));
     float land=fixedUV.y<.14?stormMatte(terrain.a):0.0;
-    vec3 sky=highClouds(highUV);
+    vec2 corner=(uv-1.0)*span;
+    vec4 overhang=overheadBank(corner,span.y);
+    vec3 sky=highClouds(highUV)*(1.0-overhang.a)+overhang.rgb;
     vec3 col=mix(terrain.rgb,sky,smoothstep(.078,.20,fixedUV.y)*(1.0-land));
     vec4 bank=lowClouds(lowUV);
     float shelf=bank.a;
     col=col*(1.0-shelf)+bank.rgb;
     float rain=distantRain(fixedUV,shelf,land);
     col=mix(col,vec3(.33,.43,.54),rain*.65);
-    if(stormEvent.w+stormEvent.z<.0005)return col;
+    vec4 fog=valleyFog(q,land);
+    if(stormEvent.w+stormEvent.z<.0005)return col*(1.0-fog.a)+fog.rgb;
     float seed=stormEvent.x;
     vec2 a=stormRoute.xy,b=stormRoute.zw;
     vec2 size=extent();
@@ -724,7 +777,9 @@ vec3 environment(vec2 uv,vec2 p){
     float luma=dot(col,vec3(.24,.60,.16));
     vec2 lightOffset=vec2(.015,-.010);
     vec4 nearbyShelf=lowClouds(lowUV+lightOffset);
-    vec3 nearby=highClouds(highUV+lightOffset)*(1.0-nearbyShelf.a)+nearbyShelf.rgb;
+    vec4 nearbyOverhang=overheadBank(corner+lightOffset,span.y);
+    vec3 nearbySky=highClouds(highUV+lightOffset)*(1.0-nearbyOverhang.a)+nearbyOverhang.rgb;
+    vec3 nearby=nearbySky*(1.0-nearbyShelf.a)+nearbyShelf.rgb;
     float textureLight=clamp(.72+2.8*(luma-dot(nearby,vec3(.24,.60,.16))),.42,1.25);
     float scatter=.22*exp(-2.7*spine*spine)+.33*exp(-8.0*spine*spine)+.20*exp(-4.0*belly*belly);
     vec3 color=mix(vec3(.66,.75,1.0),vec3(.89,.84,1.0),hash(vec2(seed,3.0)));
@@ -736,19 +791,21 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 sheetCenter=mix(stormRoute.xy,stormRoute.zw,.42);
     vec2 sheetOffset=(uv-sheetCenter)*span*vec2(1.15,1.0)-tilt*.009;
     float sheet=exp(-9.0*dot(sheetOffset,sheetOffset));
-    float cloudDepth=max(shelf,smoothstep(.18,.50,fixedUV.y));
+    float cover=max(shelf,overhang.a);
+    float cloudDepth=max(cover,smoothstep(.18,.50,fixedUV.y));
     float sheetLight=stormEvent.w*sheet*(.24+.76*cloudDepth)*(.73+.25*textureLight);
     col+=(1.0-col)*vec3(.52,.59,.73)*sheetLight*(1.0-land);
     float transmitted=scatter*textureLight*(.96-.22*luma);
-    col+=(1.0-col)*color*stormEvent.w*(transmitted*(1.0-.4*shelf)+.19*shelf*diffuse)*(1.0-.95*land);
+    col+=(1.0-col)*color*stormEvent.w*(transmitted*(1.0-.4*cover)+.19*cover*diffuse)*(1.0-.95*land);
     col+=vec3(.43,.51,.62)*rain*stormEvent.w*(.09+.66*diffuse);
     if(stormEvent.z>.0005){
         vec2 streak=lightning(pos,a,b,seed,stormEvent.y,1.0/min(resolution.x,resolution.y));
         float veil=.34+.66*smoothstep(.11,.44,luma+.12*noise(highUV*11.0));
-        float gap=(1.0-smoothstep(.19,.87,shelf))*(1.0-land);
+        float gap=(1.0-smoothstep(.19,.87,cover))*(1.0-land);
         col+=stormEvent.z*veil*gap*(vec3(1.18,1.21,1.28)*streak.x+color*streak.y);
     }
-    return col;
+    vec3 mistLight=vec3(.14,.16,.20)*stormEvent.w*sheet*fog.a;
+    return col*(1.0-fog.a)+fog.rgb+mistLight;
 }
 #elif SCENE == 16
 vec3 environment(vec2 uv,vec2 p){

@@ -301,8 +301,12 @@ def check_nature(mode, texture_name):
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
     if mode==15:
+        upload_texture(4,'storm_fog')
+        u1i(loc('stormFog'),4)
         upload_texture(6,'storm_sky')
         u1i(loc('stormSky'),6)
+        upload_texture(7,'storm_overhang')
+        u1i(loc('stormOverhang'),7)
     if mode==14:
         upload_texture(4,'watch_dial')
         upload_texture(6,'watch_leather')
@@ -450,21 +454,33 @@ def check_nature(mode, texture_name):
         for w,h,shelf_row in [(width,height,.60),(height,width,.44)]:
             before=np.asarray(render(w,h,5).convert('L'),dtype=np.int16)
             after=np.asarray(render(w,h,9).convert('L'),dtype=np.int16)
-            def travel(row):
-                y,x=round(h*row),w//2
-                patch=before[y-10:y+10,x-42:x+42]
-                candidates=((np.abs(patch-after[y+dy-10:y+dy+10,x+dx-42:x+dx+42]).mean(),dx)
-                            for dx in range(-24,25) for dy in range(-8,9))
+            tilted=np.asarray(render(w,h,5,.4,0).convert('L'),dtype=np.int16)
+            def travel(frame,row,column=.5):
+                y,x=round(h*row),round(w*column)
+                patch=before[y-9:y+9,x-16:x+16]
+                candidates=((np.abs(patch-frame[y+dy-9:y+dy+9,x+dx-16:x+dx+16]).mean(),dx)
+                            for dx in range(-24,25) for dy in range(-12,13))
                 return min(candidates)[1]
-            high,low=travel(.18),travel(shelf_row)
+            high,low=travel(after,.18),travel(after,shelf_row)
             assert high < -3 and low > abs(high), 'Expected slow leftward towers and a faster rightward shelf'
+            assert travel(after,.08,.92)>8,'Upper-right cloud missed the shelf wind'
+            assert travel(tilted,.08,.92)<travel(tilted,.18)-6,'Overhead cloud lacks foreground parallax'
+            assert travel(after,.89,.56)>6,'Valley mist did not move along the ridge'
             assert np.array_equal(before[-h//40:],after[-h//40:]),'Cloud motion dragged the ridgeline'
+        # Remove only the photographic wisps to verify their depth and vertical extent.
+        upload_image(4,Image.new('RGBA',(1,1),(0,0,0,0)))
+        clear=np.asarray(render(width,height,5),dtype=np.int16)
+        fog_change=np.abs(quiet-clear).max(axis=2)
+        assert np.percentile(fog_change[int(.84*height):int(.93*height)],75)>9,'Near fog is invisible'
+        assert not fog_change[:height//2].any(),'Ground fog has spread across the sky'
+        assert not fog_change[-height//40:].any(),'Ground fog erased the foreground hills'
         # View the actual moving shelf mask in isolation as the texture join crosses the screen.
         painted=Image.open(root/'app/src/main/res/drawable-nodpi/nature_storm.webp')
         white=Image.new('RGBA',painted.size,'white')
         white.putalpha(painted.getchannel('A'))
         upload_image(3,white)
         upload_image(6,Image.new('RGBA',(1,1),'black'))
+        upload_image(7,Image.new('RGBA',(1,1),(0,0,0,0)))
         w,h=height,width
         band=np.asarray(render(w,h,75).convert('L'))[:int(h*.60)]>120
         assert band.any(axis=0).all(),'Shelf broke apart at the texture join'

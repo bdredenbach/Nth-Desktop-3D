@@ -177,8 +177,12 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
                     synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
-                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT)) uploadTexture(4,R.drawable.nature_life);
-                if (selectedMode == SceneCatalog.STORM) uploadTexture(6,R.drawable.storm_sky);
+                else if (selectedMode == SceneCatalog.STORM) {
+                    uploadTexture(4,R.drawable.storm_fog);
+                    uploadTexture(6,R.drawable.storm_sky);
+                    uploadTexture(7,R.drawable.storm_overhang);
+                }
+                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT || textureBank == SceneCatalog.STORM)) uploadTexture(4,R.drawable.nature_life);
                 if (selectedMode==SceneCatalog.CANOPY) {
                     uploadTexture(4,R.drawable.canopy_butterflies);
                     uploadTexture(5,R.drawable.canopy_fern);
