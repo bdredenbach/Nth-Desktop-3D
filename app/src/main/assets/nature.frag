@@ -810,19 +810,7 @@ vec3 environment(vec2 uv,vec2 p){
 #elif SCENE == 16
 #include "bayou.glsl"
 #elif SCENE == 17
-vec3 environment(vec2 uv,vec2 p){
-    float wind=clamp(.34+tilt.x,-1.0,1.0);
-    vec2 q=crop(uv);
-    q+=tilt*(.009+.029*pow(1.0-q.y,2.0));
-    q.x+=sin(q.y*109.0+t*2.3+sin(q.x*21.0))*.0021*smoothstep(.39,.86,q.y);
-    vec3 col=mix(photo(q),softPhoto(q,.003),smoothstep(.4,.85,q.y));
-    float ridge=dot(photo(q+vec2(0,.007))-photo(q-vec2(0,.007)),vec3(.35,.50,.15));
-    float sand=noise(vec2(q.x*125.0-wind*t*2.6,q.y*240.0+cos(q.x*31.0)*2.0));
-    col+=vec3(.68,.50,.30)*smoothstep(.025,.20,abs(ridge))*sand*(.16+.36*abs(wind));
-    float ripple=sin(q.y*450.0+sin(q.x*24.0+wind*2.3)*2.7+q.x*wind*64.0-t*.75);
-    col+=vec3(.06,.037,.016)*ripple*(1.0-smoothstep(.08,.45,q.y));
-    return col;
-}
+#include "dunes.glsl"
 #elif SCENE == 18
 vec3 environment(vec2 uv,vec2 p){
     vec2 q=p-tilt*.032;

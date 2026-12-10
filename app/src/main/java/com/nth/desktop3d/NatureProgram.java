@@ -29,6 +29,11 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.DUNES) {
+            GLES20.glUniform1i(uniform("duneCrests"), 4);
+            GLES20.glUniform1i(uniform("farDesert"), 6);
+            GLES20.glUniform1i(uniform("darkling"), 7);
+        }
         if (mode == SceneCatalog.FIREFLIES) {
             GLES20.glUniform1i(uniform("marshReeds"), 6);
             GLES20.glUniform1i(uniform("frogPerch"), 7);

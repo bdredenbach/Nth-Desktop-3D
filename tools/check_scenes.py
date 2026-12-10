@@ -242,7 +242,7 @@ def upload_canopy(sample,program):
 def read_scene_shader(name):
     assets=root/'app/src/main/assets'
     source=(assets/name).read_text()
-    for filename in ('drizzle.glsl','bayou.glsl'):
+    for filename in ('drizzle.glsl','bayou.glsl','dunes.glsl'):
         include=f'#include "{filename}"'
         if include in source:source=source.replace(include,(assets/filename).read_text())
     return source
@@ -304,6 +304,10 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==17:
+        for unit,name,filename in [(4,'duneCrests','dune_crests'),(6,'farDesert','dune_distance'),(7,'darkling','dune_beetle')]:
+            upload_texture(unit,filename)
+            u1i(loc(name),unit)
     if mode==16:
         upload_texture(6,'bayou_reeds')
         upload_texture(7,'bayou_frog')
@@ -370,6 +374,35 @@ def check_nature(mode, texture_name):
         assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
+    if mode==17:
+        # Track the distant tower, middle slip face and near ripples under the same tilt.
+        for w,h,patches in [(width,height,[(328,228),(236,361),(294,733)]),
+                            (height,width,[(558,97),(466,181),(524,489)])]:
+            steady=np.asarray(render(w,h,3.2),dtype=np.int16)
+            tilted=np.asarray(render(w,h,3.2,.65),dtype=np.int16)
+            shifts=[]
+            for x,y in patches:
+                patch=steady[y-8:y+8,x-9:x+9]
+                shifts.append(min(range(-45,5),key=lambda dx:
+                    np.abs(patch-tilted[y-8:y+8,x+dx-9:x+dx+9]).mean()))
+            far,middle,near=shifts
+            assert near<middle-6 and middle<far-6 and -6<far<=0,'Dune layers lost their depth'
+
+        crossing=np.asarray(render(width,height,15),dtype=np.int16)
+        upload_image(7,Image.new('RGBA',(1,1),(0,0,0,0)))
+        without_beetle=np.asarray(render(width,height,15),dtype=np.int16)
+        ys,xs=np.where(np.abs(crossing-without_beetle).max(axis=2)>8)
+        assert len(xs)>30 and ys.min()>.65*height and np.ptp(xs)<.05*width,'Beetle lost its foreground scale'
+
+        # A plain sand surface exposes the foot depressions and isolates the crest spray.
+        upload_image(3,Image.new('RGBA',(1,1),(180,120,70,255)))
+        footsteps=np.asarray(render(width,height,15))[590:840,215:235,0]
+        filled_in=np.asarray(render(width,height,55))[590:840,215:235,0]
+        assert ((footsteps<172)&(filled_in>=178)).sum()>6,'Tracks must fade after the beetle passes'
+        early=np.asarray(render(width,height,0),dtype=np.int16)
+        later=np.asarray(render(width,height,4),dtype=np.int16)
+        changed=np.abs(early-later).max(axis=2)>6
+        assert changed[300:470].sum()>500 and not changed[:180].any(),'Wind must lift sand along the crest'
     if mode==11:
         data=rain_sample(width,height,3.2,0,0)
         with_film=np.asarray(render(width,height,3.2))

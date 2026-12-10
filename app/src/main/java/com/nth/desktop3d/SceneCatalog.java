@@ -2,7 +2,7 @@ package com.nth.desktop3d;
 
 /** Stable scene order: append new modes so saved desktops keep their environment. */
 final class SceneCatalog {
-    static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16;
+    static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16, DUNES = 17;
     static final int[] BACKDROPS = {
         R.drawable.nature_forest, R.drawable.nature_garden, R.drawable.nature_canopy, R.drawable.nature_plate,
         R.drawable.nature_storm, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
@@ -16,7 +16,7 @@ final class SceneCatalog {
             "A mechanical watch shows local time. Its stitched leather strap changes color every quarter hour. Tilt to catch the light on the balance wheel and polished steel.",
             "A dark cloud rolls overhead with the shelf as distant thunderheads drift left. Tilting reveals their depth. Flashes and forked bolts light the low fog above the ridge.",
             "Fireflies blink over a cypress bayou at dusk. Tilt past the reeds to find a treefrog, or tap near the fireflies to scatter them.",
-            "Tilt to change the wind across dune crests and rippled sand.",
+            "Tilt across sunlit dune crests and steer windblown sand. A darkling beetle occasionally leaves a trail in the foreground.",
             "Angle the dark water to shift the colors of its thin film."};
     static void drawPreview(android.graphics.drawable.Drawable image,android.graphics.Canvas canvas,float left,float top,float width,float height){
         float iw=Math.max(1,image.getIntrinsicWidth()),ih=Math.max(1,image.getIntrinsicHeight()),scale=Math.max(width/iw,height/ih);
