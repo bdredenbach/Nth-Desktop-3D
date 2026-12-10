@@ -54,6 +54,43 @@ public class GlassRainTest {
         assertEquals(beadRadius,(pane.beads[index+2]&255)/(255f*RainPane.CELLS),0);
     }
 
+    @Test public void mistGrowsPinnedDropsBeforeTheyReleaseAndLeaveTracks() {
+        GlassRain rain=new GlassRain();
+        rain.step(0,0,0,1,2);
+        // Keep each drop on its own stretch of glass to isolate mist from collisions.
+        for(int i=0;i<GlassRain.COUNT;i++){
+            rain.drops[i*3]=.055f+.099f*i;
+            rain.drops[i*3+1]=.76f;
+        }
+        float[] start=rain.drops.clone();
+        int[] releaseFrame=new int[GlassRain.COUNT];
+        for(int frame=1;frame<=900;frame++){
+            rain.step(1f/60,0,0,1,2);
+            for(int slot=0;slot<GlassRain.COUNT;slot++){
+                int i=3*slot;
+                if(releaseFrame[slot]==0 && rain.drops[i+1]<start[i+1])releaseFrame[slot]=frame;
+                if(releaseFrame[slot]==0){
+                    assertEquals(start[i],rain.drops[i],0);
+                    assertTrue(rain.drops[i+2]>start[i+2]);
+                    assertEquals(0,wet(rain.pane,start[i],start[i+1]*2));
+                }
+            }
+            if(frame==30){
+                float[] paused=rain.drops.clone();
+                rain.step(0,.8f,.4f,1,2);
+                assertArrayEquals(paused,rain.drops,0);
+            }
+            if(java.util.Arrays.stream(releaseFrame).allMatch(f->f>0))break;
+        }
+        assertTrue(java.util.Arrays.stream(releaseFrame).anyMatch(f->f==1));
+        assertTrue(java.util.Arrays.stream(releaseFrame).allMatch(f->f>0));
+        assertTrue(java.util.Arrays.stream(releaseFrame).filter(f->f>60).distinct().count()>=2);
+        int last=0;
+        for(int i=1;i<releaseFrame.length;i++)if(releaseFrame[i]>releaseFrame[last])last=i;
+        for(int frame=0;frame<30;frame++)rain.step(1f/60,0,0,1,2);
+        assertTrue(wet(rain.pane,start[last*3],start[last*3+1]*2)>0);
+    }
+
     @Test public void trailFollowsTwoLegsOfATurnAndEvaporates() {
         RainPane pane=new RainPane();pane.resize(1,2);
         pane.streak(.2f,.8f,.2f,.6f,.018f);
