@@ -9,7 +9,7 @@ import java.util.Random;
 final class DewWebGeometry {
     static final int STRIDE=5;
     final DewWeb web;
-    final FloatBuffer threads,beads,body=buffer(4),mist,distantMist;
+    final FloatBuffer threads,beads,body=buffer(OrbWeaver.VERTICES),mist,distantMist;
     private static FloatBuffer buffer(int vertices){
         return ByteBuffer.allocateDirect(vertices*STRIDE*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
@@ -51,8 +51,6 @@ final class DewWebGeometry {
             if(r>.0001f && y>-.08f)vertex(beads,x,y-r*.45f,r,elongation,Math.min(1,fraction*4));
         }
 
-        body.clear();
-        vertex(body,web.x,web.y,0,0,1);vertex(body,web.x,web.y,0,1,1);
-        vertex(body,web.x,web.y,1,0,1);vertex(body,web.x,web.y,1,1,1);
+        web.gait.mesh(web,body);
     }
 }

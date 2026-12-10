@@ -39,6 +39,11 @@ final class DewWeb {
     private int next,side,trip;
     private boolean outside;
     float x,y,heading,walkPhase,walking,pause=2;
+    final OrbWeaver gait;
+    private final Random locomotion=new Random(46531);
+    private float runRemaining=.14f,speed,turnSpeed;
+    int probeFoot;
+    boolean probeReady=true;
     private float shimmerTime,impactX,impactY,impactAge=100;
 
     DewWeb(int w,int h){
@@ -89,6 +94,7 @@ final class DewWeb {
         }
         x=hub.x;y=hub.y;
         planOutward();
+        gait=new OrbWeaver(this);
     }
 
     private Point uv(float x,float y){return new Point(x*width,y*height);}
@@ -148,25 +154,49 @@ final class DewWeb {
                 drop.moisture=Math.min(1,drop.moisture+ambientDt*rate);
             }
         }
-        walking=0;
-        if(ambientDt<=0)return;
-        if(pause>0){pause-=ambientDt;return;}
-        float pace=.047f+.009f*(float)Math.sin(walkPhase*.21f);
+        if(ambientDt>0){
+            walk(ambientDt);
+            gait.step(this,ambientDt);
+        }
+    }
+    private void rest(float seconds){
+        pause=seconds;
+        speed=0;walking=0;
+        probeFoot=locomotion.nextBoolean()?0:4;
+        probeReady=true;
+    }
+    private void walk(float dt){
         Point goal=route.get(next);
         float dx=goal.x-x,dy=goal.y-y,length=(float)Math.hypot(dx,dy);
-        float advance=Math.min(pace*ambientDt,length);
+        float desired=(float)Math.atan2(-dx,dy);
+        float angle=(float)Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
+        if(pause>0)pause=Math.max(0,pause-dt);
+        // Set the feet and turn the forebody before pulling onto the next strand.
+        float targetTurn=pause>.32f?0:Math.max(-3.8f,Math.min(3.8f,angle*7.5f));
+        turnSpeed+=(targetTurn-turnSpeed)*Math.min(1,dt*11);
+        heading+=turnSpeed*dt;
+        if(pause>0)return;
+        float pull=.065f+.016f*(float)Math.cos(walkPhase)+.007f*(float)Math.sin(shimmerTime*1.41f);
+        float alignment=Math.max(0,(float)Math.cos(angle));
+        float target=pull*alignment*Math.min(1,.23f+runRemaining/.035f);
+        speed+=(target-speed)*Math.min(1,dt*(target>speed?6:13));
+        float advance=Math.min(speed*dt,length);
         if(length>.00001f){
-            float desired=(float)Math.atan2(-dx,dy);
-            float angle=(float)Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
-            heading+=Math.max(-ambientDt*4,Math.min(ambientDt*4,angle));
             x+=dx/length*advance;y+=dy/length*advance;
-            walkPhase+=advance*133;walking=1;
+            walkPhase+=advance*192;walking=Math.min(1,speed/.055f);runRemaining-=advance;
         }
-        if(length<=pace*ambientDt){
+        if(length<=speed*dt+.000001f){
             if(++next==route.size()){
-                if(outside){planOutward();pause=1.5f+random.nextFloat()*3;}
-                else {planReturn();pause=2+random.nextFloat()*4;}
-            }else if(next==1 || next==route.size()-2)pause=.20f+random.nextFloat()*.75f;
+                if(outside){planOutward();rest(1.2f+locomotion.nextFloat()*2.4f);}
+                else {planReturn();rest(2+locomotion.nextFloat()*4);}
+                runRemaining=.10f+locomotion.nextFloat()*.17f;
+                return;
+            }
+            if(next==1 || next==route.size()-2)runRemaining=0;
+        }
+        if(runRemaining<=0){
+            rest(.18f+locomotion.nextFloat()*.7f);
+            runRemaining=.11f+locomotion.nextFloat()*.22f;
         }
     }
 

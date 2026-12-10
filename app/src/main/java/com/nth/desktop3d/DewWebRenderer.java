@@ -6,7 +6,7 @@ import java.nio.FloatBuffer;
 
 /** Silk, refractive beads, an orb-weaver and airborne mist are batched by depth. */
 final class DewWebRenderer {
-    private final int program,geometry,edge,layer,size,tilt,pixels,clock,impact,spider,stride;
+    private final int program,geometry,edge,layer,size,tilt,pixels,clock,impact;
     private final int[] silkBuffer=new int[1];
     private DewWebGeometry mesh;
     private DewWeb web;
@@ -17,7 +17,7 @@ final class DewWebRenderer {
         GLES20.glGenBuffers(1,silkBuffer,0);
         geometry=GLES20.glGetAttribLocation(program,"geometry");edge=GLES20.glGetAttribLocation(program,"edge");
         layer=uniform("layer");size=uniform("size");tilt=uniform("tilt");pixels=uniform("pixels");
-        clock=uniform("clock");impact=uniform("impact");spider=uniform("spider");stride=uniform("stride");
+        clock=uniform("clock");impact=uniform("impact");
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("garden"),3);GLES20.glUniform1i(uniform("animal"),6);
         GLES20.glUniform1i(uniform("elm"),4);
@@ -48,7 +48,6 @@ final class DewWebRenderer {
         GLES20.glUniform2f(size,web.width,web.height);GLES20.glUniform2f(tilt,tx,ty);
         GLES20.glUniform1f(pixels,Math.min(width,height));GLES20.glUniform1f(clock,web.time());
         GLES20.glUniform3f(impact,web.impactX(),web.impactY(),Math.min(web.impactAge(),5));
-        GLES20.glUniform3f(spider,web.x,web.y,web.heading);GLES20.glUniform2f(stride,web.walkPhase,web.walking);
         GLES20.glEnable(GLES20.GL_BLEND);GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
         GLES20.glEnableVertexAttribArray(geometry);GLES20.glEnableVertexAttribArray(edge);
         batch(4,GLES20.GL_POINTS,mesh.distantMist);
@@ -60,7 +59,7 @@ final class DewWebRenderer {
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
         mesh.update();
         batch(1,GLES20.GL_POINTS,mesh.beads);
-        batch(2,GLES20.GL_TRIANGLE_STRIP,mesh.body);
+        batch(2,GLES20.GL_TRIANGLES,mesh.body);
         batch(3,GLES20.GL_POINTS,mesh.mist);
         GLES20.glDisableVertexAttribArray(geometry);GLES20.glDisableVertexAttribArray(edge);
         GLES20.glDisable(GLES20.GL_BLEND);

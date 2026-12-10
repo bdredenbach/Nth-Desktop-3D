@@ -3,7 +3,7 @@ precision highp int;
 uniform int layer;
 uniform sampler2D garden, animal, elm;
 uniform float pixels;
-uniform vec2 size, tilt, stride;
+uniform vec2 size, tilt;
 varying vec2 uv;
 varying float coverage, stretch;
 void main(){
@@ -38,13 +38,8 @@ void main(){
         color+=vec3(1.15,1.15,1.08)*glint+vec3(.17,.20,.17)*max(n.y,0.0)*z;
         gl_FragColor=vec4(color+vec3(.24,.25,.22)*pow(z,6.0),(1.0-smoothstep(.78,1.0,d))*coverage);
     }else{
-        vec2 q=uv;
-        float reach=smoothstep(.10,.37,abs(q.x-.5));
-        float pair=floor(clamp(q.y,0.0,.999)*4.0);
-        float beat=sin(stride.x+3.1416*(pair+step(.5,q.x)));
-        q.y+=stride.y*reach*.028*beat;
-        q.x+=stride.y*reach*.012*cos(stride.x+pair*3.1416)*sign(q.x-.5);
-        vec4 body=texture2D(animal,clamp(q,.001,.999));
-        gl_FragColor=vec4(body.rgb*vec3(.91,.88,.81),body.a);
+        vec4 body=texture2D(animal,uv);
+        float edgeFade=1.0-smoothstep(.88,1.0,abs(coverage));
+        gl_FragColor=vec4(body.rgb*vec3(.91,.88,.81),body.a*edgeFade);
     }
 }

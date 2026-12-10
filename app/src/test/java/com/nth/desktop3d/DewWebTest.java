@@ -27,6 +27,30 @@ public class DewWebTest {
         }
     }
 
+    @Test public void toesHoldTheirGripWhileTheBodyAdvances(){
+        DewWeb web=new DewWeb(1080,2424);
+        float[] beforeX=new float[8],beforeY=new float[8];
+        boolean[] used=new boolean[8];
+        int advancing=0;
+        for(int frame=0;frame<60*45;frame++){
+            for(int i=0;i<8;i++){
+                beforeX[i]=web.gait.feet[i].x;beforeY[i]=web.gait.feet[i].y;
+            }
+            float oldX=web.x,oldY=web.y;
+            web.step(1f/60,1f/60);
+            if(web.x==oldX && web.y==oldY)continue;
+            advancing++;
+            int moving=0;
+            for(int i=0;i<8;i++){
+                OrbWeaver.Foot f=web.gait.feet[i];
+                if(f.x!=beforeX[i] || f.y!=beforeY[i]){moving++;used[i]=true;}
+            }
+            assertTrue("Too few feet stayed planted",moving<=3);
+        }
+        assertTrue(advancing>600);
+        for(boolean moved:used)assertTrue("A leg never stepped",moved);
+    }
+
     @Test public void mistRewetsBareSilkGraduallyAndPartialBeadsCanFall(){
         DewWeb web=new DewWeb(480,1080);
         DewWeb.Drop bead=web.drops.get(web.drops.size()/2);

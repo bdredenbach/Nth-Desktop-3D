@@ -109,6 +109,19 @@ vec3 environment(vec2 uv,vec2 p){
     return windowsill(col,uv);
 }
 #elif SCENE == 12
+// Separable cubic B-spline reconstruction with four hardware-linear samples.
+vec3 canopyPhoto(vec2 uv){
+    vec2 dims=vec2(1254.0,1254.0);
+    vec2 xy=vec2(uv.x,1.0-uv.y)*dims-.5;
+    vec2 f=fract(xy), g=1.0-f;
+    vec2 a=g*g*g/6.0, b=(3.0*f*f*f-6.0*f*f+4.0)/6.0;
+    vec2 c=(-3.0*f*f*f+3.0*f*f+3.0*f+1.0)/6.0, d=f*f*f/6.0;
+    vec2 lo=(floor(xy)-.5+b/(a+b))/dims;
+    vec2 hi=(floor(xy)+1.5+d/(c+d))/dims;
+    vec2 w=c+d;
+    return mix(mix(texture2D(backdrop,lo).rgb,texture2D(backdrop,vec2(hi.x,lo.y)).rgb,w.x),
+               mix(texture2D(backdrop,vec2(lo.x,hi.y)).rgb,texture2D(backdrop,hi).rgb,w.x),w.y);
+}
 vec3 environment(vec2 uv,vec2 p){
     // Favor the overhanging leaves in both orientations. The clearing stays behind the silk.
     vec2 framing=.94*sqrt(resolution/max(resolution.x,resolution.y));
@@ -116,7 +129,7 @@ vec3 environment(vec2 uv,vec2 p){
     float canopy=smoothstep(.60,.94,foliageUV.y);
     foliageUV-=tilt*mix(.006,.021,canopy)/extent();
     foliageUV.x+=.0028*canopy*sin(t*.72+foliageUV.y*8.0);
-    vec3 garden=softPhoto(foliageUV,.0026)*vec3(.80,.84,.77);
+    vec3 garden=canopyPhoto(foliageUV)*vec3(.80,.84,.77);
     // Backlit drifting moisture sits between the distant garden and the elm.
     vec2 air=uv*extent()-tilt*.018;
     float bank=.5+.5*sin(4.1*air.x+5.0*air.y-.42*t+.65*sin(air.y*4.0));

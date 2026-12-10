@@ -201,7 +201,7 @@ rain_classes=tempfile.TemporaryDirectory()
 java_src=root/'app/src/main/java/com/nth/desktop3d'
 subprocess.run(['javac','-d',rain_classes.name,java_src/'GlassRain.java',java_src/'RainPane.java',
                 root/'tools/RainSnapshot.java',java_src/'CanopyLeaves.java',root/'tools/CanopySnapshot.java',
-                java_src/'DewWeb.java',java_src/'DewWebGeometry.java',root/'tools/DewWebSnapshot.java'],check=True)
+                java_src/'DewWeb.java',java_src/'OrbWeaver.java',java_src/'DewWebGeometry.java',root/'tools/DewWebSnapshot.java'],check=True)
 
 @lru_cache(maxsize=4)
 def rain_sample(w,h,seconds,x,y):
@@ -250,25 +250,25 @@ def make_dew_program():
 def draw_dew(overlay,w,h,seconds,x,y,age):
     snapshot=subprocess.check_output(['java','-cp',rain_classes.name,'com.nth.desktop3d.DewWebSnapshot',
                                       *map(str,(w,h,seconds,x,y,age))])
-    sx,sy,t,ix,iy,it,px,py,angle,phase,walking=struct.unpack_from('>11f',snapshot)
+    sx,sy,t,ix,iy,it=struct.unpack_from('>6f',snapshot)
     use(overlay)
     loc=lambda name: uniform(overlay,name.encode())
     u3=gl('glUniform3f',None,I,F,F,F)
     u2(loc('size'),sx,sy);u2(loc('tilt'),x,y);u1(loc('pixels'),min(w,h));u1(loc('clock'),t)
-    u3(loc('impact'),ix,iy,it);u3(loc('spider'),px,py,angle);u2(loc('stride'),phase,walking)
+    u3(loc('impact'),ix,iy,it)
     u1i(loc('garden'),3);u1i(loc('animal'),6);u1i(loc('elm'),4)
     geom=attribute(overlay,b'geometry');edge=attribute(overlay,b'edge')
     enable(geom);enable(edge)
     gl('glEnable',None,U)(0x0BE2)
     gl('glBlendFunc',None,U,U)(0x0302,0x0303)
-    offset=44
+    offset=24
     batches=[]
     for _ in range(5):
         count,=struct.unpack_from('>i',snapshot,offset)
         data=np.frombuffer(snapshot,dtype='>f4',count=count,offset=offset+4).astype('float32')
         offset+=4+count*4
         batches.append(data)
-    for layer,primitive in ((4,0),(0,4),(1,0),(2,5),(3,0)):
+    for layer,primitive in ((4,0),(0,4),(1,0),(2,4),(3,0)):
         data=batches[layer]
         u1i(loc('layer'),layer)
         vertex(geom,4,0x1406,0,20,P(data.ctypes.data))
