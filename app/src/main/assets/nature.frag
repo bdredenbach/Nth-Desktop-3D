@@ -592,6 +592,36 @@ vec3 environment(vec2 uv,vec2 p){
 #elif SCENE == 15
 // Stable path seed, leader travel, channel intensity, diffuse cloud light.
 uniform vec4 stormEvent, stormRoute;
+uniform sampler2D stormSky;
+
+// Wrap in an overlap between opposite ends of each photograph, keeping travel continuous.
+const float stripPeriod=.82;
+vec3 highClouds(vec2 uv){
+    float x=mod(uv.x,stripPeriod);
+    float y=1.0-uv.y;
+    vec3 cloud=texture2D(stormSky,vec2(x,y)).rgb;
+    if(x<.18)cloud=mix(texture2D(stormSky,vec2(x+stripPeriod,y)).rgb,cloud,smoothstep(0.0,.18,x));
+    return cloud;
+}
+float stormMatte(float alpha){return clamp((alpha-64.0/255.0)*(255.0/191.0),0.0,1.0);}
+vec4 shelfSample(float x,float y){
+    vec4 cloud=texture2D(backdrop,vec2(x,y));
+    float opacity=stormMatte(cloud.a)*(1.0-smoothstep(.78,.84,y));
+    return vec4(cloud.rgb*opacity,opacity);
+}
+vec4 lowClouds(vec2 uv){
+    float x=mod(uv.x,stripPeriod),y=1.0-uv.y;
+    if(x>=.18)return shelfSample(x,y);
+    // The shelf tapers across the plate. Register its upper lip and frayed base
+    // before blending so they remain a single silhouette as the join passes.
+    float blend=smoothstep(0.0,.18,x);
+    vec2 left=vec2(.337+.47*x,.696-.04*x);
+    vec2 right=vec2(.574+.215*x,.655+.047*x);
+    vec2 bounds=mix(right,left,blend);
+    float depth=(y-bounds.x)/(bounds.y-bounds.x);
+    return mix(shelfSample(x+stripPeriod,mix(right.x,right.y,depth)),
+               shelfSample(x,mix(left.x,left.y,depth)),blend);
+}
 
 float channelNoise(float u,float n,float seed){
     float f=u*n;
@@ -662,18 +692,22 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 q=vec2(.5+(uv.x-.5)*span.x,.018+uv.y*span.y);
     vec2 camera=tilt*.008;
     vec2 fixedUV=q+camera;
-    float sky=smoothstep(.08,.185,fixedUV.y);
-    vec2 drift=vec2(.012*sin(t*.043+q.y*3.1),.006*sin(t*.033+q.x*5.2));
-    vec2 air=fixedUV+sky*(drift+.0025*(vec2(noise(q*5.0+vec2(.036*t,0)),
-                                    noise(q*6.4-vec2(0,.031*t)))-.5));
-    vec2 nearUV=air+sky*(tilt*.013+drift*.38);
-    // The backdrop alpha carries mattes traced against the shelf and the actual mountain silhouettes.
-    vec4 bank=texture2D(backdrop,vec2(nearUV.x,1.0-nearUV.y));
-    float matte=clamp((bank.a-64.0/255.0)*(255.0/191.0),0.0,1.0);
-    float shelf=nearUV.y>.15?matte:0.0;
-    float land=nearUV.y<.14?matte:0.0;
-    vec3 col=mix(photo(air),bank.rgb,shelf);
-    float rain=distantRain(air,shelf,land);
+    vec2 highUV=fixedUV+vec2(t*.00185,0);
+    highUV.y+=.003*sin(highUV.x*9.0+.041*t);
+    vec2 lowUV=q+tilt*.021-vec2(t*.00385,0);
+    // Advect the broad billows with the shelf. Faster, smaller eddies curl its lower lip.
+    float roll=TAU*lowUV.x/.39+.135*t;
+    float fringe=1.0-smoothstep(.31,.53,lowUV.y);
+    lowUV+=vec2(.0045*cos(roll),.008*sin(roll))+
+           fringe*vec2(.0025*cos(2.2*roll+7.0*q.y),.004*sin(2.2*roll+7.0*q.y));
+    vec4 terrain=texture2D(backdrop,vec2(fixedUV.x,1.0-fixedUV.y));
+    float land=fixedUV.y<.14?stormMatte(terrain.a):0.0;
+    vec3 sky=highClouds(highUV);
+    vec3 col=mix(terrain.rgb,sky,smoothstep(.078,.20,fixedUV.y)*(1.0-land));
+    vec4 bank=lowClouds(lowUV);
+    float shelf=bank.a;
+    col=col*(1.0-shelf)+bank.rgb;
+    float rain=distantRain(fixedUV,shelf,land);
     col=mix(col,vec3(.33,.43,.54),rain*.65);
     if(stormEvent.w+stormEvent.z<.0005)return col;
     float seed=stormEvent.x;
@@ -684,7 +718,10 @@ vec3 environment(vec2 uv,vec2 p){
     float spine=segment(pos,a,b);
     float belly=length(pos-mix(a,b,.32));
     float luma=dot(col,vec3(.24,.60,.16));
-    float textureLight=clamp(.72+2.8*(luma-dot(photo(air+vec2(.015,-.010)),vec3(.24,.60,.16))),.42,1.25);
+    vec2 lightOffset=vec2(.015,-.010);
+    vec4 nearbyShelf=lowClouds(lowUV+lightOffset);
+    vec3 nearby=highClouds(highUV+lightOffset)*(1.0-nearbyShelf.a)+nearbyShelf.rgb;
+    float textureLight=clamp(.72+2.8*(luma-dot(nearby,vec3(.24,.60,.16))),.42,1.25);
     float scatter=.22*exp(-2.7*spine*spine)+.33*exp(-8.0*spine*spine)+.20*exp(-4.0*belly*belly);
     vec3 color=mix(vec3(.66,.75,1.0),vec3(.89,.84,1.0),hash(vec2(seed,3.0)));
     // A buried leader lights the moving underside softly before the return stroke.
@@ -695,7 +732,7 @@ vec3 environment(vec2 uv,vec2 p){
     col+=vec3(.43,.51,.62)*rain*stormEvent.w*(.09+.66*diffuse);
     if(stormEvent.z>.0005){
         vec2 streak=lightning(pos,a,b,seed,stormEvent.y,1.0/min(resolution.x,resolution.y));
-        float veil=.34+.66*smoothstep(.11,.44,luma+.12*noise(air*11.0));
+        float veil=.34+.66*smoothstep(.11,.44,luma+.12*noise(highUV*11.0));
         float gap=(1.0-smoothstep(.19,.87,shelf))*(1.0-land);
         col+=stormEvent.z*veil*gap*(vec3(1.18,1.21,1.28)*streak.x+color*streak.y);
     }

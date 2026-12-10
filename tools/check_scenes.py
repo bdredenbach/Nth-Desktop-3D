@@ -298,6 +298,9 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==15:
+        upload_texture(6,'storm_sky')
+        u1i(loc('stormSky'),6)
     if mode==14:
         upload_texture(4,'watch_dial')
         upload_texture(6,'watch_leather')
@@ -433,7 +436,20 @@ def check_nature(mode, texture_name):
         assert not channel[int(height*.57):int(height*.62)].any(),'Shelf did not hide the channel'
         assert channel[int(height*.74):int(height*.86)].any()
         assert not channel[-int(height*.045):].any(),'Bolt leaked onto the hills'
-        assert np.mean(np.abs(quiet-np.asarray(render(width,height,35))))>1,'Clouds did not drift'
+        # Track recognizable cloud features in the composed frames, allowing for the shelf's curl.
+        for w,h,shelf_row in [(width,height,.60),(height,width,.44)]:
+            before=np.asarray(render(w,h,5).convert('L'),dtype=np.int16)
+            after=np.asarray(render(w,h,9).convert('L'),dtype=np.int16)
+            def travel(row):
+                y,x=round(h*row),w//2
+                patch=before[y-10:y+10,x-42:x+42]
+                candidates=((np.abs(patch-after[y+dy-10:y+dy+10,x+dx-42:x+dx+42]).mean(),dx)
+                            for dx in range(-24,25) for dy in range(-8,9))
+                return min(candidates)[1]
+            high,low=travel(.18),travel(shelf_row)
+            assert high < -3 and low > abs(high), 'Expected slow leftward towers and a faster rightward shelf'
+            assert np.array_equal(before[-h//40:],after[-h//40:]),'Cloud motion dragged the ridgeline'
+
 for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','cloud'),11):
     check_nature(new_mode,texture_name)
 print('All eight nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')

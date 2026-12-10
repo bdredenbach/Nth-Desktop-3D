@@ -178,6 +178,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
                 else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT)) uploadTexture(4,R.drawable.nature_life);
+                if (selectedMode == SceneCatalog.STORM) uploadTexture(6,R.drawable.storm_sky);
                 if (selectedMode==SceneCatalog.CANOPY) {
                     uploadTexture(4,R.drawable.canopy_butterflies);
                     uploadTexture(5,R.drawable.canopy_fern);
