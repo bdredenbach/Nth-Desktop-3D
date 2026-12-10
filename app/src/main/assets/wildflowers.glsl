@@ -47,23 +47,37 @@ vec2 bloomCenter(Stem s) {
     if(s.kind==7.0)head=vec2(.52,.84);
     return s.root+vec2((head.x-.5)*s.height*.75*s.mirror+s.lean*bow(head.y),head.y*s.height);
 }
-void drawStem(inout vec3 rgb,vec2 ground,Stem s,float bed) {
+vec4 stemLayer(vec2 ground,float bed,float cell) {
+    Stem s=meadowStem(cell,bed);
     float y=(ground.y-s.root.y)/s.height;
-    if(y<=0.0 || y>=1.0)return;
-    float x=.5+s.mirror*(ground.x-s.root.x-s.lean*bow(y))/(.75*s.height);
-    if(x<=0.0 || x>=1.0)return;
+    float x=.5+s.mirror*(ground.x-s.root.x-s.lean*bow(clamp(y,0.0,1.0)))/(.75*s.height);
     vec2 tile=vec2(mod(s.kind,4.0),floor(s.kind*.25));
-    vec4 leaf=texture2D(sprigs,(tile+vec2(x,1.0-y))/vec2(4,2));
-    // Lower stems disappear behind the grass at their feet. Petals retain their detail.
+    vec2 uv=clamp(vec2(x,1.0-y),.003,.997);
+    vec4 leaf=texture2D(sprigs,(tile+uv)/vec2(4,2));
+    // Mask after sampling so neighboring pixels can calculate a consistent mip level.
+    if(y<=0.0 || y>=1.0 || x<=0.0 || x>=1.0)return vec4(0);
     float cover=smoothstep(.04,.38-.043*bed,y);
     vec3 light=mix(vec3(.82,.83,.71),vec3(1.06,1.01,.90),y);
-    rgb=rgb*(1.0-leaf.a*cover)+leaf.rgb*light*cover;
+    return vec4(leaf.rgb*light,leaf.a)*cover;
+}
+vec4 overStem(vec4 front,vec4 back) {
+    return front+(1.0-front.a)*back;
 }
 void flowerBed(inout vec3 rgb,vec2 ground,float bed) {
     if(ground.y>(.47-.117*bed-.022*bed*bed)*extent().y+
             1.22*(.19+.131*bed+.06*bed*bed)+.11)return;
-    float cell=floor((ground.x-tilt.x*bedShift(bed))/bedSpacing(bed)+.5);
-    for(int i=-1;i<=1;i++)drawStem(rgb,ground,meadowStem(cell+float(i),bed),bed);
+    float center=floor((ground.x-tilt.x*bedShift(bed))/bedSpacing(bed)+.5);
+    float left=center-1.0;
+    // A given stem always uses the same texture lookup across neighboring pixels.
+    // Its lookup switches to another stem only on the far side of its cell.
+    vec4 a=stemLayer(ground,bed,left+mod(-left,3.0));
+    vec4 b=stemLayer(ground,bed,left+mod(1.0-left,3.0));
+    vec4 c=stemLayer(ground,bed,left+mod(2.0-left,3.0));
+    // Composite in the original left-to-right order, including across cell boundaries.
+    float first=mod(left,3.0);
+    vec4 row=first==0.0?overStem(c,overStem(b,a)):
+             (first==1.0?overStem(a,overStem(c,b)):overStem(b,overStem(a,c)));
+    rgb=row.rgb+rgb*(1.0-row.a);
 }
 float shafts(vec2 uv) {
     float cycle=mod(t+3.0,57.0);

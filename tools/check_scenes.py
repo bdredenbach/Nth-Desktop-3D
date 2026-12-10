@@ -477,6 +477,20 @@ def check_nature(mode, texture_name):
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
     if mode==19:
+        # The visible flowers at these sizes use the fine mip levels. Dye the
+        # coarser levels to expose a bad texture derivative at a cell boundary.
+        views=((438,984,7.0,.53,-.3),(984,438,8.2,-1.5,1.5),(438,984,14.1,1.5,-1.5))
+        clean=[render(*view).tobytes() for view in views]
+        active_texture(0x84c0+4)
+        bind_texture(0x0de1,textures[4])
+        with Image.open(root/'app/src/main/res/drawable-nodpi/wildflower_sprigs.webp') as atlas:
+            for level in range(7,max(atlas.size).bit_length()):
+                tw,th=(max(1,length>>level) for length in atlas.size)
+                marker=np.full((th,tw,4),(255,16,0,255),dtype=np.uint8)
+                texture_image(0x0de1,level,0x1908,tw,th,0,0x1908,0x1401,P(marker.ctypes.data))
+        for view,reference in zip(views,clean):
+            assert render(*view).tobytes()==reference,'Coarse atlas pixels form seams across flowers'
+        upload_texture(4,'wildflower_sprigs')
         # Isolate the actual visit pixels from wind and moving light at the same instant.
         times=(0,8,40,72)
         visitors=[np.asarray(render(438,984,second),dtype=np.int16) for second in times]
