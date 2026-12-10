@@ -55,9 +55,9 @@ final class NatureProgram {
         GLES20.glUniform2f(tilt, x, y);
         if (stormEvent >= 0) {
             int key = StormFlash.key(seconds);
-            float age = StormFlash.age(seconds, key);
-            GLES20.glUniform4f(stormEvent, key & 4095, StormFlash.leader(age),
-                    StormFlash.channel(age, key), StormFlash.glow(age, key));
+            float flashAge = StormFlash.age(seconds, key);
+            GLES20.glUniform4f(stormEvent, key & 4095, StormFlash.leader(flashAge),
+                    StormFlash.channel(flashAge, key), StormFlash.glow(flashAge, key));
         }
         if (dialTime >= 0) {
             long now = System.currentTimeMillis();
