@@ -75,6 +75,8 @@ texture_image=gl('glTexImage2D',None,U,I,I,I,I,I,U,U,P);u1i=gl('glUniform1i',Non
 textures=(U*8)();gen_textures(8,textures)
 def upload_texture(unit,filename):
     image=Image.open(root/f'app/src/main/res/drawable-nodpi/{filename}.webp').convert('RGBA')
+    upload_image(unit,image)
+def upload_image(unit,image):
     active_texture(0x84C0+unit);bind_texture(0x0DE1,textures[unit])
     for key,value in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:texture_parameter(0x0DE1,key,value)
     data=(C.c_ubyte*(image.width*image.height*4)).from_buffer_copy(image.tobytes())
@@ -427,6 +429,14 @@ def check_nature(mode, texture_name):
             assert core.sum()>width//2,'Lightning channel is missing'
             assert not any(np.array_equal(core,old) for old in patterns),'Strike path repeated'
             patterns.append(core)
+        # A buried discharge casts a broad pool of light above and within the shelf.
+        quiet_sheet=np.asarray(render(width,height,75),dtype=np.int16)
+        sheet=np.asarray(render(width,height,75,storm=(3,1,0,.85),route=(.19,.47,.88,.39)),dtype=np.int16)
+        lift=(sheet-quiet_sheet).mean(axis=2)
+        center=slice(width//4,width*3//4)
+        assert np.median(lift[int(.29*height):int(.35*height),center])>40,'Upper billows missed the sheet flash'
+        assert np.median(lift[int(.57*height):int(.64*height),center])>60,'Dark shelf missed the sheet flash'
+        assert lift[-height//50:].max()<5,'Cloud flash washed out the ridge'
         # A vertical discharge disappears inside the front shelf and returns below it.
         route=(.48,.91,.48,.08)
         lit=np.asarray(render(width,height,5,storm=(240,1,0,.85),route=route)).astype(int)
@@ -449,6 +459,19 @@ def check_nature(mode, texture_name):
             high,low=travel(.18),travel(shelf_row)
             assert high < -3 and low > abs(high), 'Expected slow leftward towers and a faster rightward shelf'
             assert np.array_equal(before[-h//40:],after[-h//40:]),'Cloud motion dragged the ridgeline'
+        # View the actual moving shelf mask in isolation as the texture join crosses the screen.
+        painted=Image.open(root/'app/src/main/res/drawable-nodpi/nature_storm.webp')
+        white=Image.new('RGBA',painted.size,'white')
+        white.putalpha(painted.getchannel('A'))
+        upload_image(3,white)
+        upload_image(6,Image.new('RGBA',(1,1),'black'))
+        w,h=height,width
+        band=np.asarray(render(w,h,75).convert('L'))[:int(h*.60)]>120
+        assert band.any(axis=0).all(),'Shelf broke apart at the texture join'
+        lip=band.argmax(axis=0)
+        step=w//16
+        assert np.max(np.abs(lip[step:]-lip[:-step]))<.6*step,'Shelf pinched into a steep fold'
+
 
 for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','cloud'),11):
     check_nature(new_mode,texture_name)

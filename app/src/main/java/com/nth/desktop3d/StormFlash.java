@@ -69,10 +69,12 @@ final class StormFlash {
     }
 
     static float glow(float age, int key) {
-        if (age < 0 || age > 1.4f) return 0;
+        if (age < -.55f || age > 1.4f) return 0;
+        // The cloud bank lights up ahead of the return stroke, even for a buried discharge.
+        float sheet = Math.max(0f, ((float)Math.exp(-5.5f * Math.abs(age - .10f)) - .03f) / .97f);
         float light = .10f * pulse(age, 4f) + .86f * pulse(age - .072f, 4.6f);
         if ((key & 16) != 0) light += .25f * pulse(echoAge(age,key), 5f);
-        return Math.min(1, light);
+        return Math.min(1, Math.max(sheet,light));
     }
 
     private StormFlash() {}

@@ -604,23 +604,27 @@ vec3 highClouds(vec2 uv){
     return cloud;
 }
 float stormMatte(float alpha){return clamp((alpha-64.0/255.0)*(255.0/191.0),0.0,1.0);}
-vec4 shelfSample(float x,float y){
-    vec4 cloud=texture2D(backdrop,vec2(x,y));
-    float opacity=stormMatte(cloud.a)*(1.0-smoothstep(.78,.84,y));
+// Each copy follows the same broad, gently undulating shelf. Align each photograph
+// across its whole width so the overlap never pinches the cloud into a point.
+vec4 shelfSample(float x,float y,float depth){
+    float top=.342+.46*x-.20*x*x;
+    float base=.697-.04*x;
+    float sourceY=mix(y,mix(top,base,depth),.80);
+    vec4 cloud=texture2D(backdrop,vec2(x,sourceY));
+    float opacity=stormMatte(cloud.a)*(1.0-smoothstep(.78,.84,sourceY));
     return vec4(cloud.rgb*opacity,opacity);
 }
 vec4 lowClouds(vec2 uv){
-    float x=mod(uv.x,stripPeriod),y=1.0-uv.y;
-    if(x>=.18)return shelfSample(x,y);
-    // The shelf tapers across the plate. Register its upper lip and frayed base
-    // before blending so they remain a single silhouette as the join passes.
-    float blend=smoothstep(0.0,.18,x);
-    vec2 left=vec2(.337+.47*x,.696-.04*x);
-    vec2 right=vec2(.574+.215*x,.655+.047*x);
-    vec2 bounds=mix(right,left,blend);
-    float depth=(y-bounds.x)/(bounds.y-bounds.x);
-    return mix(shelfSample(x+stripPeriod,mix(right.x,right.y,depth)),
-               shelfSample(x,mix(left.x,left.y,depth)),blend);
+    const float period=.66, overlap=.18;
+    float x=mod(uv.x-.09,period);
+    float phase=TAU*x/period, y=1.0-uv.y;
+    float top=.495+.018*sin(phase+2.2);
+    float base=.680+.009*sin(phase+.8);
+    float depth=(y-top)/(base-top);
+    vec4 nearCloud=shelfSample(.09+x,y,depth);
+    if(x>=overlap)return nearCloud;
+    vec4 incoming=shelfSample(.09+x+period,y,depth);
+    return mix(incoming,nearCloud,smoothstep(0.0,overlap,x));
 }
 
 float channelNoise(float u,float n,float seed){
@@ -727,6 +731,14 @@ vec3 environment(vec2 uv,vec2 p){
     // A buried leader lights the moving underside softly before the return stroke.
     float travel=stormEvent.y;
     float diffuse=exp(-6.0*segment(pos,a,mix(a,b,max(.001,travel))));
+    // Broad, blue-white intracloud light spans several billows, including the dark
+    // shelf. Its apparent radius follows the cloud photograph in both orientations.
+    vec2 sheetCenter=mix(stormRoute.xy,stormRoute.zw,.42);
+    vec2 sheetOffset=(uv-sheetCenter)*span*vec2(1.15,1.0)-tilt*.009;
+    float sheet=exp(-9.0*dot(sheetOffset,sheetOffset));
+    float cloudDepth=max(shelf,smoothstep(.18,.50,fixedUV.y));
+    float sheetLight=stormEvent.w*sheet*(.24+.76*cloudDepth)*(.73+.25*textureLight);
+    col+=(1.0-col)*vec3(.52,.59,.73)*sheetLight*(1.0-land);
     float transmitted=scatter*textureLight*(.96-.22*luma);
     col+=(1.0-col)*color*stormEvent.w*(transmitted*(1.0-.4*shelf)+.19*shelf*diffuse)*(1.0-.95*land);
     col+=vec3(.43,.51,.62)*rain*stormEvent.w*(.09+.66*diffuse);

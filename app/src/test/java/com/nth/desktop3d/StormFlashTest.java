@@ -39,6 +39,16 @@ public class StormFlashTest {
         assertTrue(far[2]<near[2]);
     }
 
+    @Test public void cloudLightBuildsBeforeTheBoltAndLingersAfterIt() {
+        for (int key : new int[]{0,3}) {
+            assertEquals(0,StormFlash.glow(-1f,key),0);
+            assertTrue(StormFlash.glow(-.10f,key)>.25f);
+            assertEquals(0,StormFlash.channel(-.10f,key),0);
+            assertTrue(StormFlash.glow(.10f,key)>.95f);
+            assertTrue(StormFlash.glow(.4f,key)>StormFlash.channel(.4f,key)+.08f);
+        }
+    }
+
     @Test public void sheetFlashHasNoChannelAndRestrikeUsesTheOriginalLeader() {
         assertEquals(0,StormFlash.channel(.109f,3),0);
         assertTrue(StormFlash.glow(.109f,3)>.8f);

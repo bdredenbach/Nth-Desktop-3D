@@ -14,7 +14,7 @@ final class SceneCatalog {
             "Fine drizzle falls through an elm canopy. Tap the web to shake off dew and watch new beads gather on its threads.",
             "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
             "A mechanical watch shows local time. Its stitched leather strap changes color every quarter hour. Tilt to catch the light on the balance wheel and polished steel.",
-            "High thunderheads drift left above the ridgeline. A lower shelf rolls right, veiling lightning and a distant rain shaft.",
+            "Thunderheads drift left above a rolling shelf. Flashes light the cloud bank from within, and forked bolts break through gaps above the ridge.",
             "Tap the dusk meadow to scatter the glowing fireflies.",
             "Tilt to change the wind across dune crests and rippled sand.",
             "Angle the dark water to shift the colors of its thin film."};
