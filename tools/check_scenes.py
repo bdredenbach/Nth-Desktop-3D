@@ -148,7 +148,7 @@ def check_lakeshore():
     def capture(t):
         u1(uniform(p,b'clockTime'),t)
         return np.frombuffer(aquatic_frame(),dtype=np.uint8).reshape(height,width,4)[::-1,:,:3].astype(int)
-    visits=((9,19),(90,98),(163,169))
+    visits=((9,16),(90,96),(163,167.5))
     samples=[t for pair in visits for t in pair]+[45]
     seen={t:capture(t) for t in samples}
     upload_image(7,Image.new('RGBA',(4,3)))
@@ -187,6 +187,24 @@ def check_lakeshore():
         read(0,0,w,h,0x1908,0x1401,data)
         assert error()==0
         return np.frombuffer(data,dtype=np.uint8).reshape(h,w,4)[::-1,:,:3].astype(int)
+    # Follow actual silhouettes through the bend. Every species must move
+    # left, straddle column zero, then leave the camera completely.
+    stages=(.74,.94,1.04,1.10,1.12,1.14,1.16,1.18,1.20,1.30,1.45)
+    for start,duration in ((2,21),(85,16.5),(159,12)):
+        times=[start+s*duration for s in stages]
+        def left_bank(t):
+            return phone_frame(t)[int(.50*h):int(.82*h),:w//2]
+        visible=[left_bank(t).copy() for t in times]
+        upload_image(7,Image.new('RGBA',(4,3)))
+        spans=[]
+        for t,scene in zip(times,visible):
+            _,xs=np.where(np.max(np.abs(scene-left_bank(t)),axis=2)>4)
+            spans.append((xs.min(),xs.max()) if len(xs) else None)
+        upload_texture(7,'spatial_wildlife')
+        assert spans[0] and spans[1] and spans[2] and spans[0][1]>spans[1][1]>spans[2][1], 'Visitor turned the wrong way'
+        assert any(span and span[0]==0 and span[1]>0 for span in spans), 'Visitor vanished before crossing the left edge'
+        last=max(i for i,span in enumerate(spans) if span)
+        assert all(spans[:last+1]) and spans[last][0]==0 and last<len(spans)-2, 'Visitor popped in or out at the exit'
     first=phone_frame(12)
     last=phone_frame(12.8)
     lake=np.s_[int(h*.69):int(h*.87),int(w*.62):int(w*.93)]

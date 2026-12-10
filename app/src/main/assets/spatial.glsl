@@ -98,19 +98,24 @@ void lakesideVisitor(inout vec3 col, vec2 path, vec2 span, float t) {
     float delay=2.0+mod(visit*5.0,9.0);
     float lengthSec=kind<.5?21.0:(kind<1.5?16.5:12.0);
     float age=mod(t,78.0)-delay;
-    if(age<0.0 || age>=lengthSec || motion<.5) return;
+    // Keep the visit active past the last visible stride, including at full tilt.
+    if(age<0.0 || age>=1.44*lengthSec || motion<.5) return;
     float pace=kind<.5?1.17:(kind<1.5?1.62:1.35);
     float strides=age*pace, beat=fract(strides);
     // The hare covers ground during its push and flight; a walking animal
     // shifts its weight twice per stride as alternate feet take the load.
     float advance=kind>1.5?smoothstep(.16,.87,beat):beat-.036*sin(beat*12.566);
-    float progress=clamp((floor(strides)+advance)/(pace*lengthSec),0.0,1.0);
-    float u=1.0-progress;
-    float distance=u/(1.0+1.4*progress);
+    float travel=(floor(strides)+advance)/(pace*lengthSec);
+    // Transfer forward travel into the leftward leg over a rounded corner.
+    // The projected depth settles as the visitor crosses the bank at the trees.
+    float beyond=max(0.0,travel-.74);
+    float heading=1.0-exp(-beyond/.13);
+    float leftward=beyond-.13*heading;
+    float uphill=travel-leftward;
+    float distance=(1.0-uphill)/(1.0+1.4*uphill);
     float footY=.375+.73*distance;
-    // The path bends around the alder at its far end.
-    float footX=.194+.465*max(0.0,footY-.49)+.125*(1.0-smoothstep(.399,.505,footY));
-    footX+=.018*distance*sin(visit*3.8+progress*5.1);
+    float footX=.194+.465*max(0.0,footY-.49)-.61*leftward;
+    footX+=.018*distance*sin(visit*3.8+uphill*5.1);
     float scale=(kind<.5?.32:(kind<1.5?.244:.151))*(.15+.85*distance);
     // Reproject feet and terrain with the same shear (and sensor response).
     vec2 diff=path-vec2(footX,footY);
@@ -118,16 +123,15 @@ void lakesideVisitor(inout vec3 col, vec2 path, vec2 span, float t) {
                     diff.y*(span.y-.019*tilt.y)*resolution.y);
     vec2 local=pixel/(scale*min(resolution.x,resolution.y));
     float lift=kind>1.5?.105*sin(3.14159*smoothstep(.19,.83,beat)):.009*(1.0-cos(12.566*beat));
-    float behind=smoothstep(.394,.408,footY);
     if(shadowEnabled>.5 && abs(local.x)<.64 && abs(local.y)<.16){
         vec2 s=(local-vec2(.015,.0))/vec2(.38,.057);
-        col*=1.0-.30*exp(-dot(s,s))*behind;
+        col*=1.0-.30*exp(-dot(s,s));
     }
     vec2 sprite=vec2(.5+local.x,.973+local.y+lift);
     if(min(sprite.x,sprite.y)<=0.0 || max(sprite.x,sprite.y)>=1.0) return;
     // Columns 4–7 approach the bend as viewed from behind. Columns 0–3
     // face across the trail. Widen the silhouette as the animal turns.
-    float turn=1.0-smoothstep(.408,.51,footY);
+    float turn=smoothstep(.04,.86,heading);
     float pose=beat*4.0;
     vec2 texel=clamp(sprite,vec2(.004),vec2(.996));
     vec4 fur=vec4(0.0);
@@ -139,18 +143,15 @@ void lakesideVisitor(inout vec3 col, vec2 path, vec2 span, float t) {
             rear=texture2D(lavaMaterial,(vec2(4.0+colIndex,kind)+rearUV)/vec2(8.0,4.0));
         }
         if(turn>0.0){
-            float reach=(texel.x-.5)/(.59+.41*turn)+.5;
+            float reach=.5-(texel.x-.5)/(.59+.41*turn);
             if(reach>0.0 && reach<1.0)
                 side=texture2D(lavaMaterial,(vec2(colIndex,kind)+vec2(reach,texel.y))/vec2(8.0,4.0));
         }
         float blend=smoothstep(.54,1.0,fract(pose));
         fur+=mix(rear,side,turn)*(k==0?1.0-blend:blend);
     }
-    // The last strides pass behind leaves at the bend, from the feet upwards.
-    float cover=mix(behind,smoothstep(.392,.414,path.y+.004*sin(path.x*117.0)),
-                    1.0-smoothstep(.394,.425,footY));
     vec3 lit=mix(fur.rgb/max(fur.a,.002)*vec3(.77,.78,.83),vec3(.32,.36,.37),.11*(1.0-distance));
-    col=mix(col,lit,fur.a*cover);
+    col=mix(col,lit,fur.a);
 }
 
 vec3 spatialScene(vec2 uv) {
