@@ -458,7 +458,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override public void ripple(float x,float y){
         if(store.preferences.getInt("wallpaper_source",0)==2){int[] position=new int[2];desktop.getLocationInWindow(position);try{android.app.WallpaperManager.getInstance(this).sendWallpaperCommand(root.getWindowToken(),android.app.WallpaperManager.COMMAND_TAP,Math.round(x+position[0]),Math.round(y+position[1]),0,null);}catch(RuntimeException ignored){}return;}
         if(scene.getVisibility()!=View.VISIBLE)return;
-        if((store.mode==3&&store.ripples||store.mode==SceneCatalog.FIREFLIES&&!powerSave)&&!store.reducedMotion&&!systemReduced)rippleUntil=android.os.SystemClock.uptimeMillis()+3600;
+        if((store.mode==3&&store.ripples||(store.mode==SceneCatalog.FIREFLIES||store.mode==SceneCatalog.DEW_WEB)&&!powerSave)&&!store.reducedMotion&&!systemReduced)rippleUntil=android.os.SystemClock.uptimeMillis()+3600;
         int[] loc=new int[2];desktop.getLocationInWindow(loc);scene.ripple((x+loc[0])/Math.max(1,root.getWidth()),(y+loc[1])/Math.max(1,root.getHeight()));
     }
     @Override public void open(LauncherStore.Item item){if(item.card()){showCards(item.key);return;}if(item.folder())showFolder(item);else if(PinnedShortcuts.isShortcut(item)){closePanel();shortcuts.open(item);}else launch(item.key);}

@@ -200,7 +200,8 @@ from functools import lru_cache
 rain_classes=tempfile.TemporaryDirectory()
 java_src=root/'app/src/main/java/com/nth/desktop3d'
 subprocess.run(['javac','-d',rain_classes.name,java_src/'GlassRain.java',java_src/'RainPane.java',
-                root/'tools/RainSnapshot.java',java_src/'CanopyLeaves.java',root/'tools/CanopySnapshot.java'],check=True)
+                root/'tools/RainSnapshot.java',java_src/'CanopyLeaves.java',root/'tools/CanopySnapshot.java',
+                java_src/'DewWeb.java',java_src/'DewWebGeometry.java',root/'tools/DewWebSnapshot.java'],check=True)
 
 @lru_cache(maxsize=4)
 def rain_sample(w,h,seconds,x,y):
@@ -233,6 +234,46 @@ def upload_canopy(sample,program):
     gl('glUniform4fv',None,I,I,C.POINTER(F))(uniform(program,b'leafPose[0]'),4,(F*16)(*values[:16]))
     gl('glUniform2fv',None,I,I,C.POINTER(F))(uniform(program,b'leafSurface[0]'),4,(F*8)(*values[16:]))
 
+# Draw the same silk mesh, bead centers and spider pose used on the phone.
+def make_dew_program():
+    overlay=create_program()
+    for kind,filename in [(0x8B31,'dew.vert'),(0x8B30,'dew.frag')]:
+        attach(overlay,shader(kind,(root/'app/src/main/assets'/filename).read_text()))
+    link(overlay)
+    get_program(overlay,0x8B82,C.byref(ok))
+    if not ok.value:
+        msg=C.create_string_buffer(4096)
+        gl('glGetProgramInfoLog',None,U,I,C.POINTER(I),C.c_char_p)(overlay,len(msg),None,msg)
+        raise AssertionError(msg.value.decode())
+    return overlay
+
+def draw_dew(overlay,w,h,seconds,x,y,age):
+    snapshot=subprocess.check_output(['java','-cp',rain_classes.name,'com.nth.desktop3d.DewWebSnapshot',
+                                      *map(str,(w,h,seconds,x,y,age))])
+    sx,sy,t,ix,iy,it,px,py,angle,phase,walking=struct.unpack_from('>11f',snapshot)
+    use(overlay)
+    loc=lambda name: uniform(overlay,name.encode())
+    u3=gl('glUniform3f',None,I,F,F,F)
+    u2(loc('size'),sx,sy);u2(loc('tilt'),x,y);u1(loc('pixels'),min(w,h));u1(loc('clock'),t)
+    u3(loc('impact'),ix,iy,it);u3(loc('spider'),px,py,angle);u2(loc('stride'),phase,walking)
+    u1i(loc('garden'),3);u1i(loc('animal'),6)
+    geom=attribute(overlay,b'geometry');edge=attribute(overlay,b'edge')
+    enable(geom);enable(edge)
+    gl('glEnable',None,U)(0x0BE2)
+    gl('glBlendFunc',None,U,U)(0x0302,0x0303)
+    offset=44
+    for layer,primitive in enumerate((4,0,5)):
+        count,=struct.unpack_from('>i',snapshot,offset)
+        data=np.frombuffer(snapshot,dtype='>f4',count=count,offset=offset+4).astype('float32')
+        offset+=4+count*4
+        u1i(loc('layer'),layer)
+        vertex(geom,4,0x1406,0,20,P(data.ctypes.data))
+        vertex(edge,1,0x1406,0,20,P(data.ctypes.data+16))
+        draw(primitive,0,count//5)
+    gl('glDisableVertexAttribArray',None,U)(geom)
+    gl('glDisableVertexAttribArray',None,U)(edge)
+    gl('glDisable',None,U)(0x0BE2)
+
 # Compile the same specialized programs as SceneSurface. Save real scene-gallery thumbnails.
 def check_nature(mode, texture_name):
     fragment=(root/'app/src/main/assets/nature.frag').read_text()
@@ -247,6 +288,10 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==12:
+        overlay=make_dew_program()
+        upload_texture(4,'dew_elm')
+        upload_texture(6,'dew_spider')
     if mode==11:
         for name,unit in [('sill',4),('beadMap',6),('waterFilm',7)]:u1i(loc(name),unit)
     if mode==13:
@@ -269,6 +314,9 @@ def check_nature(mode, texture_name):
         if mode==13:
             upload_canopy(canopy_sample(w,h,seconds,x,y,tapped),program)
         draw(5,0,4)
+        if mode==12:
+            draw_dew(overlay,w,h,seconds,x,y,age)
+            use(program);enable(position);vertex(position,2,0x1406,0,0,C.cast(quad,P))
         finish()
         assert error()==0
         pixels=(C.c_ubyte*(w*h*4))()
@@ -294,6 +342,11 @@ def check_nature(mode, texture_name):
         dry=np.frombuffer(pixels,dtype=np.uint8).reshape(height,width,4)[::-1,:,:3]
         changed=(np.abs(dry.astype(int)-with_film)>8).any(axis=2)
         assert changed[:height*3//4].sum()>160,'Deposited water film is invisible'
+    if mode==12:
+        dry=np.asarray(render(width,height,3.2))
+        shaken=np.asarray(render(width,height,3.2,age=.32))
+        changed=(np.abs(dry.astype(int)-shaken)>12).any(axis=2)
+        assert changed.sum()>45,'Tapping the web did not dislodge visible dew'
     if mode==13:
         resting=np.asarray(render(width,height,2.1))
         lifted=np.asarray(render(width,height,2.1,tapped=True))

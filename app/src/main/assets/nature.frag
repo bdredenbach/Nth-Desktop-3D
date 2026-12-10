@@ -36,7 +36,7 @@ vec4 life(vec2 uv,vec2 tile){
     return texture2D(wildlife,(tile+clamp(vec2(uv.x,1.0-uv.y),.002,.998))*.5);
 }
 
-#if SCENE == 11 || SCENE == 12
+#if SCENE == 11
 vec3 bead(vec3 base,vec2 n,vec2 center){
     float d=dot(n,n);
     if(d>=1.0)return base;
@@ -110,41 +110,11 @@ vec3 environment(vec2 uv,vec2 p){
 }
 #elif SCENE == 12
 vec3 environment(vec2 uv,vec2 p){
-    vec2 q=crop(uv)+tilt*.012;
-    vec3 col=softPhoto(q,.008)*.82;
-    vec2 web=p-vec2(-.075,.09)-tilt*.057;
-    web.x+=.012*sin(t*.7+web.y*3.8)+.014*web.y*web.y;
-    web.y+=.008*cos(t*.52+web.x*4.1);
-    float a=atan(web.y,web.x),r=length(web),sectors=22.0;
-    float sector=a/TAU*sectors;
-    float j=floor(sector+.5);
-    float local=(sector-j)*TAU/sectors;
-    float spoke=r*abs(sin(local));
-    // Silk sags between successive radial anchors, as do the beads attached to it.
-    float sag=1.0-.045*sin(PI*abs(sector-j)*2.0);
-    float turn=r/sag/.064-a/TAU;
-    float ring=abs(fract(turn+.5)-.5)*.064*sag;
-    float silk=line(min(spoke,ring),.00052);
-    col=mix(col,vec3(.80,.80,.65),silk*(.29+.32*pow(.5+.5*cos(a+tilt.x),3.0)));
-    float band=floor(turn+.5);
-    // Several beads hang between spokes; older outer turns collect the largest drops.
-    float along=(sector-j)*TAU/sectors*r;
-    float spacing=.040+.014*hash(vec2(j,band));
-    float beadNumber=floor(along/spacing+.5);
-    float seed=hash(vec2(j*7.0+beadNumber,band));
-    float radius=(.0028+.0125*pow(seed,2.4))*(.60+.65*smoothstep(.08,.65,r));
-    vec2 n=vec2(along-beadNumber*spacing,(turn-band)*.064+.16*radius)/radius;
-    col=bead(col,n,q);
-    float crossing=mod(t+6.0,31.0);
-    if(crossing<9.0){
-        float direction=TAU*3.0/sectors;
-        vec2 s=rot(-direction)*web-vec2(.79-crossing*.092,0);
-        vec2 stride=s/vec2(.098,.091)+.5;
-        stride.y+=.023*sin(t*8.0+s.x*70.0)*smoothstep(.10,.48,abs(stride.y-.5));
-        vec4 spider=life(stride,vec2(1,0));
-        col=mix(col,spider.rgb*.76,spider.a);
-    }
-    return col;
+    vec3 garden=softPhoto(crop(uv)+tilt*.010,.013)*vec3(.67,.74,.62);
+    // The twig attachment points and silk share the foreground parallax transform.
+    vec2 branchUV=uv-tilt*.032/extent();
+    vec4 elm=texture2D(wildlife,clamp(vec2(branchUV.x,1.0-branchUV.y),.001,.999));
+    return mix(garden,elm.rgb*.87,elm.a);
 }
 #elif SCENE == 13
 uniform sampler2D mapleTree, mapleLeaves, fern;

@@ -2,7 +2,7 @@ package com.nth.desktop3d;
 
 /** Stable scene order: append new modes so saved desktops keep their environment. */
 final class SceneCatalog {
-    static final int RAIN = 11, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16;
+    static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16;
     static final int[] BACKDROPS = {
         R.drawable.nature_forest, R.drawable.nature_garden, R.drawable.nature_canopy, R.drawable.nature_plate,
         R.drawable.nature_cloud, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
@@ -11,7 +11,7 @@ final class SceneCatalog {
             R.drawable.scene_rain, R.drawable.scene_web, R.drawable.scene_canopy, R.drawable.scene_movement, R.drawable.scene_storm, R.drawable.scene_fireflies, R.drawable.scene_dune, R.drawable.scene_oil};
     static final String[] DESCRIPTIONS={"A photographic dusk lake, near shoreline and optical glass orb.","Tilt, toss, and play with your shortcuts.","A sunlit planet turning against distant stars.","Koi, floating leaves, and touch ripples.","Layered architectural glass. Sky reflections in motion.","Moving northern lights above moonlit alpine peaks.","Luminous jellyfish drifting through deep blue water.","Photographic glasses. A clearer city through moving lenses.","Translucent ice floes drifting on cold blue water.","Molten currents through deeply textured basalt.","Cratered asteroids drifting at different depths among stars.",
             "Tilt to steer rain down a candlelit window. Watch the drops gather beads and leave wet trails.",
-            "A swaying web holds tiny inverted garden reflections.",
+            "An orb-weaver follows dew-covered silk between elm branches. Tap the web to shake drops loose.",
             "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
             "Brass and steel gears advance with an audible escapement.",
             "Lightning illuminates layered thunderheads from within.",

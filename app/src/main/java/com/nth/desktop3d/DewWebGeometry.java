@@ -1,0 +1,45 @@
+package com.nth.desktop3d;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+
+/** Packed vertices consumed by both the launcher and the offscreen GLES scene check. */
+final class DewWebGeometry {
+    static final int STRIDE=5;
+    final DewWeb web;
+    final FloatBuffer threads,beads,body=buffer(4);
+    private static FloatBuffer buffer(int vertices){
+        return ByteBuffer.allocateDirect(vertices*STRIDE*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    }
+    private static void vertex(FloatBuffer b,float x,float y,float a,float c,float e){
+        b.put(x).put(y).put(a).put(c).put(e);
+    }
+    DewWebGeometry(int w,int h){
+        web=new DewWeb(w,h);
+        threads=buffer(web.silk.size()*3);
+        for(int i=0;i<web.silk.size();i+=2){
+            DewWeb.Point a=web.silk.get(i),b=web.silk.get(i+1);
+            float dx=b.x-a.x,dy=b.y-a.y,len=(float)Math.hypot(dx,dy);
+            float nx=-dy/len,ny=dx/len;
+            vertex(threads,a.x,a.y,nx,ny,1);vertex(threads,a.x,a.y,-nx,-ny,-1);vertex(threads,b.x,b.y,nx,ny,1);
+            vertex(threads,b.x,b.y,nx,ny,1);vertex(threads,a.x,a.y,-nx,-ny,-1);vertex(threads,b.x,b.y,-nx,-ny,-1);
+        }
+        beads=buffer(web.drops.size());
+    }
+    void update(){
+        beads.clear();
+        for(DewWeb.Drop drop:web.drops){
+            float age=drop.age,x=drop.seat.x,y=drop.seat.y,r=drop.radius,elongation=1;
+            if(age>=0 && age<2.15f){
+                x+=drop.drift*age;y-=1.18f*age*age;
+                elongation+=Math.min(.64f,age*1.7f);
+            }else if(age>=2.15f)r*=Math.min(1,(age-2.15f)/1.05f);
+            if(r>.0001f && y>-.08f)vertex(beads,x,y-r*.45f,r,elongation,1);
+        }
+
+        body.clear();
+        vertex(body,web.x,web.y,0,0,1);vertex(body,web.x,web.y,0,1,1);
+        vertex(body,web.x,web.y,1,0,1);vertex(body,web.x,web.y,1,1,1);
+    }
+}
