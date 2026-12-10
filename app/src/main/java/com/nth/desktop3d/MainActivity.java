@@ -82,6 +82,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private PinnedShortcuts shortcuts;
     private MotionController motion;
     private SceneSurface scene;
+    private MeadowGlassVisitor glassVisitor;
     private DesktopView desktop;private DesktopManagerView desktopManager;private DrawerDragController drawerDrags;private int appliedHomeRotation=-1;
     private FrameLayout root,overlay;
     private LinearLayout shell,header,bar,panel,dock,paging;
@@ -126,6 +127,10 @@ public final class MainActivity extends Activity implements MotionController.Lis
             // Rendering tiers govern GPU submission cadence; Android power saver always wins.
             long interval=(powerSave||crystal.qualityIndex()==0)?33_000_000L:16_000_000L;
             boolean animate=store.ambient&&!store.reducedMotion&&!systemReduced&&!powerSave;
+            if (store.mode==SceneCatalog.WILDFLOWERS || glassVisitor.getVisibility()==View.VISIBLE) {
+                glassVisitor.frame(scene.elapsedSeconds(),animate && scene.isShown() && overlay==null
+                        && store.mode==SceneCatalog.WILDFLOWERS);
+            }
             boolean watchVisible = store.mode == SceneCatalog.MOVEMENT && scene.isShown();
             if (watchVisible) {
                 long second = System.currentTimeMillis() / 1000;
@@ -181,6 +186,8 @@ public final class MainActivity extends Activity implements MotionController.Lis
         desktop=new DesktopView(this,store,catalog,this,widgetHost,widgetManager);shell.addView(desktop,new LinearLayout.LayoutParams(-1,0,1));
         shortcuts=new PinnedShortcuts(this,store,catalog.launcher,id->{desktop.rebuild();pageChanged();});catalog.shortcuts=shortcuts;
         buildTaskbar();
+        glassVisitor=new MeadowGlassVisitor(this);
+        root.addView(glassVisitor,new FrameLayout.LayoutParams(-1,-1));
         drawerDrags=new DrawerDragController(root,desktop,dockContents,store,new DrawerDragController.Host(){public void showFolder(LauncherStore.Item folder){MainActivity.this.showFolder(folder);}public void closeDrawer(){closePanel();}public void changed(){pageChanged();}public void message(String text){toast(text);}});
         // Immersive home: gestures replace persistent desktop chrome.
         header.setVisibility(View.GONE);bar.setVisibility(View.GONE);

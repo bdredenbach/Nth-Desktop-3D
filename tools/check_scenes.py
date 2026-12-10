@@ -68,7 +68,7 @@ def shader(kind, text):
 def read_scene_shader(name):
     assets=root/'app/src/main/assets'
     source=(assets/name).read_text()
-    for filename in ('spatial.glsl','drizzle.glsl','bayou.glsl','dunes.glsl','oil.glsl'):
+    for filename in ('spatial.glsl','drizzle.glsl','bayou.glsl','dunes.glsl','oil.glsl','wildflowers.glsl'):
         include=f'#include "{filename}"'
         if include in source:source=source.replace(include,(assets/filename).read_text())
     return source
@@ -83,7 +83,7 @@ texture_image=gl('glTexImage2D',None,U,I,I,I,I,I,U,U,P);u1i=gl('glUniform1i',Non
 textures=(U*8)();gen_textures(8,textures)
 def upload_texture(unit,filename):
     image=Image.open(root/f'app/src/main/res/drawable-nodpi/{filename}.webp').convert('RGBA')
-    mipmap=filename in ('spatial_trail','spatial_wildlife')
+    mipmap=filename in ('spatial_trail','spatial_wildlife','wildflower_sprigs','wildflower_insects')
     if mipmap:image=Image.frombytes('RGBA',image.size,image.convert('RGBa').tobytes())
     upload_image(unit,image)
     if mipmap:
@@ -395,6 +395,10 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==19:
+        for unit, name, asset in ((4,'sprigs','wildflower_sprigs'),(5,'portraitField','wildflower_portrait'),(6,'pollinators','wildflower_insects'),(7,'grasses','wildflower_grasses')):
+            upload_texture(unit,asset)
+            u1i(loc(name),unit)
     if mode==18:
         upload_texture(4,'oil_thickness')
         u1i(loc('oilThickness'),4)
@@ -472,6 +476,19 @@ def check_nature(mode, texture_name):
         assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
+    if mode==19:
+        # Isolate the actual visit pixels from wind and moving light at the same instant.
+        times=(0,8,40,72)
+        visitors=[np.asarray(render(438,984,second),dtype=np.int16) for second in times]
+        upload_image(6,Image.new('RGBA',(4,2)))
+        for second,scene in zip(times,visitors):
+            diff=np.max(np.abs(scene-np.asarray(render(438,984,second))),axis=2)>9
+            if second==0: assert not diff.any(),'Pollinators active when ambient motion is off'
+            else: assert 25<diff.sum()<1800,'Field insect missing or out of scale'
+        upload_texture(6,'wildflower_insects')
+        # The oblique shafts cross the lower sky. It stays clear between sunbreaks. The occasional rays must reach it.
+        def sky(second):return np.asarray(render(438,984,second),dtype=np.int16)[95:165]
+        assert np.array_equal(sky(0),sky(39)) and np.abs(sky(0)-sky(14)).mean()>.4,'Sunbreak timing'
     if mode==18:
         def surface(seconds,x=0,taps=()):
             return np.asarray(render(width,height,seconds,x,.11*x,oil_taps=taps),dtype=np.int16)
@@ -765,6 +782,6 @@ def check_nature(mode, texture_name):
         assert np.max(np.abs(lip[step:]-lip[:-step]))<.6*step,'Shelf pinched into a steep fold'
 
 
-for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','oil'),11):
+for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','oil','wildflowers'),11):
     check_nature(new_mode,texture_name)
-print('All eight nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')
+print('All nine nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')

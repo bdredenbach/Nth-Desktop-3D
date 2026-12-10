@@ -31,6 +31,12 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform1i(uniform("backdrop"), 3);
         GLES20.glUniform1i(uniform("wildlife"), 4);
+        if (mode == SceneCatalog.WILDFLOWERS) {
+            GLES20.glUniform1i(uniform("sprigs"), 4);
+            GLES20.glUniform1i(uniform("portraitField"), 5);
+            GLES20.glUniform1i(uniform("pollinators"), 6);
+            GLES20.glUniform1i(uniform("grasses"), 7);
+        }
         if (mode == SceneCatalog.OIL) GLES20.glUniform1i(uniform("oilThickness"), 4);
         if (mode == SceneCatalog.DUNES) {
             GLES20.glUniform1i(uniform("duneCrests"), 4);

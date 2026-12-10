@@ -79,7 +79,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             int read;
             while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
             String source=new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-            for (String file : new String[]{"spatial.glsl", "drizzle.glsl", "bayou.glsl", "dunes.glsl", "oil.glsl"}) {
+            for (String file : new String[]{"spatial.glsl", "drizzle.glsl", "bayou.glsl", "dunes.glsl", "oil.glsl", "wildflowers.glsl"}) {
                 String include = "#include \"" + file + "\"";
                 if (source.contains(include)) source = source.replace(include,readShader(context,file));
             }
@@ -147,7 +147,8 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     }
     private void uploadTexture(int unit,int resource) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[unit]);
-        boolean mipmap=resource==R.drawable.spatial_trail || resource==R.drawable.spatial_wildlife;
+        boolean mipmap=resource==R.drawable.spatial_trail || resource==R.drawable.spatial_wildlife
+                || resource==R.drawable.wildflower_sprigs || resource==R.drawable.wildflower_insects;
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inScaled=false;
         options.inPremultiplied=mipmap;
@@ -177,9 +178,9 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         float t=(SystemClock.uptimeMillis()-start)/1000f;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         boolean usedMaterialSlot = textureBank==SPATIAL_BANK || textureBank==SceneCatalog.CANOPY
-                || textureBank==SceneCatalog.DUNES;
+                || textureBank==SceneCatalog.DUNES || textureBank==SceneCatalog.WILDFLOWERS;
         if (usedMaterialSlot && selectedMode!=0 && selectedMode!=SceneCatalog.CANOPY
-                && selectedMode!=SceneCatalog.DUNES) {
+                && selectedMode!=SceneCatalog.DUNES && selectedMode!=SceneCatalog.WILDFLOWERS) {
             uploadTexture(5,R.drawable.focus_city);
         }
         if (selectedMode >= SceneCatalog.RAIN) {
@@ -196,6 +197,12 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     uploadTexture(6,R.drawable.dew_spider);
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
                     synchronized(touchData){dewTouchIndex=touchIndex;}
+                }
+                else if (selectedMode == SceneCatalog.WILDFLOWERS) {
+                    uploadTexture(4,R.drawable.wildflower_sprigs);
+                    uploadTexture(5,R.drawable.wildflower_portrait);
+                    uploadTexture(6,R.drawable.wildflower_insects);
+                    uploadTexture(7,R.drawable.wildflower_grasses);
                 }
                 else if (selectedMode == SceneCatalog.OIL) {
                     uploadTexture(4,R.drawable.oil_thickness);

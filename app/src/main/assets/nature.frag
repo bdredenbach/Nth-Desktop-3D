@@ -828,6 +828,8 @@ vec3 environment(vec2 uv,vec2 p){
 #include "dunes.glsl"
 #elif SCENE == 18
 #include "oil.glsl"
+#elif SCENE == 19
+#include "wildflowers.glsl"
 #endif
 void main(){
     vec2 uv=gl_FragCoord.xy/resolution;
