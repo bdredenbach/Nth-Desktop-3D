@@ -167,13 +167,14 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             boolean entering = textureBank != selectedMode;
             if (entering) {
                 if (selectedMode == SceneCatalog.RAIN) uploadTexture(4,R.drawable.rain_sill);
+                else if (selectedMode == SceneCatalog.MOVEMENT) uploadTexture(4,R.drawable.watch_dial);
                 else if (selectedMode == SceneCatalog.DEW_WEB) {
                     uploadTexture(4,R.drawable.dew_elm);
                     uploadTexture(6,R.drawable.dew_spider);
                     if(dew==null)dew=new DewWebRenderer(readShader(getContext(),"dew.vert"),readShader(getContext(),"dew.frag"));
                     synchronized(touchData){dewTouchIndex=touchIndex;}
                 }
-                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY)) uploadTexture(4,R.drawable.nature_life);
+                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.DEW_WEB || textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.MOVEMENT)) uploadTexture(4,R.drawable.nature_life);
                 if (selectedMode==SceneCatalog.CANOPY) {
                     uploadTexture(4,R.drawable.canopy_butterflies);
                     uploadTexture(5,R.drawable.canopy_fern);

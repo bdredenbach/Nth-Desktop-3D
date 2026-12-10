@@ -8,14 +8,14 @@ import android.media.SoundPool;
 final class WatchTick {
     private SoundPool pool;
     private boolean ready;
-    private int sample, lastSecond;
+    private int sample;
+    private long lastSecond;
 
-    void update(Context context, float elapsed, boolean audible) {
+    void update(Context context, long second, boolean audible) {
         if (!audible) {
             release();
             return;
         }
-        int second = (int)elapsed;
         if (pool == null) {
             AudioAttributes audio = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();

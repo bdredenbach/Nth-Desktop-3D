@@ -112,6 +112,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private SceneRandomizer sceneRandomizer;private long shuffleHomeAfter;private AlertDialog randomizerDialog;private AlertDialog scenePackConfirmation;
     private final WatchTick watchTick = new WatchTick();
     private boolean watchSound;
+    private long lastWatchSecond = -1;
     private SceneLighting sceneLighting;
     SceneLighting sceneLighting(){return sceneLighting;}
 
@@ -125,8 +126,15 @@ public final class MainActivity extends Activity implements MotionController.Lis
             // Rendering tiers govern GPU submission cadence; Android power saver always wins.
             long interval=(powerSave||crystal.qualityIndex()==0)?33_000_000L:16_000_000L;
             boolean animate=store.ambient&&!store.reducedMotion&&!systemReduced&&!powerSave;
-            watchTick.update(MainActivity.this,scene.elapsedSeconds(),animate && watchSound
-                    && store.mode==SceneCatalog.MOVEMENT && panel==null && hasWindowFocus() && scene.isShown());
+            boolean watchVisible = store.mode == SceneCatalog.MOVEMENT && scene.isShown();
+            if (watchVisible) {
+                long second = System.currentTimeMillis() / 1000;
+                if (second != lastWatchSecond) sceneDirty = true;
+                lastWatchSecond = second;
+                watchTick.update(MainActivity.this, second, animate && watchSound && panel == null && hasWindowFocus());
+            } else {
+                watchTick.release();
+            }
             if(scene.getVisibility()==View.VISIBLE&&time-lastRender>=interval&&(animate||sceneDirty||android.os.SystemClock.uptimeMillis()<rippleUntil)){scene.requestRender();lastRender=time;sceneDirty=false;}
             Choreographer.getInstance().postFrameCallback(this);
         }

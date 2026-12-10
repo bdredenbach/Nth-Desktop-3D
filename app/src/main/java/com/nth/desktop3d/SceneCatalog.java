@@ -13,7 +13,7 @@ final class SceneCatalog {
             "Drizzle falls beyond the candlelit window. Beads cling to the glass until enough mist gathers for them to slide. Tilt to steer the drops.",
             "Fine drizzle falls through an elm canopy. Tap the web to shake off dew and watch new beads gather on its threads.",
             "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
-            "Brass and steel gears advance with an audible escapement.",
+            "A mechanical watch shows local time. Tilt to catch the light on its exposed gears, ruby bearings and oscillating balance.",
             "Lightning illuminates layered thunderheads from within.",
             "Tap the dusk meadow to scatter the glowing fireflies.",
             "Tilt to change the wind across dune crests and rippled sand.",

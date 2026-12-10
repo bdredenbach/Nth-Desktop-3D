@@ -298,6 +298,8 @@ def check_nature(mode, texture_name):
     loc=lambda name: uniform(program,name.encode())
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
+    if mode==14:
+        upload_texture(4,'watch_dial')
     if mode==12:
         overlay=make_dew_program()
         upload_texture(4,'dew_elm')
@@ -313,12 +315,13 @@ def check_nature(mode, texture_name):
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100,tapped=False):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
+        if mode==14:u1(loc('dialTime'),local_time)
         if mode==11:
             upload_rain(rain_sample(w,h,seconds,x,y),program)
         if mode==13:
@@ -365,6 +368,18 @@ def check_nature(mode, texture_name):
         changed=(np.abs(lifted.astype(int)-resting)>12).any(axis=2)
         assert changed.sum()>180,'Tapped canopy leaf did not move in the rendered frame'
         assert not changed[:height//2].any(),'Tapping the nearest leaf displaced another layer'
+    if mode==14:
+        # Pin the mechanism. A change to civil time must still place each hand on its index.
+        dial_x=int(width*(.5-.172))
+        dial_y=int(height*(.5-.024)-width*.202)
+        for earlier,later,radius in [(3*3600,9*3600,.098),(15*60,45*60,.156),(15,45,.186)]:
+            right=np.asarray(render(width,height,0,local_time=earlier)).astype(int)
+            left=np.asarray(render(width,height,0,local_time=later)).astype(int)
+            for side in (-1,1):
+                px=dial_x+round(side*width*radius)
+                change=np.abs(right[dial_y-3:dial_y+4,px-3:px+4]-left[dial_y-3:dial_y+4,px-3:px+4])
+                assert change.max()>80,'Watch hand missed its expected index'
+            assert np.array_equal(right[:,:20],left[:,:20]),'Wall time displaced the movement'
     if mode==16:
         undisturbed=np.asarray(render(width,height,3.2))
         scattered=np.asarray(render(width,height,3.2,age=.20))

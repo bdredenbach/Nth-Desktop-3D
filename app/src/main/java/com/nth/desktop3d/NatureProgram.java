@@ -7,12 +7,17 @@ import java.nio.FloatBuffer;
 final class NatureProgram {
     private final int program, position, resolution, tilt, clock, touchAge, touchPoint, drops, leafPose, leafSurface;
 
+    private final int dialTime;
+    private long lastWallSecond = -1;
+    private int secondsOnDial;
+
     NatureProgram(int mode, String source) {
         program = SceneSurface.link(SceneSurface.QUAD_VERTEX, "#define SCENE " + mode + "\n" + source);
         position = GLES20.glGetAttribLocation(program, "position");
         resolution = uniform("resolution");
         tilt = uniform("tilt");
         clock = uniform("t");
+        dialTime = uniform("dialTime");
         touchAge = uniform("touchAge");
         touchPoint = uniform("touchPoint");
         drops = uniform("drops[0]");
@@ -33,6 +38,10 @@ final class NatureProgram {
         }
     }
 
+    static int secondsOnDial(long epochSecond, java.time.ZoneId zone) {
+        return java.time.Instant.ofEpochSecond(epochSecond).atZone(zone).toLocalTime().toSecondOfDay() % 43200;
+    }
+
     private int uniform(String name) {
         return GLES20.glGetUniformLocation(program, name);
     }
@@ -42,6 +51,17 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(resolution, w, h);
         GLES20.glUniform2f(tilt, x, y);
+        if (dialTime >= 0) {
+            long now = System.currentTimeMillis();
+            long second = Math.floorDiv(now, 1000L);
+            if (second != lastWallSecond) {
+                secondsOnDial = secondsOnDial(second, java.time.ZoneId.systemDefault());
+                lastWallSecond = second;
+            }
+            GLES20.glUniform1f(dialTime, secondsOnDial);
+            // All wheels complete whole turns in this interval. Keep subsecond precision on the GPU.
+            if (seconds > 0) seconds = Math.floorMod(now, 2925000L) / 1000f;
+        }
         GLES20.glUniform1f(clock, seconds);
         GLES20.glUniform2f(touchPoint, tapX, tapY);
         GLES20.glUniform1f(touchAge, age);

@@ -305,53 +305,204 @@ vec3 environment(vec2 uv,vec2 p){
     return col;
 }
 #elif SCENE == 14
-vec3 alloy(vec2 p,vec3 metal,float angle){
-    float grain=noise(p*vec2(80,620))*.07;
-    float shine=pow(.5+.5*cos(angle-tilt.x*1.9+tilt.y+1.1),4.0);
-    return metal*(.49+shine*.88+grain)+vec3(.13)*shine;
+uniform float dialTime; // Whole local seconds since twelve. Independent of ambient motion.
+const vec3 brass=vec3(.79,.57,.27), nickel=vec3(.69,.74,.75), blueSteel=vec3(.18,.27,.34);
+float coverage(float d){
+    float aa=.9/min(resolution.x,resolution.y);
+    return 1.0-smoothstep(-aa,aa,d);
 }
-vec3 gear(vec3 col,vec2 q,float radius,float count,float phase,vec3 metal,float blur){
-    vec2 g=q/radius;
-    float r=length(g),angle=atan(g.y,g.x);
-    float tooth=.94+.058*clamp(cos((angle-phase)*count)*2.1,-1.0,1.0);
-    float edge=tooth-r;
-    float spoke=abs(sin((angle-phase)*3.0))*r;
-    float metalDist=min(edge,max(max(r-.75,.23-r),.061-spoke));
-    float aa=blur+1.1/(min(resolution.x,resolution.y)*radius);
-    col*=1.0-.44*smoothstep(-.10,-.015,metalDist);
-    vec3 grain=alloy(g,metal,angle+sin(r*420.0)*.15);
-    grain+=vec3(.37,.32,.21)*(1.0-smoothstep(.006,.035,abs(metalDist)))*(.6+.4*sin(angle+tilt.x));
-    float bevel=1.0-smoothstep(.006,.035,metalDist);
-    grain=mix(grain,grain*(.55+.55*cos(angle-tilt.x-.8)),bevel*.72);
-    grain*=.88+.12*smoothstep(.69,.78,r);
-    grain+=vec3(.16)*exp(-abs(r-.815)*140.0);
-    col=mix(col,grain,smoothstep(-aa,aa,metalDist));
-    float hub=1.0-smoothstep(.102,.112,r);
-    col=mix(col,alloy(g,vec3(.68,.71,.73),angle),hub);
-    float slot=abs(dot(g,vec2(cos(phase+.6),sin(phase+.6))));
-    return mix(col,vec3(.08,.074,.068),hub*(1.0-smoothstep(.008,.021,slot)));
+float ringDist(vec2 q,float r,float w){return abs(length(q)-r)-w;}
+vec3 metal(vec2 q,vec3 tint,float orientation){
+    vec2 light=normalize(vec2(-.61,.79)+tilt*.38);
+    float angular=dot(vec2(cos(orientation),sin(orientation)),light);
+    float reflection=.50+.30*angular+.51*pow(abs(angular),10.0);
+    float brush=.026*sin(dot(q,vec2(.31,.95))*1620.0)+.018*sin(q.y*761.0);
+    return tint*(reflection+brush)+vec3(.12)*pow(max(angular,0.0),22.0);
+}
+vec3 finish(vec3 col,vec2 q,float d,vec3 tint,float angle,float bevel){
+    vec3 face=metal(q,tint,angle);
+    float rim=1.0-smoothstep(.0,bevel,-d);
+    vec3 edge=metal(q,tint,angle+.64)*1.32;
+    return mix(col,mix(face,edge,rim),coverage(d));
+}
+vec3 setting(vec3 col,vec2 q,float r,bool ruby){
+    float len=length(q);
+    if(len>r+.005)return col;
+    float angle=atan(q.y,q.x);
+    col=finish(col,q,len-r,brass,angle+.4,.003);
+    if(ruby){
+        vec2 n=q/(.68*r);
+        float z=sqrt(max(0.0,1.0-dot(n,n)));
+        vec2 lit=vec2(-.32,.42)+tilt*.14;
+        vec3 stone=mix(vec3(.14,.012,.045),vec3(.80,.075,.27),z*(.55-.35*n.y));
+        stone+=vec3(.99,.82,.85)*exp(-20.0*dot(n-lit,n-lit));
+        col=mix(col,stone,coverage(len-.69*r));
+        return mix(col,vec3(.13,.065,.09),coverage(len-.16*r));
+    }
+    col=finish(col,q,len-.83*r,blueSteel,angle-.8,.002);
+    return mix(col,vec3(.035,.043,.05),coverage(segment(q,vec2(-.58,-.28)*r,vec2(.58,.28)*r)-.0018));
+}
+float gearCut(vec2 q,float pitch,float teeth,float phase,float spokes){
+    float r=length(q),a=atan(q.y,q.x)-phase;
+    float flank=clamp(cos(a*teeth)*1.65,-1.0,1.0);
+    float perimeter=pitch+.0056*flank;
+    float arm=abs(sin(a*spokes*.5))*r*2.0/spokes-.0045;
+    return max(r-perimeter,min(min(.79*pitch-r,r-.22*pitch),arm));
+}
+vec3 wheel(vec3 col,vec2 q,float teeth,float phase,float spokes,vec3 tint){
+    float radius=.0059*teeth;
+    if(length(q)>radius+.028)return col;
+    vec2 shadow=vec2(.009,-.012)+tilt*.003;
+    float sd=gearCut(q-shadow,radius,teeth,phase,spokes);
+    col*=.69+.31*smoothstep(-.001,.009,sd);
+    float a=atan(q.y,q.x);
+    float d=gearCut(q,radius,teeth,phase,spokes);
+    col=finish(col,q,d,tint,a+.14*sin(length(q)*830.0),.0032);
+    float lip=coverage(ringDist(q,.867*radius,.0009));
+    return mix(col,metal(q,tint,a+.6)*1.20,lip);
+}
+// Tooth maxima on one wheel align with gaps on its mate along their fixed line of centers.
+float mateAngle(float driver,float n,float m,vec2 axleDelta){
+    float bearing=atan(axleDelta.y,axleDelta.x);
+    return bearing+PI+((bearing-driver)*n-PI)/m;
+}
+vec2 bridgeProfile(vec2 q,vec2 c1,vec2 c2,float bend){
+    vec2 v=c2-c1;
+    float along=clamp(dot(q-c1,v)/dot(v,v),0.0,1.0);
+    vec2 normal=normalize(vec2(-v.y,v.x));
+    vec2 center=c1+v*along+normal*(4.0*bend*along*(1.0-along));
+    return vec2(length(q-center)-mix(.026,.017,sin(PI*along)),along);
+}
+vec3 bridge(vec3 col,vec2 q,vec2 c1,vec2 c2,float bend){
+    float shadow=bridgeProfile(q-vec2(.008,-.013)-tilt*.003,c1,c2,bend).x;
+    col*=.49+.51*smoothstep(-.004,.008,shadow);
+    vec2 profile=bridgeProfile(q,c1,c2,bend);
+    return finish(col,q,profile.x,nickel,.65+1.3*profile.y+.14*sin(q.y*380.),.0037);
+}
+float balanceMetal(vec2 q,float phase){
+    float r=length(q),a=atan(q.y,q.x)-phase;
+    return min(ringDist(q,.136,.0085),min(abs(sin(1.5*a))*r/1.5-.0042,r-.020));
+}
+vec3 balance(vec3 col,vec2 q,float phase){
+    if(length(q)>.166)return col;
+    float a=atan(q.y,q.x),r=length(q);
+    float sd=balanceMetal(q-vec2(.009,-.013),phase);
+    col*=.60+.40*smoothstep(-.001,.008,sd);
+    col=finish(col,q,length(q)-.045,blueSteel,a,.004);
+    vec2 impulse=q-rot(phase)*vec2(-.029,-.031);
+    col=mix(col,vec3(.72,.12,.24),coverage(length(impulse)-.006));
+    col=finish(col,q,balanceMetal(q,phase),brass,a+.3,.0027);
+    // Rim weights share the balance angle. The hairspring winds more at its inner collet.
+    float weight=length(vec2(r-.135,sin((a-phase)*4.0)*r*.25))-.0040;
+    col=finish(col,q,weight,nickel,a,.002);
+    float wind=phase*(1.0-smoothstep(.013,.102,r));
+    float coil=abs(fract(r/.0125-(a-wind)/TAU+.5)-.5)*.0125;
+    if(r>.014 && r<.102)col=finish(col,q,coil-.00125,nickel,a+.55,.001);
+    return col;
+}
+vec3 hand(vec3 col,vec2 q,float turns,float tip,float width,vec3 tint){
+    // Zero points at twelve. Face coordinates increase upward and the dial advances clockwise.
+    vec2 local=rot(turns*TAU)*q;
+    float breadth=width*mix(1.0,.12,clamp((local.y-.012)/(tip-.012),0.0,1.0));
+    float d=max(abs(local.x)-breadth,max(local.y-tip,-.023-local.y));
+    vec3 facet=tint*mix(.62,1.16,smoothstep(-.0009,.0009,local.x));
+    return mix(col,facet,coverage(d));
+}
+vec3 dial(vec3 col,vec2 q){
+    const float r=.241;
+    float len=length(q),a=atan(q.y,q.x);
+    if(len>r+.025)return col;
+    col*=.60+.40*smoothstep(r-.006,r+.01,length(q-vec2(.007,-.011)));
+    col=finish(col,q,len-r,brass,a,.006);
+    col=finish(col,q,len-(r-.006),nickel,a+PI,.004);
+    vec3 printColor=texture2D(wildlife,.5+vec2(q.x,-q.y)/(2.0*(r-.012))).rgb;
+    col=mix(col,printColor,coverage(len-(r-.012)));
+    if(len<r-.02){
+        float h=dialTime/43200.0,m=mod(dialTime,3600.0)/3600.0,s=mod(dialTime,60.0)/60.0;
+        vec2 shadowPoint=q-vec2(.0035,-.006);
+        col=hand(col,shadowPoint,h,.125,.009,col*.44);
+        col=hand(col,shadowPoint,m,.184,.0065,col*.44);
+        col=hand(col,q,h,.125,.009,vec3(.94,.84,.63));
+        col=hand(col,q,m,.184,.0065,vec3(.96,.96,.85));
+        vec2 local=rot(s*TAU)*q;
+        float needle=segment(local,vec2(0,-.041),vec2(0,.199))-.0018;
+        float counter=ringDist(local-vec2(0,-.045),.009,.0025);
+        col=mix(col,vec3(.95,.36,.21),coverage(min(needle,counter)));
+        col=finish(col,q,len-.012,brass,a,.0027);
+        col=finish(col,q,len-.005,nickel,a,.002);
+    }
+    return col;
 }
 vec3 environment(vec2 uv,vec2 p){
-    vec2 plate=p-tilt*.009;
-    float milling=.5+.5*cos(length(fract(plate*8.0)-.5)*119.0);
-    vec3 col=softPhoto(crop(uv)+tilt*.009,.0016)*(.73+.055*milling);
-    vec3 brass=vec3(.79,.56,.24),steel=vec3(.58,.64,.69);
-    float tick=floor(t)+smoothstep(.0,.09,fract(t));
-    float a=tick*TAU/180.0;
-    col=gear(col,p-vec2(.03,.46)-tilt*.014,.33,36.0,a,steel,.018);
-    col=gear(col,p-vec2(-.28,-.37)-tilt*.026,.29,32.0,-a*1.125,brass,.009);
-    vec2 near=p-tilt*.043;
-    col=gear(col,near-vec2(.31,.15),.24,24.0,-a*1.25+PI/24.0,steel,.002);
-    col=gear(col,near-vec2(-.16,.04),.25,25.0,a*1.2,brass,.002);
-    col=gear(col,near-vec2(.17,-.25),.20,20.0,-a*1.5+PI/20.0,brass,.002);
-    // Balance spring and ruby-bearing bridge sit above the gear train.
-    vec2 jewel=p-tilt*.059-vec2(-.15,-.51);
-    float jr=length(jewel),ja=atan(jewel.y,jewel.x);
-    float spiral=abs(fract(jr/.014-ja/TAU+.5+sin(t*PI*2.0)*.13)-.5)*.014;
-    col=mix(col,steel,line(spiral,.0015)*(1.0-smoothstep(.09,.104,jr)));
-    float bridge=segment(jewel,vec2(0),vec2(-.52,-.25));
-    col=mix(col,alloy(jewel,steel,ja),1.0-smoothstep(.036,.041,bridge));
-    col=mix(col,vec3(.49,.035,.12)+vec3(.45,.28,.32)*pow(max(0.0,1.0-length(jewel-vec2(-.006,.007))/.012),2.0),1.0-smoothstep(.017,.02,jr));
+    float scale=mix(.79,1.0,smoothstep(.9,1.35,extent().y));
+    p=(p-vec2(0.0,.024*extent().y))/scale;
+    vec2 base=p-tilt*.009;
+    float r=length(base),az=atan(base.y,base.x);
+    // Dark grained strap, saddle stitching and the case lugs frame the movement beyond its bezel.
+    float grain=noise(base*vec2(105.,87.));
+    vec3 col=vec3(.050,.056,.060)*(.78+.38*grain);
+    float strap=abs(base.x)-.258;
+    vec3 leather=vec3(.153,.099,.077)*(.72+.43*grain+.19*noise(base*vec2(210.,14.)));
+    col=mix(col,leather*(.85+.15*cos(base.x*8.)),coverage(strap));
+    float stitch=length(vec2((abs(base.x)-.237)*1.7,abs(fract(base.y*22.0)-.5)/22.0))-.008;
+    col=mix(col,vec3(.30,.215,.16),coverage(stitch)*.72);
+    vec2 lug=abs(base);
+    float l=segment(lug,vec2(.31,.49),vec2(.26,.686))-.030;
+    col=finish(col,base,l,nickel,az+.65,.008);
+    if(r>.681)return col;
+    col=finish(col,base,r-.679,nickel,az,.012);
+    col=finish(col,base,r-.656,blueSteel,az+.9,.005);
+    col=finish(col,base,r-.648,nickel,az+PI,.009);
+    if(r>.630)return col;
+    vec3 plate=photo(.5+base*.68);
+    col=mix(col,plate*vec3(.70,.66,.61)+vec3(.023),coverage(r-.630));
+    if(r>.623)return col;
+    vec2 train=p-tilt*.026;
+    vec2 A=vec2(-.205,-.226);
+    vec2 B=A+.295*normalize(vec2(.99,.15));
+    vec2 C=B+.2124*normalize(vec2(.67,.74));
+    vec2 D=C+.2242*normalize(vec2(-.51,.86));
+    vec2 E=D+vec2(.106,.242);
+    float beats=2.0*t;
+    float advance=floor(beats)+smoothstep(.0,.19,fract(beats));
+    float phaseD=-advance*TAU/15.0, phaseC=mateAngle(phaseD,8.,30.,C-D);
+    float phaseB=mateAngle(phaseC,10.,26.,B-C),phaseA=mateAngle(phaseB,10.,40.,A-B);
+    col=wheel(col,train-A,40.,phaseA,5.,brass);
+    col=wheel(col,train-B,10.,phaseB,5.,nickel);
+    col=wheel(col,train-B,26.,phaseB,6.,nickel);
+    col=wheel(col,train-C,10.,phaseC,5.,brass);
+    col=wheel(col,train-C,30.,phaseC,5.,brass);
+    col=wheel(col,train-D,8.,phaseD,4.,nickel);
+    col=wheel(col,train-D,15.,phaseD,5.,blueSteel);
+    // Fork rocks between the impulse pin and the next tooth of the escape wheel.
+    vec2 F=D+vec2(.017,.117);
+    float swing=sin(t*TAU);
+    vec2 fork=rot(-.17*swing)*(train-F);
+    float bar=segment(fork,vec2(0,-.009),vec2(.048,.092))-.005;
+    float tine=segment(fork,vec2(.048,.092),vec2(.043,.109))-.003;
+    tine=min(tine,segment(fork,vec2(.048,.092),vec2(.065,.101))-.003);
+    float lever=segment(fork,vec2(-.045,-.043),vec2(.043,-.025))-.005;
+    lever=min(lever,segment(fork,vec2(0),vec2(0,-.033))-.005);
+    col=finish(col,fork,min(min(bar,tine),lever),nickel,1.15,.002);
+    float pallets=min(length(fork-vec2(-.045,-.043)),length(fork-vec2(.043,-.025)))-.006;
+    col=mix(col,vec3(.54,.06,.17),coverage(pallets));
+    col=setting(col,train-F,.009,true);
+    col=balance(col,train-E,1.48*swing);
+    vec2 top=p-tilt*.030;
+    // Curved brushed bridges sit on the bearings, casting shadows on the wheels below.
+    col=bridge(col,top,A,B,-.064);
+    col=setting(col,top-A,.021,false);
+    col=setting(col,top-B,.018,true);
+    col=setting(col,train-C,.018,true);
+    col=setting(col,train-D,.013,true);
+    vec2 mount=E+vec2(.134,.035);
+    col=bridge(col,top,E,mount,.015);
+    col=setting(col,top-mount,.017,false);
+    col=setting(col,top-E,.018,true);
+    col=dial(col,p-tilt*.035-vec2(-.172,.202));
+    // Weak sapphire reflection crosses the metal as the phone tilts.
+    float reflectBand=dot(p,vec2(.88,.48))-.34-dot(tilt,vec2(.16,.09));
+    col+=vec3(.040,.055,.061)*exp(-35.0*reflectBand*reflectBand);
     return col;
 }
 #elif SCENE == 15
