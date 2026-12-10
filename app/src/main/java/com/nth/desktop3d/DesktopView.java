@@ -78,8 +78,25 @@ final class DesktopView extends FrameLayout {
         for(View view:cellViews.values()){if(view.getVisibility()!=View.VISIBLE||view.getAlpha()<.1f)continue;android.graphics.Rect rect=new android.graphics.Rect();if(view.getGlobalVisibleRect(rect)&&rect.intersect(visible))boxes.add(new android.graphics.RectF((rect.left-origin[0])/sx,(rect.top-origin[1])/sy,(rect.right-origin[0])/sx,(rect.bottom-origin[1])/sy));}
         return boxes;
     }
-    void configure(boolean reduced,boolean powerSave){this.reduced=reduced;this.powerSave=powerSave;for(DesktopCardView card:liveCards.values())card.tilt(tiltX,tiltY,reduced||powerSave);if(reduced||powerSave)for(Body b:bodies)b.tile.light(0,0);}
-    void tilt(float x,float y){tiltX=x;tiltY=y;for(DesktopCardView card:liveCards.values())card.tilt(x,y,reduced||powerSave);for(Body b:bodies)b.tile.light(reduced||powerSave?0:x,reduced||powerSave?0:y);}
+    void configure(boolean reduced,boolean powerSave){
+        this.reduced=reduced;this.powerSave=powerSave;
+        if(glassArt!=null && getWidth()>0){
+            glassArt.viewport(this,store);
+            lightGlass(tiltX,tiltY);
+        }
+        for(DesktopCardView card:liveCards.values())card.tilt(tiltX,tiltY,reduced||powerSave);
+        if(reduced||powerSave)for(Body b:bodies)b.tile.light(0,0);
+    }
+    private void lightGlass(float x,float y){
+        glassArt.light(reduced||powerSave?0:x,reduced||powerSave?0:y);
+        for(Body b:bodies)if(b.cover!=null && b.shell.hits<3)b.cover.relight();
+    }
+    void tilt(float x,float y){
+        if(glassArt!=null && (x!=tiltX || y!=tiltY))lightGlass(x,y);
+        tiltX=x;tiltY=y;
+        for(DesktopCardView card:liveCards.values())card.tilt(x,y,reduced||powerSave);
+        for(Body b:bodies)b.tile.light(reduced||powerSave?0:x,reduced||powerSave?0:y);
+    }
     void setModal(boolean v){modal=v;foreground(foreground);if(v){clearSelection();touching=false;removeCallbacks(backgroundHold);}}
     void rebuild(){
         clearSelection();if(animator!=null)animator.cancel();animating=false;stage.animate().cancel();resetTransform();
@@ -105,7 +122,7 @@ final class DesktopView extends FrameLayout {
             Body body=new Body(tile,item);
             if(debris!=null){
                 body.shell=shells.computeIfAbsent(item.id,id->new GravityGlass.Shell());
-                body.cover=glassArt.new Cover(body.shell);
+                body.cover=glassArt.new Cover(body.shell,tile);
                 tile.physicsStyle(body.cover);
             }
             bodies.add(body);cellViews.put(item.id,tile);
@@ -437,7 +454,7 @@ final class DesktopView extends FrameLayout {
                                     DockView dock=host.folderDock();
                                     dock.previewFolder(true,dock.spaceAt(e.getRawX(),e.getRawY()));
                                 }
-                                body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));body.vx=body.vy=0;v.setTranslationX(body.x);v.setTranslationY(body.y);}
+                                body.x=SceneMath.clamp(bx+dx,0,Math.max(0,width-v.getWidth()));body.y=SceneMath.clamp(by+dy,0,Math.max(0,height-v.getHeight()));body.vx=body.vy=0;v.setTranslationX(body.x);v.setTranslationY(body.y);if(body.cover!=null)body.cover.moved();}
                         }return true;
                     case MotionEvent.ACTION_UP:
                         v.removeCallbacks(hold);v.setPressed(false);
@@ -471,7 +488,7 @@ final class DesktopView extends FrameLayout {
 
     private void impact(Body b,long throwId,float incoming,int side,float density){
         if(b.shell==null || !b.shell.impact(incoming/density,side,throwId))return;
-        b.cover.invalidateSelf();
+        b.cover.relight();
         if(b.shell.hits==3){
             View pane=b.tile.getChildAt(0);
             // View rotation is around the tile center, below the glass center when labels are enabled.
@@ -488,6 +505,10 @@ final class DesktopView extends FrameLayout {
         width=getWidth();height=getHeight();if(width==0||height==0||workspace==null)return;
         restoreCells();
         if(gravity()){
+            if(glassArt!=null){
+                glassArt.viewport(this,store);
+                lightGlass(tiltX,tiltY);
+            }
             int cols=Math.max(1,width/Ui.dp(getContext(),85)),i=0;int size=Ui.dp(getContext(),78),h=physicsTileHeight();
             for(Body body:bodies){
                 LayoutParams lp=(LayoutParams)body.tile.getLayoutParams();lp.width=size;lp.height=h;body.tile.setLayoutParams(lp);
@@ -528,6 +549,7 @@ final class DesktopView extends FrameLayout {
             b.rotation=SceneMath.smooth(b.rotation,SceneMath.clamp(b.vx/(22*scale),-12,12),time,3);
             b.tile.setTranslationX(b.x);b.tile.setTranslationY(b.y);
             b.tile.setRotation(b.item.fixed?0:b.rotation);b.tile.setRotationY(tiltX*store.strength*6);
+            if(b.cover!=null)b.cover.moved();
         }
         if(debris!=null && !glass.pieces.isEmpty()){
             glass.step(store.page,time,width/scale,height/scale,tiltX*store.strength,tiltY*store.strength);

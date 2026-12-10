@@ -5,3 +5,8 @@ Apache License 2.0 is included in Launcher3-APACHE-2.0.txt.
 Source revision: 5605dd10845b2ed841cadaf3dddcb0205c057c60
 https://github.com/amirzaidi/Launcher3
 The Nth client and companion service implementations are original project code.
+
+Gravity Playground uses a log-encoded derivative of Studio Small 03 by Greg Zaal,
+published by Poly Haven under CC0 1.0.
+https://polyhaven.com/a/studio_small_03
+https://creativecommons.org/publicdomain/zero/1.0/
