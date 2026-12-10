@@ -10,7 +10,7 @@ public final class Interaction081Smoke {
         model=(SettingsModel)value("settingsModel",new Class[]{});store=model.store;JSONObject before=DesktopBackup.capture(activity,model);boolean feed=model.crystal.feedEnabled();
         try{
             main(()->{store.page=0;store.mode=3;for(int p=0;p<2;p++){store.pages.get(p).clear();LauncherStore.Item folder=new LauncherStore.Item("folder",p==0?"Flick folder":"Return folder");folder.cellX=1;folder.cellY=1;for(int i=0;i<20;i++)folder.children.add(new LauncherStore.Item("builtin:notes","Note "+i));store.pages.get(p).add(folder);if(p==0)first=folder;else second=folder;store.preferences.edit().putBoolean("folder_pattern_page_"+p,false).apply();}store.preferences.edit().putInt("desktop_padding",0).putInt("dock_padding",0).putInt("gesture_left",4).putInt("gesture_right",4).putBoolean("show_dock",true).putBoolean("dock_content",true).apply();store.dock.item(0,first);store.dock.item(1,new LauncherStore.Item("builtin:settings","Settings"));model.crystal.setFeedEnabled(false);model.set("reduced_motion",1);model.set("wallpaper_source",0);model.set("adaptive_glass",1);model.set("glass_strength",90);model.set("glass_feather",12);model.set("glass_empty",0);store.save();call("applySettings",new Class[]{boolean.class},true);});idle(500);
-            fading();menus();padding();gestures();
+            fading();menus();padding();gestures();batterySaverMotion();
         }finally{main(()->{try{call("closePanel",new Class[]{});model.importDesktopBackup(activity,new DesktopBackup.Prepared(before,model));model.crystal.setFeedEnabled(feed);}catch(Exception e){throw new AssertionError(e);}});}
     }
     @SuppressWarnings("unchecked") private void fading(){invoke("showFolder",new Class[]{LauncherStore.Item.class},first);idle(450);main(()->{View panel=(View)field("panel"),dock=(View)field("dockContents");View slot=((ViewGroup)dock).getChildAt(0);int[] p=new int[2],d=new int[2];panel.getLocationOnScreen(p);slot.getLocationOnScreen(d);float x=d[0]+slot.getWidth()/2f-p[0],y=d[1]+slot.getHeight()/2f-p[1];check(x>=0&&x<panel.getWidth()&&y>=0&&y<panel.getHeight(),"Fixture dock does not overlap menu");List<RectF> boxes=(List<RectF>)call("menuBackdrops",new Class[]{View.class},panel);check(AdaptiveOpacity.coverage(x,y,array(boxes),1)>.95,"Dock content missing from fading geometry");AdaptiveMenuDrawable glass=(AdaptiveMenuDrawable)panel.getBackground();glass.update(boxes,90,12,0,true,.1f);Bitmap image=Bitmap.createBitmap(panel.getWidth(),panel.getHeight(),Bitmap.Config.ARGB_8888);try{glass.draw(new Canvas(image));check(Color.alpha(image.getPixel(Math.round(x),Math.round(y)))>210,"Menu remained transparent over dock content");}finally{image.recycle();}});capture("081-folder-fades-over-dock");}
@@ -27,6 +27,36 @@ public final class Interaction081Smoke {
     private void setPaddingSlider(int value){main(()->{View view=find(activity.getWindow().getDecorView(),"Desktop side padding");SeekBar bar=findSlider(activity.getWindow().getDecorView(),"Desktop side padding");check(bar!=null,"Padding slider missing");Bundle args=new Bundle();args.putFloat("android.view.accessibility.action.ARGUMENT_PROGRESS_VALUE",value);check(bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),args),"Padding slider rejected native input");});idle(350);}
     private void gestures(){invoke("closePanel",new Class[]{});main(()->{store.page=0;store.save();desktop().rebuild();});idle(350);swipe(first,-36,48);check(store.page==1&&field("overlay")==null,"Fast short flick over folder did not change desktop");swipe(second,36,48);check(store.page==0&&field("overlay")==null,"Right flick over folder did not return desktop");swipe(first,-36,350);check(store.page==0&&field("overlay")==null,"Slow short folder motion incorrectly became a fling");main(()->store.preferences.edit().putInt("gesture_left",1).apply());swipe(first,-100,250);check(field("settingsStudio")!=null,"Folder swipe did not run assigned action");invoke("closePanel",new Class[]{});main(()->store.preferences.edit().putInt("gesture_left",4).apply());
         int[] p=location(tile(first));long now=SystemClock.uptimeMillis();inject(now,now,MotionEvent.ACTION_DOWN,p[0],p[1]);idle(ViewConfiguration.getLongPressTimeout()+100);inject(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,p[0],p[1]);idle(300);check(field("overlay")!=null&&store.page==0,"Stationary folder hold no longer opens its menu");capture("081-folder-hold-menu");invoke("closePanel",new Class[]{});
+    }
+    private void batterySaverMotion(){
+        main(()->{
+            store.mode=1;store.page=0;store.ambient=true;
+            store.pages.get(0).clear();store.pages.get(0).add(first);
+            first.fixed=false;first.x=.3f;first.y=.4f;
+            store.preferences.edit().putBoolean("lock_layout",false).apply();
+            desktop().configure(false,true);desktop().tilt(0,0);desktop().rebuild();
+        });
+        idle(300);
+        main(()->verifySaverThrow(desktop(),first.id));
+    }
+    static void verifySaverThrow(DesktopView desktop,String id){
+        View folder=desktop.findViewWithTag("shortcut:"+id);
+        check(folder!=null && folder.getWidth()>0,"Gravity folder did not lay out");
+        float x=folder.getX(),y=folder.getY();
+        for(int i=0;i<60;i++)desktop.frame(1f/60);
+        check(Math.hypot(folder.getX()-x,folder.getY()-y)>2,"Battery Saver froze idle folders");
+        x=folder.getX()+folder.getWidth()*.5f;y=folder.getY()+folder.getHeight()*.5f;
+        float step=Ui.dp(desktop.getContext(),5)*(x<desktop.getWidth()*.5f?1:-1);
+        long down=SystemClock.uptimeMillis()-50;
+        for(int i=0;i<=6;i++){
+            int action=i==0?MotionEvent.ACTION_DOWN:i==6?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE;
+            MotionEvent event=MotionEvent.obtain(down,down+i*8,action,x+i*step,y,0);
+            try{desktop.dispatchTouchEvent(event);}finally{event.recycle();}
+        }
+        float atRelease=folder.getX();
+        for(int i=0;i<6;i++)desktop.frame(1f/60);
+        check((folder.getX()-atRelease)*Math.signum(step)>Math.abs(step)*2,
+                "Battery Saver discarded a released folder's momentum");
     }
     private void swipe(LauncherStore.Item item,float dxDp,int duration){int[] p=location(tile(item));float dx=Ui.dp(activity,dxDp);long now=SystemClock.uptimeMillis();inject(now,now,MotionEvent.ACTION_DOWN,p[0],p[1]);for(int i=1;i<=6;i++)inject(now,now+duration*i/6,MotionEvent.ACTION_MOVE,p[0]+dx*i/6,p[1]);inject(now,now+duration,MotionEvent.ACTION_UP,p[0]+dx,p[1]);idle(450);}
     private void inject(long down,long at,int action,float x,float y){MotionEvent e=MotionEvent.obtain(down,at,action,x,y,0);e.setSource(InputDevice.SOURCE_TOUCHSCREEN);test.getUiAutomation().injectInputEvent(e,true);e.recycle();}
