@@ -5,7 +5,7 @@ final class SceneCatalog {
     static final int RAIN = 11, DEW_WEB = 12, CANOPY = 13, MOVEMENT = 14, STORM = 15, FIREFLIES = 16;
     static final int[] BACKDROPS = {
         R.drawable.nature_forest, R.drawable.nature_garden, R.drawable.nature_canopy, R.drawable.nature_plate,
-        R.drawable.nature_cloud, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
+        R.drawable.nature_storm, R.drawable.nature_meadow, R.drawable.nature_dunes, R.drawable.nature_cloud
     };
     static final int[] PREVIEWS={R.drawable.scene_spatial,R.drawable.scene_gravity,R.drawable.scene_holographic,R.drawable.scene_pond,R.drawable.scene_atrium,R.drawable.scene_aurora,R.drawable.scene_reef,R.drawable.scene_focus,R.drawable.scene_ice,R.drawable.scene_lava,R.drawable.scene_asteroids,
             R.drawable.scene_rain, R.drawable.scene_web, R.drawable.scene_canopy, R.drawable.scene_movement, R.drawable.scene_storm, R.drawable.scene_fireflies, R.drawable.scene_dune, R.drawable.scene_oil};
@@ -14,7 +14,7 @@ final class SceneCatalog {
             "Fine drizzle falls through an elm canopy. Tap the web to shake off dew and watch new beads gather on its threads.",
             "Sunlight filters past a foreground maple. Tap a drifting autumn leaf to send it floating upward.",
             "A mechanical watch shows local time. Its stitched leather strap changes color every quarter hour. Tilt to catch the light on the balance wheel and polished steel.",
-            "Lightning illuminates layered thunderheads from within.",
+            "Slow-moving thunderheads light up from within as branching lightning crosses the storm.",
             "Tap the dusk meadow to scatter the glowing fireflies.",
             "Tilt to change the wind across dune crests and rippled sand.",
             "Angle the dark water to shift the colors of its thin film."};

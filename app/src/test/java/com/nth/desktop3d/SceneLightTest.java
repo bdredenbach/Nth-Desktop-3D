@@ -21,7 +21,8 @@ public class SceneLightTest {
     }
     @Test public void stormGlassPulseCoincidesWithCloudFlash() {
         int storm = SceneCatalog.STORM;
-        assertTrue(frame(storm,true,false,5).pulse > frame(storm,true,false,7).pulse + .35f);
+        float onset=StormFlash.onset(StormFlash.key(0));
+        assertTrue(frame(storm,true,false,onset+.10f).pulse > frame(storm,true,false,onset-1).pulse + .32f);
         assertTrue(frame(storm,false,true,5).same(frame(storm,false,true,7)));
     }
     @Test public void steadyLightingIgnoresTiltAndTime(){

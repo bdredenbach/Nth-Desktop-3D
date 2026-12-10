@@ -317,13 +317,14 @@ def check_nature(mode, texture_name):
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0)):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
         if mode==14:u1(loc('dialTime'),local_time)
+        if mode==15:gl('glUniform4f',None,I,F,F,F,F)(loc('stormEvent'),*storm)
         if mode==11:
             upload_rain(rain_sample(w,h,seconds,x,y),program)
         if mode==13:
@@ -340,9 +341,9 @@ def check_nature(mode, texture_name):
     at_rest=render(width,height,0)
     assert at_rest.tobytes()==render(width,height,0).tobytes()
     assert at_rest.tobytes()!=render(width,height,0,.64,-.29).tobytes(),f'{mode} ignores tilt'
-    sample_time=4.99 if mode==15 else 3.2
+    sample_time=3.2
     for w,h,suffix in [(width,height,''),(height,width,'-landscape')]:
-        frame=render(w,h,sample_time)
+        frame=render(w,h,sample_time,storm=(240,1,.83,.69)) if mode==15 else render(w,h,sample_time)
         assert len(frame.getcolors(w*h) or [])>300,f'Blank scene {mode}{suffix}'
         assert frame.tobytes()!=render(w,h,8.3).tobytes(),f'{mode} ignores animation'
         frame.save(out/f'mode-{mode}{suffix}.png')
@@ -404,7 +405,21 @@ def check_nature(mode, texture_name):
         scattered=np.asarray(render(width,height,3.2,age=.20))
         assert np.count_nonzero(scattered!=undisturbed)>100,'Fireflies did not scatter'
     if mode==15:
-        assert np.mean(render(width,height,5))>np.mean(render(width,height,7))+3,'Internal lightning missing'
-for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','cloud','meadow','dunes','cloud'),11):
+        quiet=np.asarray(render(width,height,5)).astype(int)
+        patterns=[]
+        for key in (240,765,1026):
+            lit=np.asarray(render(width,height,5,storm=(key,1,0,.85))).astype(int)
+            bolt=np.asarray(render(width,height,5,storm=(key,1,1,.85))).astype(int)
+            dark=(quiet.mean(axis=2)<85)
+            lift=(lit-quiet).mean(axis=2)
+            if key==240:
+                region=dark & (np.arange(height)[:,None]>height*.65)
+                assert (lift[region]>24).sum()>width*4,'Lower dark cloud bank missed the flash'
+            core=(bolt-lit).max(axis=2)>42
+            assert core.sum()>width//2,'Lightning channel is missing'
+            assert not any(np.array_equal(core,old) for old in patterns),'Strike path repeated'
+            patterns.append(core)
+        assert np.mean(np.abs(quiet-np.asarray(render(width,height,35))))>1,'Clouds did not drift'
+for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','cloud'),11):
     check_nature(new_mode,texture_name)
 print('All eight nature scenes rendered in portrait and landscape; tilt, ambient, touch and lightning checks passed.')

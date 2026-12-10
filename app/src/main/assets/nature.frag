@@ -590,20 +590,97 @@ vec3 environment(vec2 uv,vec2 p){
     return col;
 }
 #elif SCENE == 15
+// Stable path seed, leader travel, channel intensity, diffuse cloud light.
+uniform vec4 stormEvent;
+
+float channelNoise(float u,float n,float seed){
+    float f=u*n;
+    return mix(hash(vec2(floor(f),seed)),hash(vec2(floor(f)+1.0,seed)),fract(f))-.5;
+}
+float deflection(float u,float seed){
+    // Nested, angular bends share endpoints at the cloud and at every fork.
+    return (channelNoise(u,4.0,seed)*.13+channelNoise(u,12.0,seed+11.0)*.08
+           +channelNoise(u,31.0,seed+23.0)*.042+channelNoise(u,77.0,seed+37.0)*.020)
+           *min(1.0,12.0*min(u,1.0-u));
+}
+vec2 filament(vec2 p,vec2 a,vec2 b,float seed,float reach,float width,float pixel){
+    vec2 v=b-a;
+    float len=length(v);
+    vec2 axis=v/len, normal=vec2(-axis.y,axis.x);
+    float u=dot(p-a,axis)/len;
+    if(u<0.0 || u>reach)return vec2(0.0);
+    float dist=abs(dot(p-a,normal)-deflection(u,seed)*min(len,1.28));
+    float taper=width*mix(1.0,.42,u);
+    float core=(1.0-smoothstep(taper*.38,taper+pixel,dist))*min(1.0,taper/pixel);
+    float buried=smoothstep(0.0,.028,u)*(1.0-smoothstep(.90,1.0,u));
+    return vec2(core*buried,exp(-dist/max(taper*4.0,pixel))*.31*sqrt(buried));
+}
+vec2 lightning(vec2 p,vec2 a,vec2 b,float seed,float reach,float pixel){
+    vec2 v=b-a;
+    float len=length(v);
+    vec2 axis=v/len, normal=vec2(-axis.y,axis.x);
+    float width=.00125+pixel*.48;
+    vec2 light=filament(p,a,b,seed,reach,width,pixel);
+    for(int i=0;i<4;i++){
+        float k=float(i);
+        float forkSeed=seed+17.0*(k+1.0);
+        float u=.13+.175*k+.095*hash(vec2(forkSeed,2.0));
+        if(reach<=u)continue;
+        vec2 fork=a+v*u+normal*deflection(u,seed)*min(len,1.28);
+        float direction=hash(vec2(forkSeed,5.0))>.5?1.0:-1.0;
+        vec2 end=fork+len*(axis*(.085+.14*hash(vec2(k,forkSeed)))
+                   +normal*direction*(.07+.12*hash(vec2(forkSeed,8.0))));
+        float travel=clamp((reach-u)*4.2,0.0,1.0);
+        light=max(light,filament(p,fork,end,forkSeed,travel,width*.63,pixel)*.73);
+        if(i<2 && travel>.56){
+            vec2 twig=end-fork;
+            vec2 across=normalize(vec2(-twig.y,twig.x));
+            vec2 joint=fork+.56*twig+across*deflection(.56,forkSeed)*min(length(twig),1.28);
+            vec2 tip=joint+.37*twig-.20*direction*length(twig)*across;
+            light=max(light,.50*filament(p,joint,tip,forkSeed+7.0,
+                clamp((travel-.56)*2.8,0.0,1.0),width*.43,pixel));
+        }
+    }
+    return light;
+}
 vec3 environment(vec2 uv,vec2 p){
-    vec2 q=crop(uv);
-    vec2 drift=.012*vec2(sin(t*.052),cos(t*.065));
-    vec3 col=softPhoto(q+tilt*.009+drift,.005);
-    vec2 front=q+tilt*.040-drift*.8;
-    front+=.009*vec2(noise(front*7.0+t*.04),noise(front*11.0-t*.046));
-    vec3 cloud=photo(front);
-    float density=1.0-smoothstep(.17,.60,dot(cloud,vec3(.27,.58,.15)));
-    col=mix(col,cloud,.75*density);
-    float phase=mod(t,12.0)-5.0;
-    float flash=exp(-abs(phase)*5.5);
-    vec2 strike=(q-vec2(.62,.57)-tilt*.019)*vec2(1.15,1.0);
-    float scatter=exp(-dot(strike,strike)*9.0);
-    return col+vec3(.44,.49,.60)*flash*scatter*(1.0-.56*density)+vec3(.017,.021,.032)*density;
+    vec2 q=.5+(uv-.5)*resolution/max(resolution.x,resolution.y)*.92;
+    // The nearby shelf drifts past the more distant tower. A continuous depth field
+    // avoids ghost contours where dark and light cloud surfaces meet.
+    float front=(1.0-smoothstep(.14,.58,dot(photo(q),vec3(.24,.60,.16))))
+                *(.53+.47*(1.0-uv.y));
+    vec2 drift=vec2(.013*sin(t*.043+q.y*3.1),.008*sin(t*.033+q.x*5.2));
+    vec2 air=q+tilt*mix(.008,.024,front)+drift*(.50+front);
+    air+=.003*(vec2(noise(q*5.0+vec2(.036*t,0)),noise(q*6.4-vec2(0,.031*t)))-.5);
+    vec3 col=photo(air);
+    if(stormEvent.w+stormEvent.z<.0005)return col;
+    float seed=stormEvent.x;
+    float style=mod(seed,4.0);
+    vec2 jitter=vec2(hash(vec2(seed,9.0)),hash(vec2(seed,3.0)));
+    vec2 a=vec2(.18+.64*jitter.x,.63+.27*jitter.y);
+    vec2 b=vec2(.12+.76*hash(vec2(seed,14.0)),.07+.22*hash(vec2(seed,20.0)));
+    if(style==1.0){vec2 tmp=a;a=b;b=tmp;}
+    if(style==2.0 || style==3.0){
+        a=vec2(.04+.16*jitter.x,.23+.51*jitter.y);
+        b=vec2(.80+.16*hash(vec2(seed,17.0)),clamp(a.y+.49*(hash(vec2(seed,23.0))-.5),.09,.92));
+        if(jitter.x>.5){vec2 tmp=a;a=b;b=tmp;}
+    }
+    vec2 size=extent();
+    vec2 pos=uv*size-tilt*.017;
+    a*=size; b*=size;
+    float spine=segment(pos,a,b);
+    float belly=length(pos-mix(a,b,.32));
+    float luma=dot(col,vec3(.24,.60,.16));
+    float textureLight=clamp(.72+2.8*(luma-dot(photo(air+vec2(.015,-.010)),vec3(.24,.60,.16))),.42,1.25);
+    float scatter=.22*exp(-2.7*spine*spine)+.33*exp(-8.0*spine*spine)+.20*exp(-4.0*belly*belly);
+    vec3 color=mix(vec3(.66,.75,1.0),vec3(.89,.84,1.0),jitter.y);
+    col+=(1.0-col)*color*stormEvent.w*scatter*textureLight*(.96-.22*luma);
+    if(stormEvent.z>.0005){
+        vec2 streak=lightning(pos,a,b,seed,stormEvent.y,1.0/min(resolution.x,resolution.y));
+        float veil=.34+.66*smoothstep(.11,.44,luma+.12*noise(air*11.0));
+        col+=stormEvent.z*veil*(vec3(1.18,1.21,1.28)*streak.x+color*streak.y);
+    }
+    return col;
 }
 #elif SCENE == 16
 vec3 environment(vec2 uv,vec2 p){

@@ -7,7 +7,7 @@ import java.nio.FloatBuffer;
 final class NatureProgram {
     private final int program, position, resolution, tilt, clock, touchAge, touchPoint, drops, leafPose, leafSurface;
 
-    private final int dialTime;
+    private final int dialTime, stormEvent;
     private long lastWallSecond = -1;
     private int secondsOnDial;
 
@@ -18,6 +18,7 @@ final class NatureProgram {
         tilt = uniform("tilt");
         clock = uniform("t");
         dialTime = uniform("dialTime");
+        stormEvent = uniform("stormEvent");
         touchAge = uniform("touchAge");
         touchPoint = uniform("touchPoint");
         drops = uniform("drops[0]");
@@ -52,6 +53,12 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(resolution, w, h);
         GLES20.glUniform2f(tilt, x, y);
+        if (stormEvent >= 0) {
+            int key = StormFlash.key(seconds);
+            float age = StormFlash.age(seconds, key);
+            GLES20.glUniform4f(stormEvent, key & 4095, StormFlash.leader(age),
+                    StormFlash.channel(age, key), StormFlash.glow(age, key));
+        }
         if (dialTime >= 0) {
             long now = System.currentTimeMillis();
             long second = Math.floorDiv(now, 1000L);

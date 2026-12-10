@@ -24,7 +24,10 @@ final class SceneLight {
         float x=0,y=0,pulse=mode==SceneCatalog.STORM?.58f:1f;
         if(t!=0){
             if(mode==5){x=(float)(Math.sin(t*.16)*.17+Math.sin(t*.07)*.10);y=(float)Math.sin(t*.12)*.09f;pulse=(float)(.88+.10*Math.sin(t*.21)+.02*Math.sin(t*.28));}
-            else if(mode==SceneCatalog.STORM){pulse=(float)(.58+.42*Math.exp(-Math.abs(t%12f-5f)*5.5));}
+            else if(mode==SceneCatalog.STORM){
+                int key=StormFlash.key(t);
+                pulse=.58f+.42f*StormFlash.glow(StormFlash.age(t,key),key);
+            }
             else if(mode==SceneCatalog.CANOPY){x=(float)Math.sin(t*.18)*.065f;pulse=.90f;}
             else if(mode==9){x=(float)Math.sin(t*.12)*.14f;y=(float)Math.sin(t*.08)*.05f;pulse=(float)(.94+.06*Math.sin(t*.61));}
             else{x=(float)Math.sin(t*.10+mode)*.09f;y=(float)Math.sin(t*.075+mode*.3)*.05f;pulse=(float)(.96+.04*Math.sin(t*.15));}
