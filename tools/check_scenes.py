@@ -317,14 +317,19 @@ def check_nature(mode, texture_name):
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0)):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0),route=None):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
         if mode==14:u1(loc('dialTime'),local_time)
-        if mode==15:gl('glUniform4f',None,I,F,F,F,F)(loc('stormEvent'),*storm)
+        if mode==15:
+            if route is None:
+                route=[(.30,.91,.65,.11),(.37,.09,.76,.83),(.08,.62,.91,.37),(.1,.3,.84,.44)][int(storm[0])%4]
+            u4=gl('glUniform4f',None,I,F,F,F,F)
+            u4(loc('stormEvent'),*storm)
+            u4(loc('stormRoute'),*route)
         if mode==11:
             upload_rain(rain_sample(w,h,seconds,x,y),program)
         if mode==13:
@@ -419,6 +424,15 @@ def check_nature(mode, texture_name):
             assert core.sum()>width//2,'Lightning channel is missing'
             assert not any(np.array_equal(core,old) for old in patterns),'Strike path repeated'
             patterns.append(core)
+        # A vertical discharge disappears inside the front shelf and returns below it.
+        route=(.48,.91,.48,.08)
+        lit=np.asarray(render(width,height,5,storm=(240,1,0,.85),route=route)).astype(int)
+        bolt=np.asarray(render(width,height,5,storm=(240,1,1,.85),route=route)).astype(int)
+        channel=(bolt-lit).max(axis=2)>42
+        assert channel[int(height*.16):int(height*.46)].any()
+        assert not channel[int(height*.57):int(height*.62)].any(),'Shelf did not hide the channel'
+        assert channel[int(height*.74):int(height*.86)].any()
+        assert not channel[-int(height*.045):].any(),'Bolt leaked onto the hills'
         assert np.mean(np.abs(quiet-np.asarray(render(width,height,35))))>1,'Clouds did not drift'
 for new_mode,texture_name in enumerate(('forest','garden','canopy','plate','storm','meadow','dunes','cloud'),11):
     check_nature(new_mode,texture_name)

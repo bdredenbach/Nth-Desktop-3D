@@ -27,6 +27,18 @@ public class StormFlashTest {
         }
         assertTrue(varied);
     }
+    @Test public void glassEdgesFaceTheBoltAndDistanceAttenuatesTheReflection() {
+        float[] route={.18f,.72f,.18f,.15f}, near=new float[3], far=new float[3];
+        StormFlash.reflection(route,1,.24f,.10f,1,2,near);
+        StormFlash.reflection(route,1,.88f,.10f,1,2,far);
+        assertTrue(near[0]<0 && near[1]<0);
+        assertTrue(near[2]>3*far[2]);
+        StormFlash.reflection(route,1,.08f,.10f,1,2,far);
+        assertTrue(far[0]>0 && far[1]<0);
+        StormFlash.reflection(route,0,.24f,.10f,1,2,far);
+        assertTrue(far[2]<near[2]);
+    }
+
     @Test public void sheetFlashHasNoChannelAndRestrikeUsesTheOriginalLeader() {
         assertEquals(0,StormFlash.channel(.109f,3),0);
         assertTrue(StormFlash.glow(.109f,3)>.8f);

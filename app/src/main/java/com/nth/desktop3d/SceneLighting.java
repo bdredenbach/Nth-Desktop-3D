@@ -15,6 +15,8 @@ final class SceneLighting {
     private int[] mixed;private int mixedKey=Integer.MIN_VALUE;
     private int mode=-1,strength=VisualDefaults.LIGHT_STRENGTH;private boolean enabled,moving,steady;private long lastFrame;
     private float seconds,tiltX,tiltY,tiltGain;
+    private final float[] stormRoute=new float[4];
+    private final int[] sceneOrigin=new int[2];
     private SceneLight.Frame frame=SceneLight.frame(-1,false,0,false,true,0,0,0);
     SceneLighting(Context context){this.context=context;}
     static SceneLighting from(Context context){
@@ -54,6 +56,21 @@ final class SceneLighting {
         double ray=qx-.48*qy-.095*SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f)
                 +(moving?.016*Math.sin(seconds*.18):0);
         return (float)Math.pow(.5+.5*Math.cos(ray*43+Math.sin(ray*71)),5);
+    }
+    void stormReflection(View view, int[] location, float[] result) {
+        View scene=view.getRootView().findViewById(android.R.id.content);
+        if(scene==null)scene=view.getRootView();
+        float w=scene.getWidth(),h=scene.getHeight(),unit=Math.min(w,h);
+        if(unit<=0){result[2]=0;return;}
+        scene.getLocationInWindow(sceneOrigin);
+        view.getLocationInWindow(location);
+        float x=(location[0]-sceneOrigin[0]+view.getWidth()*.5f)/w;
+        float y=1f-(location[1]-sceneOrigin[1]+view.getHeight()*.5f)/h;
+        x-=.017f*SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f)*unit/w;
+        y-=.017f*SceneMath.clamp(tiltY*tiltGain,-1.5f,1.5f)*unit/h;
+        int key=StormFlash.key(seconds);
+        StormFlash.route(key,stormRoute);
+        StormFlash.reflection(stormRoute,StormFlash.leader(StormFlash.age(seconds,key)),x,y,w/unit,h/unit,result);
     }
     int environmentKey(){return frame.signature();}
     int[] environment(){

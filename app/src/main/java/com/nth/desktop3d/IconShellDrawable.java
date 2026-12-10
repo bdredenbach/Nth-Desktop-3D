@@ -15,6 +15,11 @@ final class IconShellDrawable extends Drawable {
     private Bitmap image;private final int shape,material,transparency;private final boolean dynamic,shadows,folder;
     private final int[] windowPosition = new int[2];
     private final Paint sceneGlint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float[] strike=new float[3];
+    private final LinearGradient stormEdge=new LinearGradient(0,0,1,0,
+            new int[]{0,0x16C8DCFF,0x9DDFEDFF,0xF4F5FAFF},
+            new float[]{0,.55f,.92f,1},Shader.TileMode.CLAMP);
+    private final Matrix stormMatrix=new Matrix();
     private int environmentKey=Integer.MIN_VALUE;
     private LinearGradient reflection;private int alpha=255;private float lightX,lightY;
     IconShellDrawable(Context context,boolean folder){
@@ -54,10 +59,18 @@ final class IconShellDrawable extends Drawable {
             sceneGlint.setColor(0xFFFFDB91);
             sceneGlint.setAlpha(Math.round(alpha*.24f*frame.amount*beam));
             canvas.drawRect(face,sceneGlint);
-        } else if(frame.mode==SceneCatalog.STORM){
-            sceneGlint.setColor(0xFFDCE7FF);
-            sceneGlint.setAlpha(Math.round(alpha*.55f*frame.amount*Math.max(0,frame.pulse-.58f)));
+        } else if(frame.mode==SceneCatalog.STORM && frame.pulse>.581f && getCallback() instanceof android.view.View){
+            sceneLight.lighting.stormReflection((android.view.View)getCallback(),windowPosition,strike);
+            float radius=Math.min(face.width(),face.height())*.5f;
+            stormMatrix.setScale(radius,radius);
+            stormMatrix.postRotate((float)Math.toDegrees(Math.atan2(strike[1],strike[0])));
+            stormMatrix.postTranslate(face.centerX(),face.centerY());
+            stormEdge.setLocalMatrix(stormMatrix);
+            sceneGlint.setShader(stormEdge);
+            sceneGlint.setColor(0xFFFFFFFF);
+            sceneGlint.setAlpha(Math.round(alpha*frame.amount*(frame.pulse-.58f)*1.85f*strike[2]));
             canvas.drawRect(face,sceneGlint);
+            sceneGlint.setShader(null);
         }
         canvas.restoreToCount(save);
     }
