@@ -17,7 +17,7 @@ final class SceneCatalog {
             "A dark cloud rolls overhead with the shelf as distant thunderheads drift left. Tilting reveals their depth. Flashes and forked bolts light the low fog above the ridge.",
             "Fireflies blink over a cypress bayou at dusk. Tilt past the reeds to find a treefrog, or tap near the fireflies to scatter them.",
             "Tilt to steer the glowing sand plumes and catch light on the ripples. Beyond the grass, a bird soars past the buttes as golden hour slowly turns blue.",
-            "Tilt to catch copper, violet and teal in a drifting oil film. Tap open water to send a ripple through the slick and the reflected branches."};
+            "Small oil patches break free, drift with the current and rejoin the slick. Tilt to catch their changing colors. Tap open water to send a ripple through the slick and the reflected branches."};
     static void drawPreview(android.graphics.drawable.Drawable image,android.graphics.Canvas canvas,float left,float top,float width,float height){
         float iw=Math.max(1,image.getIntrinsicWidth()),ih=Math.max(1,image.getIntrinsicHeight()),scale=Math.max(width/iw,height/ih);
         int x=Math.round(left+(width-iw*scale)/2),y=Math.round(top+(height-ih*scale)/2);

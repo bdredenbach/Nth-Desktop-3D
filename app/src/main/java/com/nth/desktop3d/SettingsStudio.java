@@ -471,7 +471,13 @@ final class SettingsStudio extends LinearLayout {
             return;
         }
         String description=NotaGuidance.normalize(words);
-        NotaDeviceHelp.Reply device = NotaDeviceHelp.answer(getContext(), text, newTopic ? null : chat.focus());
+        NotaTurnFocus previousTopic = newTopic ? null : chat.focus();
+        String folderHelp = NotaOfflineHelp.folderHelp(text, previousTopic != null && "folder_help".equals(previousTopic.id));
+        if (folderHelp != null) {
+            focusReply(folderHelp, new NotaTurnFocus("folder_help"));
+            return;
+        }
+        NotaDeviceHelp.Reply device = NotaDeviceHelp.answer(getContext(), text, previousTopic);
         if (device != null && (device.topic != NotaDeviceHelp.AMOUNT || newTopic || !chat.followsCloudReply())) {
             focusReply(device.text, new NotaTurnFocus(device.topic.id()));
             return;

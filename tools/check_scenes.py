@@ -334,7 +334,7 @@ def check_nature(mode, texture_name):
     if mode==11:
         for name,unit in [('sill',4),('beadMap',6),('waterFilm',7)]:u1i(loc(name),unit)
     if mode==13:
-        for name,unit,texture in [('mapleTree',6,'canopy_tree'),('mapleLeaves',7,'maple_leaves')]:
+        for name,unit,texture in [('wildlife',4,'canopy_butterflies'),('fern',5,'canopy_fern'),('mapleTree',6,'canopy_tree'),('mapleLeaves',7,'maple_leaves')]:
             upload_texture(unit,texture)
             u1i(loc(name),unit)
     u1i(loc('wildlife'),4)
@@ -411,6 +411,25 @@ def check_nature(mode, texture_name):
         assert np.abs(two-ring).sum()>2000 and np.array_equal(two[height//2:],ring[height//2:]),'Multiple ripples must coexist'
         assert np.array_equal(still,surface(6,taps=[(.48,.45,3.6)])),'Old touch wave persisted'
 
+        # Count film that is completely surrounded by open water in the launch
+        # area. Anything attached to the main slick reaches the crop boundary.
+        from PIL import ImageDraw
+        upload_image(3,Image.new('RGBA',(2,1),(164,164,164,255)))
+        for w,h,region in ((width,height,(165,82,374,290)),(height,width,(665,365,847,498))):
+            islands=[]
+            for sec in (0,15,22,31):
+                upload_texture(4,'oil_thickness')
+                filmed=np.asarray(render(w,h,sec),dtype=np.int16)
+                upload_image(4,Image.new('RGBA',(1,1),'black'))
+                bare=np.asarray(render(w,h,sec),dtype=np.int16)
+                mask=Image.fromarray((255*(np.abs(filmed-bare).max(2)>14)).astype(np.uint8)).crop(region)
+                ImageDraw.Draw(mask).rectangle((0,0,mask.width-1,mask.height-1),outline=255)
+                ImageDraw.floodfill(mask,(0,0),0)
+                ys,xs=np.where(np.asarray(mask)>0)
+                islands.append((len(xs),xs.mean() if len(xs) else 0))
+            start,free,returning,merged=islands
+            assert start[0]<30 and merged[0]<30,'Oil patch must reconnect to the parent film'
+            assert min(free[0],returning[0])>350 and abs(free[1]-returning[1])>15,'Detached film must drift across open water'
         # Flat photographs and a uniform thickness remove every texture cue to tilt.
         upload_image(3,Image.new('RGBA',(2,1),(174,174,174,255)))
         for value in (0,143):
@@ -505,6 +524,23 @@ def check_nature(mode, texture_name):
         changed=(np.abs(lifted.astype(int)-resting)>12).any(axis=2)
         assert changed.sum()>180,'Tapped canopy leaf did not move in the rendered frame'
         assert not changed[:height//2].any(),'Tapping the nearest leaf displaced another layer'
+        # Use the photographed alpha against the same animated scene to locate the
+        # crown at the floor. Exercise tall gesture, shorter button and landscape viewports.
+        fern=Image.open(root/'app/src/main/res/drawable-nodpi/canopy_fern.webp').convert('RGBA')
+        matte=Image.new('RGBA',fern.size,'white')
+        matte.putalpha(fern.getchannel('A'))
+        for w,h in ((420,944),(420,880),(944,420)):
+            roots,tips=[],[]
+            for tilt in (-1.4,1.4):
+                upload_image(5,matte)
+                planted=np.asarray(render(w,h,3.2,tilt,tilt),dtype=np.int16)
+                upload_image(5,Image.new('RGBA',(1,1),(0,0,0,0)))
+                bare=np.asarray(render(w,h,3.2,tilt,tilt),dtype=np.int16)
+                mask=(planted-bare).max(2)>45
+                roots.append(mask[-1])
+                tips.append(np.where(mask)[0].min())
+            assert roots[0].sum()>12 and np.count_nonzero(roots[0]^roots[1])<5,'Fern base lifted or slid along the floor'
+            assert abs(tips[0]-tips[1])>15,'Fern fronds stopped responding to tilt'
     if mode==14:
         # Pin the mechanism. A change to civil time must still place each hand on its index.
         dial_x=int(width*(.5-.180))

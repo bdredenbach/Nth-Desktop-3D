@@ -66,3 +66,8 @@ A04	For every app	notification volume.*Do Not Disturb	-
 A05	My notifications stopped	@NOTIFICATIONS	-
 A05	Only for one app	@NOTIFICATION_APP	-
 A05	What Android version am I on?	DEVICE_VERSION	-
+D20	How can I create a new folder on the home screen?	Home screen.*New folder.*Create	-
+D20	[reopen]How do I add apps to it?	Add to folder	-
+D21	How do I change my Android navigation on my Pixel 10?	System.*Navigation mode.*3-button	-
+D21	[reopen]What about on Samsung?	Display.*Navigation bar.*Swipe gestures	-
+D21	What about on Motorola?	search.*System navigation	-

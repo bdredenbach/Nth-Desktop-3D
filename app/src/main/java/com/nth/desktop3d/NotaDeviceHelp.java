@@ -20,6 +20,7 @@ enum NotaDeviceHelp {
     PERMISSION(Settings.ACTION_APPLICATION_SETTINGS),
     BLUETOOTH(Settings.ACTION_BLUETOOTH_SETTINGS),
     DISPLAY(Settings.ACTION_DISPLAY_SETTINGS),
+    NAVIGATION(Settings.ACTION_SETTINGS),
     PHONE(Settings.ACTION_DEVICE_INFO_SETTINGS);
 
     private final String settingsAction;
@@ -42,6 +43,10 @@ enum NotaDeviceHelp {
     static Reply answer(Context context, String request, NotaTurnFocus focus) {
         String q = LiveQuestionPolicy.words(request).replaceFirst("^(?:please |can you tell me |could you tell me )", "");
         NotaDeviceHelp previous = focus == null ? null : fromFocus(focus.id);
+        if (q.matches("open (?:the |my )?(?:android |system )?navigation(?: mode| bar)? settings"))
+            return NAVIGATION.open(context);
+        if (NotaNavigation.matches(q) || (previous == NAVIGATION && NotaNavigation.followUp(q)))
+            return NAVIGATION.say(NotaNavigation.directions(q, Build.MANUFACTURER, Build.MODEL));
         switch (q) {
             case "open display settings": return DISPLAY.open(context);
             case "open storage settings": return STORAGE.open(context);
@@ -114,7 +119,8 @@ enum NotaDeviceHelp {
     private Reply open(Context context) {
         try {
             context.startActivity(new Intent(settingsAction));
-            return say("Opened Android Settings.");
+            return say(this == NAVIGATION ? "Opened Android Settings. " +
+                    NotaNavigation.directions("", Build.MANUFACTURER, Build.MODEL) : "Opened Android Settings.");
         } catch (ActivityNotFoundException | SecurityException unavailable) {
             return say("This device couldn’t open that Settings screen directly. Open Android Settings and use its search.");
         }

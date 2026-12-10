@@ -172,6 +172,24 @@ uniform sampler2D mapleTree, mapleLeaves, fern;
 uniform vec4 leafPose[4];
 uniform vec2 leafSurface[4];
 
+// The visible stems meet at the bottom of the photographed fern. Define both
+// directions of the same transform so a resting butterfly follows its frond.
+const vec2 fernRoot=vec2(.60,.018), fernSize=vec2(.69,.52), forestFloor=vec2(.77,0);
+float fernBend(float y){
+    return max(0.0,y-fernRoot.y)*(.054*tilt.x+.009*sin(t*.65+y*3.0));
+}
+vec2 fernScreen(vec2 frond){
+    vec2 offset=(frond-fernRoot)*fernSize;
+    offset.x+=fernBend(frond.y);
+    offset.y*=1.0+.093*tilt.y;
+    return forestFloor+offset/extent();
+}
+vec2 fernTexture(vec2 uv){
+    vec2 offset=(uv-forestFloor)*extent();
+    float y=fernRoot.y+offset.y/(fernSize.y*(1.0+.093*tilt.y));
+    return vec2(fernRoot.x+(offset.x-fernBend(y))/fernSize.x,y);
+}
+
 vec3 environment(vec2 uv,vec2 p){
     vec2 screenCrop=resolution/max(resolution.x,resolution.y);
     // Keep the photographed solar disk inside the clearing in both orientations.
@@ -219,8 +237,7 @@ vec3 environment(vec2 uv,vec2 p){
             vec2 frond=vec2(.29,.82);
             if(choice==4.0)frond=vec2(.67,.91);
             if(choice==5.0)frond=vec2(.24,.52);
-            frond.x-=.012*sin(t*.65+frond.y*3.0)*frond.y;
-            perch=vec2(.70,.13)+((frond-.5)*vec2(.69,.52)+tilt*.075)/extent();
+            perch=fernScreen(frond);
         }
         // Cancel the flight renderer's own parallax while attached to the perch.
         perch-=tilt*.05/extent();
@@ -246,9 +263,7 @@ vec3 environment(vec2 uv,vec2 p){
         if(i==2){
             col=mix(col,tree.rgb,tree.a);
             foregroundAlpha=tree.a;
-            vec2 fernUV=(uv-vec2(.70,.13))*extent()/vec2(.69,.52)+.5;
-            fernUV-=tilt*.075/vec2(.69,.52);
-            fernUV.x+=.012*sin(t*.65+fernUV.y*3.0)*clamp(fernUV.y,0.0,1.0);
+            vec2 fernUV=fernTexture(uv);
             if(min(fernUV.x,fernUV.y)>0.0 && max(fernUV.x,fernUV.y)<1.0){
                 vec4 frond=texture2D(fern,vec2(fernUV.x,1.0-fernUV.y));
                 col=mix(col,frond.rgb*(.91+.09*shafts),frond.a);

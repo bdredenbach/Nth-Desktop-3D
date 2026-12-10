@@ -47,6 +47,63 @@ vec2 oilFlow(vec2 q){
     return q;
 }
 
+float filmAt(vec2 q){return texture2D(oilThickness,vec2(q.x,1.0-q.y)).r;}
+
+// Transport a small cap of the existing film. The cutout, the travelling cap,
+// and the thinning thread all live in the moving material's coordinates.
+float driftingFilm(vec2 q){
+    float base=filmAt(q);
+    float cycle=floor(t/52.0);
+    float age=mod(t,52.0)-3.0-8.0*hash(vec2(cycle,cycle));
+    float duration=24.0+4.0*hash(vec2(cycle,7.2));
+    if(age<=0.0 || age>=duration)return base;
+    float phase=age/duration;
+    // Source positions and outward normals measured on three edges of the film.
+    float site=mod(cycle,3.0);
+    vec2 lip=vec2(.526,.751),outward=normalize(vec2(-.45,1.0));
+    if(site==1.0){lip=vec2(.492,.233);outward=normalize(vec2(.04,-1.0));}
+    if(site==2.0){lip=vec2(.405,.214);outward=normalize(vec2(.19,-1.0));}
+    if(resolution.x>resolution.y){
+        if(site==0.0){lip=vec2(.720,.414);outward=normalize(vec2(.53,-1.0));}
+        if(site==1.0){lip=vec2(.300,.604);outward=normalize(vec2(-.30,1.0));}
+        if(site==2.0){lip=vec2(.780,.439);outward=normalize(vec2(.32,-1.0));}
+    }
+    vec2 tangent=vec2(-outward.y,outward.x);
+    vec2 source=lip-outward*.006;
+    vec2 delta=q-source;
+    if(dot(delta,delta)>.15*.15)return base;
+    float excursion=sin(PI*phase);
+    vec2 travel=outward*(.095*excursion*excursion)+tangent*(.062*excursion*sin(TAU*phase));
+    float gap=length(travel);
+    float free=smoothstep(.025,.075,gap);
+    vec2 radii=vec2(.026+.003*site,.016);
+    vec2 local=vec2(dot(delta,tangent),dot(delta,outward))/radii;
+    local.x+=.14*sin(local.y*2.8);
+    float cut=1.0-smoothstep(.68,1.0,length(local));
+    vec2 moved=delta-travel;
+    float spin=.72*sin(TAU*phase)*excursion;
+    vec2 coords=rot(spin)*vec2(dot(moved,tangent),dot(moved,outward));
+    vec2 donor=source+tangent*coords.x+outward*(coords.y-.014*free);
+    vec2 lens=coords/(radii*mix(vec2(1),vec2(.80,.76),free));
+    lens.x+=.14*sin(lens.y*2.8);
+    float piece=1.0-smoothstep(.68,1.0,length(lens));
+    // Surface tension rounds the freed edge as adjacent oil flows into the notch.
+    float feeding=free*exp(-dot(delta,delta)*620.0);
+    float remaining=filmAt(q+outward*.006*feeding)*(1.0-cut*(1.0-.74*free));
+    float material=remaining+piece*filmAt(donor);
+    // A liquid neck narrows to a thread and pinches off. On approach it wets
+    // the original edge again before the two thickness fields settle together.
+    float neck=(1.0-smoothstep(.031,.056,gap))*smoothstep(.001,.014,gap);
+    if(neck>0.0){
+        vec2 root=source-.014*outward;
+        float d=segment(q,root,source+travel);
+        float width=mix(.0016,.007,neck);
+        float thread=(1.0-smoothstep(.30*width,width,d))*neck;
+        material=max(material,thread*filmAt(root));
+    }
+    return clamp(material,0.0,1.0);
+}
+
 vec3 interference(float thickness,float incidence){
     float cosOil=sqrt(1.0-(1.0-incidence*incidence)/(1.46*1.46));
     float path=TAU*2.0*1.46*thickness*cosOil;
@@ -67,7 +124,7 @@ vec3 environment(vec2 uv,vec2 p){
     vec2 longWave=swellSlope(plane);
     vec2 ring=touchSlope(uv);
     vec2 flow=oilFlow(plane)+(longWave+ring)*.016;
-    float material=texture2D(oilThickness,vec2(flow.x,1.0-flow.y)).r;
+    float material=driftingFilm(flow);
     float cover=smoothstep(.009,.062,material);
     vec2 slope=longWave+shortSlope(plane)*mix(1.0,.22,cover)+ring;
     vec3 n=normalize(vec3(-slope,1.0));

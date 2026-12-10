@@ -19,6 +19,12 @@ final class NotaOfflineHelp {
 
     // Match a whole request after removing conversational framing. A mention inside a
     // poem, a review, or an unrelated troubleshooting question is not a how-to request.
+    private static final String HOME = "(?:(?:in|within|on|to|using|with) (?:my |the |this )?(?:(?:nth )?(?:3d desktop|desktop 3d)(?: launcher)?|nth desktop|launcher|desktop|home ?screen|current page))";
+    private static final Guide CREATE_FOLDER = new Guide("(?:(?:add|make|create|start|set up) (?:a |an |my )?(?:new |empty |app |desktop )*folders?(?: for (?:my )?apps)?|(?:group|organize|put) (?:my |some )?apps (?:together )?into (?:a |a new )?folder)(?: "+HOME+"){0,2}",
+            "Touch and hold an empty spot on your desktop. In Manage desktops, tap Settings → Home screen → New folder. Enter a name and tap Create. To fill it, hold an app in the app drawer, choose Add to folder, and select the folder you named.");
+    private static final Guide FILL_FOLDER = new Guide("(?:put|add|move) (?:an? |my |some )?(?:app|apps|shortcut|shortcuts) (?:to|in|into) (?:a |an |my |the |an existing )?folder(?: "+HOME+")?",
+            "In the app drawer, touch and hold the app, tap Add to folder, and choose the folder. Repeat for another app. To select several, use the drawer’s three-dot menu → Select apps.");
+
     private static final Guide[] GUIDES = {
         new Guide("(?:take|get|capture) (?:a |an )?(?:long|scrolling|full page) screenshot",
             "Press Power and Volume Down together. On screens that support scrolling, tap Capture more in the preview and drag the crop handles to include the part you want."),
@@ -100,6 +106,20 @@ final class NotaOfflineHelp {
             "A rainbow appears when sunlight bends as it enters raindrops, reflects inside them and bends again as it leaves. Different colors bend by different amounts, so drops at different angles send different colors toward your eyes.")
     };
 
+    private static String howToSubject(String q) {
+        return q.replaceFirst("^(?:how (?:do|can|would|should) (?:i|you|we) |i want to |i d like to |how to |show me how to |tell me how to |what (?:happens|would happen) if i |what if i |where (?:do|can) i |can i |can you |could you |please |help me (?:to )?)+", "")
+            .replaceFirst(" (?:on|with) (?:my |a |an |this )?(?:pixel(?: [0-9]+(?: pro)?)?(?: phone)?|android(?: phone)?)$", "");
+    }
+
+    static String folderHelp(String text, boolean discussingFolder) {
+        String subject=howToSubject(LiveQuestionPolicy.words(text));
+        if (CREATE_FOLDER.subject.matcher(subject).matches()) return CREATE_FOLDER.answer;
+        if (FILL_FOLDER.subject.matcher(subject).matches()) return FILL_FOLDER.answer;
+        if (discussingFolder && subject.matches("(?:add|put|move) (?:my |some |an? )?(?:apps?|shortcuts?)(?: (?:to|in|into) (?:it|that|there|this one|that folder))?"))
+            return FILL_FOLDER.answer;
+        return null;
+    }
+
     static String answer(String text, SettingsModel model, Context context) {
         String calculation = NotaOfflineTasks.calculate(text);
         if (calculation != null) return calculation;
@@ -108,8 +128,7 @@ final class NotaOfflineHelp {
             return "Your device time is " + android.text.format.DateFormat.getTimeFormat(context).format(new Date()) + ".";
         if (q.matches("(?:what(?: s| is) (?:today s|the current|the) date|what date is it)(?: today)?"))
             return java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(new Date());
-        String subject = q.replaceFirst("^(?:how (?:do|can|would|should) i |how to |show me how to |tell me how to |what (?:happens|would happen) if i |what if i |where (?:do|can) i |can i |can you |could you |please |help me (?:to )?)+", "")
-            .replaceFirst(" (?:on|with) (?:my |a |an |this )?(?:pixel(?: [0-9]+(?: pro)?)?(?: phone)?|android(?: phone)?)$", "");
+        String subject = howToSubject(q);
         for (Guide guide : GUIDES) if (guide.subject.matcher(subject).matches()) return guide.answer;
         if (q.matches("(?:help|help me|settings|change settings|change something|what can you do(?: offline| on this device)?|i need help)"))
             return "I can explain Android and launcher settings, look up values on this device, calculate, shorten text, or help plan a day. Try “How do I back up my layout?”, “What is 15% of 80?” or “turn off tilt”.";
