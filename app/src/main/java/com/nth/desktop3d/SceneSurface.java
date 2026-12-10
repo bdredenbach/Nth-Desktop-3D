@@ -165,6 +165,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         float y = SceneMath.clamp(SceneMath.clamp(tiltY,-1,1)*gain,-1.5f,1.5f);
         float t=(SystemClock.uptimeMillis()-start)/1000f;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        if ((textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.DUNES)
+                && selectedMode != SceneCatalog.CANOPY && selectedMode != SceneCatalog.DUNES) {
+            uploadTexture(5,R.drawable.focus_city);
+        }
         if (selectedMode >= SceneCatalog.RAIN) {
             int index = selectedMode - SceneCatalog.RAIN;
             boolean entering = textureBank != selectedMode;
@@ -182,6 +186,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                 }
                 else if (selectedMode == SceneCatalog.DUNES) {
                     uploadTexture(4,R.drawable.dune_crests);
+                    uploadTexture(5,R.drawable.dune_grass);
                     uploadTexture(6,R.drawable.dune_distance);
                     uploadTexture(7,R.drawable.dune_beetle);
                 }

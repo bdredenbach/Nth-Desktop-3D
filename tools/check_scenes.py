@@ -305,7 +305,7 @@ def check_nature(mode, texture_name):
     u1i(loc('backdrop'),3)
     upload_texture(4,'rain_sill' if mode==11 else 'nature_life')
     if mode==17:
-        for unit,name,filename in [(4,'duneCrests','dune_crests'),(6,'farDesert','dune_distance'),(7,'darkling','dune_beetle')]:
+        for unit,name,filename in [(4,'duneCrests','dune_crests'),(5,'dryGrass','dune_grass'),(6,'farDesert','dune_distance'),(7,'darkling','dune_beetle')]:
             upload_texture(unit,filename)
             u1i(loc(name),unit)
     if mode==16:
@@ -339,12 +339,13 @@ def check_nature(mode, texture_name):
     enable(position)
     vertex(position,2,0x1406,0,0,C.cast(quad,P))
     u2(loc('touchPoint'),.5,.39)
-    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0),route=None):
+    def render(w,h,seconds,x=0,y=0,age=100,tapped=False,local_time=36635,storm=(0,0,0,0),route=None,dusk=None):
         viewport(0,0,w,h)
         u2(loc('resolution'),w,h)
         u2(loc('tilt'),x,y)
         u1(loc('t'),seconds)
         u1(loc('touchAge'),age)
+        if mode==17:u1(loc('duneDusk'),.5-.5*np.cos(seconds*2*np.pi/600) if dusk is None else dusk)
         if mode==14:u1(loc('dialTime'),local_time)
         if mode==15:
             if route is None:
@@ -388,6 +389,24 @@ def check_nature(mode, texture_name):
             far,middle,near=shifts
             assert near<middle-6 and middle<far-6 and -6<far<=0,'Dune layers lost their depth'
 
+        # Measure the near grass independently of the much slower terrain behind it.
+        tips=[]
+        for angle in (-.55,.55):
+            with_grass=np.asarray(render(width,height,4,angle),dtype=np.int16)
+            upload_image(5,Image.new('RGBA',(1,1),(0,0,0,0)))
+            bare=np.asarray(render(width,height,4,angle),dtype=np.int16)
+            ys,xs=np.where(np.abs(with_grass-bare).max(axis=2)>10)
+            assert len(xs)>500 and ys.min()>.73*height,'Grass must frame the lower edge'
+            tips.append(xs.min())
+            upload_texture(5,'dune_grass')
+        assert tips[0]-tips[1]>90,'Near grass must move faster than the sand'
+
+        gold=np.asarray(render(width,height,0),dtype=np.int16)
+        blue=np.asarray(render(width,height,300),dtype=np.int16)
+        sand_gold=gold[710:900,40:240].mean(axis=(0,1))
+        sand_blue=blue[710:900,40:240].mean(axis=(0,1))
+        assert sand_gold[0]>2*sand_gold[2] and sand_blue[2]>sand_blue[0],'Five minutes must carry sand into blue hour'
+
         crossing=np.asarray(render(width,height,15),dtype=np.int16)
         upload_image(7,Image.new('RGBA',(1,1),(0,0,0,0)))
         without_beetle=np.asarray(render(width,height,15),dtype=np.int16)
@@ -396,13 +415,29 @@ def check_nature(mode, texture_name):
 
         # A plain sand surface exposes the foot depressions and isolates the crest spray.
         upload_image(3,Image.new('RGBA',(1,1),(180,120,70,255)))
-        footsteps=np.asarray(render(width,height,15))[590:840,215:235,0]
-        filled_in=np.asarray(render(width,height,55))[590:840,215:235,0]
-        assert ((footsteps<172)&(filled_in>=178)).sum()>6,'Tracks must fade after the beetle passes'
+        footsteps=np.asarray(render(width,height,15,dusk=0),dtype=np.int16)[590:840,215:235,0]
+        filled_in=np.asarray(render(width,height,55,dusk=0),dtype=np.int16)[590:840,215:235,0]
+        assert (filled_in-footsteps>8).sum()>6,'Tracks must fade after the beetle passes'
+        upload_image(6,Image.new('RGBA',(1,1),(42,54,66,255)))
+        for angle in (-.9,.9):
+            frame=np.asarray(render(width,height,7,angle,dusk=0),dtype=np.int16)
+            crest=round(width/2+(.505-.518-angle*.020)*height/.9)
+            sunlit=frame[240:345,:,0]-frame[240:345,:,2]>10
+            left=sunlit[:,crest-145:crest-25].sum()
+            right=sunlit[:,crest+25:crest+145].sum()
+            upwind,downwind=(right,left) if angle<0 else (left,right)
+            assert downwind>4*max(1,upwind) and downwind>600,'Summit plume must follow the wind'
+        left=np.asarray(render(width,height,7,-.65,dusk=0))
+        right=np.asarray(render(width,height,7,.65,dusk=0))
+        assert np.median(right[755:815,80:230,0])>np.median(left[755:815,80:230,0])+3,'Ripple highlights ignore view angle'
         early=np.asarray(render(width,height,0),dtype=np.int16)
-        later=np.asarray(render(width,height,4),dtype=np.int16)
-        changed=np.abs(early-later).max(axis=2)>6
-        assert changed[300:470].sum()>500 and not changed[:180].any(),'Wind must lift sand along the crest'
+        later=np.asarray(render(width,height,18,dusk=0),dtype=np.int16)
+        changed=np.abs(early-later).max(axis=2)>4
+        assert changed[:150].mean()>.07 and changed[325:455].mean()>.05,'Cirrus and crest spray must move at rest'
+        upload_image(6,Image.new('RGBA',(1,1),'white'))
+        bird=np.asarray(render(width,height,25,dusk=0))[:155,:,0]<185
+        empty_sky=np.asarray(render(width,height,72,dusk=0))[:155,:,0]<185
+        assert 8<bird.sum()<180 and not empty_sky.any(),'The solitary bird must glide through and leave the sky'
     if mode==11:
         data=rain_sample(width,height,3.2,0,0)
         with_film=np.asarray(render(width,height,3.2))

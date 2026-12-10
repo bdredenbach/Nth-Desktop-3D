@@ -7,7 +7,7 @@ import java.nio.FloatBuffer;
 final class NatureProgram {
     private final int program, position, resolution, tilt, clock, touchAge, touchPoint, drops, leafPose, leafSurface;
 
-    private final int dialTime, stormEvent, stormRoute;
+    private final int duneDusk, dialTime, stormEvent, stormRoute;
     private final float[] endpoints=new float[4];
     private long lastWallSecond = -1;
     private int secondsOnDial;
@@ -18,6 +18,7 @@ final class NatureProgram {
         resolution = uniform("resolution");
         tilt = uniform("tilt");
         clock = uniform("t");
+        duneDusk = uniform("duneDusk");
         dialTime = uniform("dialTime");
         stormEvent = uniform("stormEvent");
         stormRoute = uniform("stormRoute");
@@ -31,6 +32,7 @@ final class NatureProgram {
         GLES20.glUniform1i(uniform("wildlife"), 4);
         if (mode == SceneCatalog.DUNES) {
             GLES20.glUniform1i(uniform("duneCrests"), 4);
+            GLES20.glUniform1i(uniform("dryGrass"), 5);
             GLES20.glUniform1i(uniform("farDesert"), 6);
             GLES20.glUniform1i(uniform("darkling"), 7);
         }
@@ -69,6 +71,11 @@ final class NatureProgram {
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(resolution, w, h);
         GLES20.glUniform2f(tilt, x, y);
+        if (duneDusk >= 0) {
+            // Five minutes from golden hour to blue hour. Reduced motion holds the opening light.
+            double phase = (seconds % 600.0) * (2.0 * Math.PI / 600.0);
+            GLES20.glUniform1f(duneDusk, (float) (.5 - .5 * Math.cos(phase)));
+        }
         if (stormEvent >= 0) {
             int key = StormFlash.key(seconds);
             float flashAge = StormFlash.age(seconds, key);
