@@ -23,7 +23,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final RainTextures rainTextures = new RainTextures();
     private final GlassRain rain = new GlassRain();
     private final CanopyLeaves leaves = new CanopyLeaves();
-    private float lastNatureTime;
+    private float lastNatureTime, spatialTime, lastSpatialFrame;
     private DewWebRenderer dew;
     private int dewTouchIndex, oilFirstTouch;
     private final float[] oilTaps = new float[12];
@@ -45,12 +45,13 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final int[] sceneUniforms=new int[8];
     // GLES2 guarantees eight fragment samplers. Swap four unused materials on the GL
     // thread instead of requiring twelve samplers or retaining all decoded bitmaps.
+    private static final int SPATIAL_BANK=2;
     private int textureBank=-1;
     private static final int[] BANK_SLOTS={3,4,6,7};
     private static final int[][] BANK_IMAGES={
         {R.drawable.jellyfish,R.drawable.glass_sky,R.drawable.ice_material,R.drawable.lava_material},
         {R.drawable.optical_frame,R.drawable.alpine_foreground,R.drawable.celestial_material,R.drawable.celestial_sky},
-        {R.drawable.spatial_foreground,R.drawable.spatial_environment,R.drawable.ice_material,R.drawable.lava_material}
+        {R.drawable.spatial_foreground,R.drawable.spatial_environment,R.drawable.spatial_trail,R.drawable.spatial_wildlife}
     };
     public SceneSurface(Context context) {
         super(context);
@@ -78,7 +79,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             int read;
             while ((read = in.read(bytes)) != -1) out.write(bytes, 0, read);
             String source=new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-            for (String file : new String[]{"drizzle.glsl", "bayou.glsl", "dunes.glsl", "oil.glsl"}) {
+            for (String file : new String[]{"spatial.glsl", "drizzle.glsl", "bayou.glsl", "dunes.glsl", "oil.glsl"}) {
                 String include = "#include \"" + file + "\"";
                 if (source.contains(include)) source = source.replace(include,readShader(context,file));
             }
@@ -152,7 +153,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         try{GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,image,0);}finally{image.recycle();}
     }
     private void selectTextureBank(int mode) {
-        int bank=mode==0?2:mode==2||mode==5||mode==7||mode==10?1:0;
+        int bank=mode==0?SPATIAL_BANK:mode==2||mode==5||mode==7||mode==10?1:0;
         if(textureBank==bank)return;
         for(int i=0;i<BANK_SLOTS.length;i++)uploadTexture(BANK_SLOTS[i],BANK_IMAGES[bank][i]);
         textureBank=bank;
@@ -166,8 +167,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
         float y = SceneMath.clamp(SceneMath.clamp(tiltY,-1,1)*gain,-1.5f,1.5f);
         float t=(SystemClock.uptimeMillis()-start)/1000f;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-        if ((textureBank == SceneCatalog.CANOPY || textureBank == SceneCatalog.DUNES)
-                && selectedMode != SceneCatalog.CANOPY && selectedMode != SceneCatalog.DUNES) {
+        boolean usedMaterialSlot = textureBank==SPATIAL_BANK || textureBank==SceneCatalog.CANOPY
+                || textureBank==SceneCatalog.DUNES;
+        if (usedMaterialSlot && selectedMode!=0 && selectedMode!=SceneCatalog.CANOPY
+                && selectedMode!=SceneCatalog.DUNES) {
             uploadTexture(5,R.drawable.focus_city);
         }
         if (selectedMode >= SceneCatalog.RAIN) {
@@ -262,11 +265,19 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             if(selectedMode==SceneCatalog.DEW_WEB)dew.draw(x,y);
             return;
         }
+        if (selectedMode == 0) {
+            if (textureBank != SPATIAL_BANK) {
+                uploadTexture(5,R.drawable.spatial_relief);
+            } else if (ambient) {
+                spatialTime += Math.min(.10f,t-lastSpatialFrame);
+            }
+            lastSpatialFrame=t;
+        }
         selectTextureBank(selectedMode);
         GLES20.glUseProgram(program);quad.position(0);GLES20.glEnableVertexAttribArray(aPosition);GLES20.glVertexAttribPointer(aPosition,2,GLES20.GL_FLOAT,false,0,quad);
         for(int i=0;i<8;i++){GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[i]);GLES20.glUniform1i(sceneUniforms[i],i);}
         GLES20.glUniform2f(uResolution,width,height);GLES20.glUniform2f(uTilt,x,y);
-        GLES20.glUniform1f(uTime,t);GLES20.glUniform1f(uMotion,ambient?1:0);GLES20.glUniform1f(uMode,selectedMode);GLES20.glUniform1f(uCount,count);
+        GLES20.glUniform1f(uTime,selectedMode==0?spatialTime:t);GLES20.glUniform1f(uMotion,ambient?1:0);GLES20.glUniform1f(uMode,selectedMode);GLES20.glUniform1f(uCount,count);
         GLES20.glUniform1f(uSpeed,speed);GLES20.glUniform1f(uRipple,ripple?1:0);GLES20.glUniform1f(uShadow,shadows&&crystalShadows?1:0);
         GLES20.glUniform1f(uWaterLight,waterLight);
         synchronized(touchData){GLES20.glUniform3fv(uTouches,4,touchData,0);}

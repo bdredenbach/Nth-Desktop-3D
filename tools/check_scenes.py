@@ -65,8 +65,16 @@ def shader(kind, text):
     if not ok.value:
         msg=C.create_string_buffer(10000);shader_log(q,10000,None,msg);raise AssertionError(msg.value.decode())
     return q
+def read_scene_shader(name):
+    assets=root/'app/src/main/assets'
+    source=(assets/name).read_text()
+    for filename in ('spatial.glsl','drizzle.glsl','bayou.glsl','dunes.glsl','oil.glsl'):
+        include=f'#include "{filename}"'
+        if include in source:source=source.replace(include,(assets/filename).read_text())
+    return source
+
 vs='attribute vec2 position;void main(){gl_Position=vec4(position,0,1);}'
-p=create_program();attach(p,shader(0x8B31,vs));attach(p,shader(0x8B30,(root/'app/src/main/assets/scene.frag').read_text()));link(p)
+p=create_program();attach(p,shader(0x8B31,vs));attach(p,shader(0x8B30,read_scene_shader('scene.frag')));link(p)
 ok=I();get_program(p,0x8B82,C.byref(ok));assert ok.value,'Program link failed'
 use(p)
 gen_textures=gl('glGenTextures',None,I,C.POINTER(U));active_texture=gl('glActiveTexture',None,U)
@@ -89,8 +97,10 @@ def set_mode(chosen):
     global shared_bank
     bank=2 if chosen==0 else int(chosen in (2,5,7,10))
     if bank!=shared_bank:
-        names=('spatial_foreground','spatial_environment','ice_material','lava_material') if bank==2 else ('optical_frame','alpine_foreground','celestial_material','celestial_sky') if bank==1 else ('jellyfish','glass_sky','ice_material','lava_material')
+        names=('spatial_foreground','spatial_environment','spatial_trail','spatial_wildlife') if bank==2 else ('optical_frame','alpine_foreground','celestial_material','celestial_sky') if bank==1 else ('jellyfish','glass_sky','ice_material','lava_material')
         for unit,name in zip((3,4,6,7),names):upload_texture(unit,name)
+        if bank==2:upload_texture(5,'spatial_relief')
+        elif shared_bank==2:upload_texture(5,'focus_city')
         shared_bank=bank
     u1(uniform(p,b'mode'),chosen)
 quad=(F*8)(-1,-1,1,-1,-1,1,1,1);a=attribute(p,b'position');enable(a);vertex(a,2,0x1406,0,0,C.cast(quad,P));viewport(0,0,width,height)
@@ -126,6 +136,41 @@ u1(uniform(p,b'fishCount'),5);u1(uniform(p,b'fishSpeed'),.3);slow=aquatic_frame(
 u1(uniform(p,b'fishSpeed'),.6)
 # Isolate new light from animal movement: compare lit/unlit differences at equal times.
 import numpy as np
+def check_lakeshore():
+    set_mode(0)
+    u1(uniform(p,b'motion'),1)
+    u2(uniform(p,b'tilt'),0,0)
+    def capture(t):
+        u1(uniform(p,b'clockTime'),t)
+        return np.frombuffer(aquatic_frame(),dtype=np.uint8).reshape(height,width,4)[::-1,:,:3].astype(int)
+    visits=((9,19),(90,98),(163,169))
+    samples=[t for pair in visits for t in pair]+[45]
+    seen={t:capture(t) for t in samples}
+    upload_image(7,Image.new('RGBA',(4,3)))
+    for near,far in visits:
+        bounds=[]
+        for t in (near,far):
+            diff=np.max(np.abs(seen[t]-capture(t)),axis=2)>6
+            ys,xs=np.where(diff)
+            assert len(xs)>20 and xs.max()<width*.5,'Wildlife missing from left trail'
+            bounds.append((xs.mean(),ys.mean(),len(xs)))
+        assert bounds[1][0]>bounds[0][0] and bounds[1][1]<bounds[0][1]-90 and bounds[1][2]<bounds[0][2]/2,'Visitor does not recede along the path'
+    assert np.array_equal(seen[45],capture(45)),'Wildlife visible between visits'
+    upload_texture(7,'spatial_wildlife')
+    # Remove only the reflection normals, preserving the same waves, bank and camera.
+    material=np.array(Image.open(root/'app/src/main/res/drawable-nodpi/spatial_relief.webp').convert('RGBA'))
+    material[:,:,1:3]=0
+    matte=Image.fromarray(material)
+    for tilt in (-.7,.7):
+        u2(uniform(p,b'tilt'),tilt,0)
+        original=capture(15.9)
+        upload_image(5,matte)
+        sheen=np.max(np.abs(original-capture(15.9)),axis=2)
+        assert np.count_nonzero(sheen[height*4//5:]>4)>100,'Wet pebble reflections missing'
+        assert not np.any(sheen[:height//2]),'Pebble relief lights the sky'
+        upload_texture(5,'spatial_relief')
+    u2(uniform(p,b'tilt'),0,0)
+check_lakeshore()
 for checked in (3,6):
     set_mode(checked);u1(uniform(p,b'fishCount'),0);u2(uniform(p,b'tilt'),0,0)
     def light_frame(time,moving,strength):
@@ -239,14 +284,6 @@ def upload_canopy(sample,program):
     gl('glUniform2fv',None,I,I,C.POINTER(F))(uniform(program,b'leafSurface[0]'),4,(F*8)(*values[16:]))
 
 # Draw the same silk mesh, bead centers and spider pose used on the phone.
-def read_scene_shader(name):
-    assets=root/'app/src/main/assets'
-    source=(assets/name).read_text()
-    for filename in ('drizzle.glsl','bayou.glsl','dunes.glsl','oil.glsl'):
-        include=f'#include "{filename}"'
-        if include in source:source=source.replace(include,(assets/filename).read_text())
-    return source
-
 def make_dew_program():
     overlay=create_program()
     for kind,filename in [(0x8B31,'dew.vert'),(0x8B30,'dew.frag')]:

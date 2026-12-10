@@ -87,7 +87,7 @@ Hold empty space or pinch empty space to manage desktop miniatures, reorder scre
 
 | Scene | Behavior |
 | --- | --- |
-| Spatial Desktop | Layered mountain scenery, a lit 3D crystal, raised shortcut planes |
+| Spatial Desktop | Dusk mountain lake, lapping waves, wet pebbles and wildlife on a left-bank trail |
 | Gravity Playground | Bounded shortcut physics, tilt gravity, dragging/throwing, pinning |
 | Holographic Depth | A shaded planet and star layers with different parallax depths |
 | Living Pond | Photographic garden pond, detailed swimming koi, depth shadows and touch ripples |
