@@ -162,8 +162,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             boolean entering = textureBank != selectedMode;
             if (entering) {
                 if (selectedMode == SceneCatalog.RAIN) uploadTexture(4,R.drawable.rain_sill);
-                else if (textureBank <= SceneCatalog.RAIN) uploadTexture(4,R.drawable.nature_life);
+                else if (selectedMode != SceneCatalog.CANOPY && (textureBank <= SceneCatalog.RAIN || textureBank == SceneCatalog.CANOPY)) uploadTexture(4,R.drawable.nature_life);
                 if (selectedMode==SceneCatalog.CANOPY) {
+                    uploadTexture(4,R.drawable.canopy_butterflies);
+                    uploadTexture(5,R.drawable.canopy_fern);
                     uploadTexture(6,R.drawable.canopy_tree);
                     uploadTexture(7,R.drawable.maple_leaves);
                 }
