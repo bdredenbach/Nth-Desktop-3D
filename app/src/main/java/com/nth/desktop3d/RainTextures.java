@@ -28,9 +28,10 @@ final class RainTextures {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
         upload.clear(); upload.put(data); upload.flip();
-        if (allocate)
+        if (allocate) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,format,w,h,0,format,GLES20.GL_UNSIGNED_BYTE,upload);
-        else
+        } else
             GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,w,h,format,GLES20.GL_UNSIGNED_BYTE,upload);
     }
 }

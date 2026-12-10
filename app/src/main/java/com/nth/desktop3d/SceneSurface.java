@@ -147,10 +147,19 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     }
     private void uploadTexture(int unit,int resource) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[unit]);
-        BitmapFactory.Options options=new BitmapFactory.Options();options.inScaled=false;options.inPremultiplied=false;options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        boolean mipmap=resource==R.drawable.spatial_trail || resource==R.drawable.spatial_wildlife;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        options.inPremultiplied=mipmap;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
         Bitmap image=BitmapFactory.decodeResource(getResources(),resource,options);
         if(image==null)throw new IllegalStateException("Missing scene texture");
-        try{GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,image,0);}finally{image.recycle();}
+        try {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,image,0);
+            if(mipmap) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,
+                    mipmap?GLES20.GL_LINEAR_MIPMAP_LINEAR:GLES20.GL_LINEAR);
+        } finally {image.recycle();}
     }
     private void selectTextureBank(int mode) {
         int bank=mode==0?SPATIAL_BANK:mode==2||mode==5||mode==7||mode==10?1:0;

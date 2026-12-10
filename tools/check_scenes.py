@@ -83,7 +83,12 @@ texture_image=gl('glTexImage2D',None,U,I,I,I,I,I,U,U,P);u1i=gl('glUniform1i',Non
 textures=(U*8)();gen_textures(8,textures)
 def upload_texture(unit,filename):
     image=Image.open(root/f'app/src/main/res/drawable-nodpi/{filename}.webp').convert('RGBA')
+    mipmap=filename in ('spatial_trail','spatial_wildlife')
+    if mipmap:image=Image.frombytes('RGBA',image.size,image.convert('RGBa').tobytes())
     upload_image(unit,image)
+    if mipmap:
+        gl('glGenerateMipmap',None,U)(0x0DE1)
+        texture_parameter(0x0DE1,0x2801,0x2703)
 def upload_image(unit,image):
     active_texture(0x84C0+unit);bind_texture(0x0DE1,textures[unit])
     for key,value in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:texture_parameter(0x0DE1,key,value)
@@ -170,6 +175,37 @@ def check_lakeshore():
         assert not np.any(sheen[:height//2]),'Pebble relief lights the sky'
         upload_texture(5,'spatial_relief')
     u2(uniform(p,b'tilt'),0,0)
+    # The recorded gesture-navigation viewport is 1080x2424. A colored
+    # border texel must never be dragged across the trees at any sensor limit.
+    w,h=438,984
+    viewport(0,0,w,h)
+    u2(uniform(p,b'resolution'),w,h)
+    def phone_frame(t):
+        u1(uniform(p,b'clockTime'),t)
+        draw(5,0,4);finish()
+        data=(C.c_ubyte*(w*h*4))()
+        read(0,0,w,h,0x1908,0x1401,data)
+        assert error()==0
+        return np.frombuffer(data,dtype=np.uint8).reshape(h,w,4)[::-1,:,:3].astype(int)
+    first=phone_frame(12)
+    last=phone_frame(12.8)
+    lake=np.s_[int(h*.69):int(h*.87),int(w*.62):int(w*.93)]
+    delta=np.abs(first[lake]-last[lake]).max(axis=2)
+    assert np.mean(delta>5)>.35,'Open-water ripples too faint'
+    assert np.array_equal(first[:h//2],last[:h//2]),'Lake motion distorts the sky'
+    clear=Image.new('RGBA',(1024,1024))
+    marker=clear.copy()
+    marker.paste((255,0,255,255),(0,0,4,1024))
+    for x,y in ((-1.5,-1.5),(0,0),(1.5,1.5)):
+        u2(uniform(p,b'tilt'),x,y)
+        upload_image(6,clear); without=phone_frame(45)
+        upload_image(6,marker)
+        assert np.array_equal(without,phone_frame(45)),'Trail texture border visible on the left'
+    upload_texture(6,'spatial_trail')
+    u2(uniform(p,b'tilt'),0,0)
+    viewport(0,0,width,height)
+    u2(uniform(p,b'resolution'),width,height)
+
 check_lakeshore()
 for checked in (3,6):
     set_mode(checked);u1(uniform(p,b'fishCount'),0);u2(uniform(p,b'tilt'),0,0)
