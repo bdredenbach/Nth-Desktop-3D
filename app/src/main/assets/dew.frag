@@ -6,7 +6,13 @@ uniform vec2 size, tilt, stride;
 varying vec2 uv;
 varying float coverage, stretch;
 void main(){
-    if(layer==0){
+    if(layer==3){
+        vec2 n=gl_PointCoord*2.0-1.0;
+        float blur=1.0-smoothstep(.02,1.0,dot(n,n));
+        float glint=1.0-smoothstep(0.0,.35,length(n+vec2(.21,.24)));
+        gl_FragColor=vec4(mix(vec3(.81,.86,.82),vec3(1.0,.98,.88),glint),
+                           coverage*blur*(.63+.37*glint*(1.0-stretch)));
+    }else if(layer==0){
         float feather=1.0-smoothstep(.15,1.0,abs(coverage));
         float sheen=.43+.17*sin(uv.x*13.0+uv.y*6.0+tilt.x);
         gl_FragColor=vec4(vec3(.85,.87,.79),feather*sheen);

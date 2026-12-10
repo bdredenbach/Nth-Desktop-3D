@@ -199,7 +199,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                 ty = touchData[last+1];
                 age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
             }
-            naturePrograms[index].draw(quad,width,height,x,y,ambient?t:0,tx,ty,age,rain,leaves);
+            float sceneTime=ambient?t:0;
             if(selectedMode==SceneCatalog.DEW_WEB){
                 dew.prepare(width,height);
                 synchronized(touchData){
@@ -212,8 +212,10 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     }
                     dewTouchIndex=touchIndex;
                 }
-                dew.draw(dt,reduced||!allowScatter?0:frameDt,x,y);
+                sceneTime=dew.advance(dt,reduced||!allowScatter?0:frameDt);
             }
+            naturePrograms[index].draw(quad,width,height,x,y,sceneTime,tx,ty,age,rain,leaves);
+            if(selectedMode==SceneCatalog.DEW_WEB)dew.draw(x,y);
             return;
         }
         selectTextureBank(selectedMode);

@@ -262,7 +262,7 @@ def draw_dew(overlay,w,h,seconds,x,y,age):
     gl('glEnable',None,U)(0x0BE2)
     gl('glBlendFunc',None,U,U)(0x0302,0x0303)
     offset=44
-    for layer,primitive in enumerate((4,0,5)):
+    for layer,primitive in enumerate((4,0,5,0)):
         count,=struct.unpack_from('>i',snapshot,offset)
         data=np.frombuffer(snapshot,dtype='>f4',count=count,offset=offset+4).astype('float32')
         offset+=4+count*4

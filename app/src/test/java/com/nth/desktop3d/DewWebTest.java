@@ -27,6 +27,25 @@ public class DewWebTest {
         }
     }
 
+    @Test public void mistRewetsBareSilkGraduallyAndPartialBeadsCanFall(){
+        DewWeb web=new DewWeb(480,1080);
+        DewWeb.Drop bead=web.drops.get(web.drops.size()/2);
+        float u=bead.seat.x/web.width,v=bead.seat.y/web.height;
+        web.shake(u,v,0,0);
+        assertEquals(1,bead.releasedFraction,0f);
+        for(int i=0;i<180;i++)web.step(0,1f/60);
+        assertTrue(bead.age<0);
+        assertEquals(0,bead.beadFraction(),0f);
+        for(int i=0;i<480;i++)web.step(1f/60,1f/60);
+        float partial=bead.beadFraction();
+        assertTrue(partial>.12f && partial<1);
+        web.shake(u,v,0,0);
+        assertEquals(partial,bead.releasedFraction,0f);
+        assertEquals(0,bead.beadFraction(),0f);
+        for(int i=0;i<3600;i++)web.step(1f/60,1f/60);
+        assertEquals(1,bead.beadFraction(),.00001f);
+    }
+
     @Test public void tapsReleaseLocalBeadsWithoutRestartingEarlierFalls(){
         DewWeb web=new DewWeb(480,1080);
         float u=.49f,v=.44f;

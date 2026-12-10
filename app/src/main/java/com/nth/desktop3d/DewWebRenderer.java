@@ -4,7 +4,7 @@ import android.opengl.GLES20;
 import static com.nth.desktop3d.DewWebGeometry.STRIDE;
 import java.nio.FloatBuffer;
 
-/** Three batched draws: antialiased silk ribbons, refractive dew point sprites and one walking spider. */
+/** Silk, refractive beads, an orb-weaver and airborne mist are batched by depth. */
 final class DewWebRenderer {
     private final int program,geometry,edge,layer,size,tilt,pixels,clock,impact,spider,stride;
     private final int[] silkBuffer=new int[1];
@@ -38,8 +38,11 @@ final class DewWebRenderer {
         data.position(4);GLES20.glVertexAttribPointer(edge,1,GLES20.GL_FLOAT,false,STRIDE*4,data);
         GLES20.glDrawArrays(primitive,0,vertices);data.position(vertices*STRIDE);
     }
-    void draw(float dt,float touchDt,float tx,float ty){
+    float advance(float dt,float touchDt){
         web.step(dt,touchDt);
+        return web.time();
+    }
+    void draw(float tx,float ty){
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(size,web.width,web.height);GLES20.glUniform2f(tilt,tx,ty);
         GLES20.glUniform1f(pixels,Math.min(width,height));GLES20.glUniform1f(clock,web.time());
@@ -56,6 +59,7 @@ final class DewWebRenderer {
         mesh.update();
         batch(1,GLES20.GL_POINTS,mesh.beads);
         batch(2,GLES20.GL_TRIANGLE_STRIP,mesh.body);
+        batch(3,GLES20.GL_POINTS,mesh.mist);
         GLES20.glDisableVertexAttribArray(geometry);GLES20.glDisableVertexAttribArray(edge);
         GLES20.glDisable(GLES20.GL_BLEND);
     }

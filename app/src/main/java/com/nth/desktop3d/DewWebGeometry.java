@@ -3,12 +3,13 @@ package com.nth.desktop3d;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.Random;
 
 /** Packed vertices consumed by both the launcher and the offscreen GLES scene check. */
 final class DewWebGeometry {
     static final int STRIDE=5;
     final DewWeb web;
-    final FloatBuffer threads,beads,body=buffer(4);
+    final FloatBuffer threads,beads,body=buffer(4),mist;
     private static FloatBuffer buffer(int vertices){
         return ByteBuffer.allocateDirect(vertices*STRIDE*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
@@ -26,16 +27,24 @@ final class DewWebGeometry {
             vertex(threads,b.x,b.y,nx,ny,1);vertex(threads,a.x,a.y,-nx,-ny,-1);vertex(threads,b.x,b.y,-nx,-ny,-1);
         }
         beads=buffer(web.drops.size());
+        // Stable seeds keep the nearby mist continuous when the phone tilts.
+        int motes=Math.round(32*web.width*web.height);
+        mist=buffer(motes);
+        Random seeds=new Random(9317);
+        for(int i=0;i<motes;i++)vertex(mist,seeds.nextFloat(),seeds.nextFloat(),
+                seeds.nextFloat(),seeds.nextFloat(),1);
     }
     void update(){
         beads.clear();
         for(DewWeb.Drop drop:web.drops){
-            float age=drop.age,x=drop.seat.x,y=drop.seat.y,r=drop.radius,elongation=1;
-            if(age>=0 && age<2.15f){
+            float age=drop.age,x=drop.seat.x,y=drop.seat.y,elongation=1;
+            float fraction=age>=0?drop.releasedFraction:drop.beadFraction();
+            float r=drop.radius*fraction;
+            if(age>=0){
                 x+=drop.drift*age;y-=1.18f*age*age;
                 elongation+=Math.min(.64f,age*1.7f);
-            }else if(age>=2.15f)r*=Math.min(1,(age-2.15f)/1.05f);
-            if(r>.0001f && y>-.08f)vertex(beads,x,y-r*.45f,r,elongation,1);
+            }
+            if(r>.0001f && y>-.08f)vertex(beads,x,y-r*.45f,r,elongation,Math.min(1,fraction*4));
         }
 
         body.clear();

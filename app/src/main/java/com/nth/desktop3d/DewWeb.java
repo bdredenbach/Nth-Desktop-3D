@@ -19,6 +19,12 @@ final class DewWeb {
         final Point seat;
         final float radius;
         float age=-1, drift;
+        float moisture=1, releasedFraction=1;
+
+        float beadFraction(){
+            // A thin film gathers before a distinct bead is visible.
+            return Math.max(0,(moisture-.12f)/.88f);
+        }
         Drop(Point seat,float radius){this.seat=seat;this.radius=radius;}
     }
 
@@ -129,9 +135,18 @@ final class DewWeb {
 
     void step(float ambientDt,float touchDt){
         shimmerTime+=ambientDt;impactAge+=touchDt;
-        for(Drop drop:drops)if(drop.age>=0){
-            drop.age+=touchDt;
-            if(drop.age>3.2f)drop.age=-1;
+        for(Drop drop:drops){
+            if(drop.age>=0){
+                drop.age+=touchDt;
+                if(drop.age>=2.15f)drop.age=-1;
+            }
+            if(drop.moisture<1 && ambientDt>0){
+                // Match the drifting mist bank in nature.frag in web-space coordinates.
+                float bank=.5f+.5f*(float)Math.sin(4.1f*drop.seat.x+5.0f*drop.seat.y
+                        -.42f*shimmerTime+.65f*Math.sin(drop.seat.y*4));
+                float rate=(.035f+.058f*bank)/(1+95*drop.radius);
+                drop.moisture=Math.min(1,drop.moisture+ambientDt*rate);
+            }
         }
         walking=0;
         if(ambientDt<=0)return;
@@ -173,7 +188,7 @@ final class DewWeb {
         float tapX=u*width,tapY=v*height;
         // Find a real bead even in a gap, then shake loose a cluster on the adjacent strands.
         Drop closest=null;float best=Float.MAX_VALUE;
-        for(Drop d:drops)if(d.age<0){
+        for(Drop d:drops){
             float dx=d.seat.x+shiftX(d.seat.x,d.seat.y,tiltX)-tapX;
             float dy=d.seat.y+shiftY(d.seat.x,d.seat.y,tiltY)-tapY;
             float score=dx*dx+dy*dy;
@@ -181,7 +196,8 @@ final class DewWeb {
         }
         if(closest==null)return;
         impactX=closest.seat.x;impactY=closest.seat.y;impactAge=0;
-        for(Drop d:drops)if(d.age<0 && distance(closest.seat,d.seat)<.081f){
+        for(Drop d:drops)if(d.age<0 && d.beadFraction()>.12f && distance(closest.seat,d.seat)<.081f){
+            d.releasedFraction=d.beadFraction();d.moisture=0;
             d.age=0;d.drift=(random.nextFloat()-.5f)*.05f;
         }
     }

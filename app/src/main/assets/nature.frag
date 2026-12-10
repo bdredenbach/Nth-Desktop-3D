@@ -111,6 +111,13 @@ vec3 environment(vec2 uv,vec2 p){
 #elif SCENE == 12
 vec3 environment(vec2 uv,vec2 p){
     vec3 garden=softPhoto(crop(uv)+tilt*.010,.013)*vec3(.67,.74,.62);
+    // Backlit drifting moisture sits between the distant garden and the elm.
+    vec2 air=uv*extent()-tilt*.018;
+    float bank=.5+.5*sin(4.1*air.x+5.0*air.y-.42*t+.65*sin(air.y*4.0));
+    vec2 drift=air*vec2(2.9,6.3)-vec2(.16,-.05)*t;
+    float wisps=.68*noise(drift)+.32*noise(drift*2.2+3.4);
+    float density=(.045+.29*bank)*smoothstep(.14,.83,wisps);
+    garden=mix(garden,vec3(.78,.83,.76),density);
     // The twig attachment points and silk share the foreground parallax transform.
     vec2 branchUV=uv-tilt*.032/extent();
     vec4 elm=texture2D(wildlife,clamp(vec2(branchUV.x,1.0-branchUV.y),.001,.999));
