@@ -16,7 +16,7 @@ import org.json.*;
 /** Real renderer pixels, versioned scene packs, native editing and Android document intents. */
 public final class ScenePacks093Smoke extends Trial093Support {
     public ScenePacks093Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
-    public void run()throws Exception {snapshot();try{dataAndPixels();ui();}finally{restore();}}
+    public void run()throws Exception {snapshot();try{dataAndPixels();libraryMix();ui();}finally{restore();}}
     private byte[] photo()throws Exception {Bitmap b=Bitmap.createBitmap(64,96,Bitmap.Config.ARGB_8888);b.eraseColor(0xFF12394E);ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.PNG,100,out);b.recycle();return out.toByteArray();}
     private LayeredScene.Document document()throws Exception {LayeredScene.Document d=new LayeredScene.Document();d.background=photo();LayeredScene.ObjectLayer o=new LayeredScene.ObjectLayer();o.kind="orb";o.name="Moving orb";o.size=.4f;d.objects.add(o);return d;}
     private void dataAndPixels(){main(()->{try{
@@ -25,6 +25,28 @@ public final class ScenePacks093Smoke extends Trial093Support {
         JSONObject bad=d.json();bad.getJSONArray("objects").getJSONObject(0).put("movement",4);rejectScene(bad);bad=d.json();bad.put("lightIntensity",1.1);rejectScene(bad);bad=d.json();bad.getJSONObject("background").put("sha256",String.join("",Collections.nCopies(64,"0")));rejectScene(bad);boolean rejected=false;try{ScenePack.decode(new JSONObject().put("format",DesktopBackup.FORMAT).put("version",4).toString().getBytes(StandardCharsets.UTF_8));}catch(Exception expected){rejected=true;}check(rejected,"A desktop backup was accepted as a scene pack");rejected=false;try{ScenePack.decode(new byte[ScenePack.MAX_BYTES+1]);}catch(Exception expected){rejected=true;}check(rejected,"Oversize scene pack was accepted");ScenePackFiles.prepare(activity,ScenePack.encode(d));check(ScenePack.decode(ScenePackFiles.read(activity)).json().toString().equals(d.json().toString()),"Pending export snapshot did not survive a new read");ScenePackFiles.clear(activity);
         LayerSceneView view=new LayerSceneView(activity);view.document(d);view.layout(0,0,300,480);set(view,"seconds",0f);Bitmap first=render(view);set(view,"seconds",5f);Bitmap second=render(view);check(diff(first,second)>300,"Per-object motion did not alter rendered pixels");first.recycle();second.recycle();view.lighting(false);set(view,"seconds",10f);first=render(view);set(view,"seconds",30f);second=render(view);check(diff(first,second)==0,"Reduced/background state did not freeze object motion");first.recycle();second.recycle();d.lightIntensity=0;first=render(view);d.lightIntensity=1;second=render(view);check(diff(first,second)>300,"Scene lighting did not alter object pixels");first.recycle();second.recycle();view.dispose();
     }catch(Exception e){throw new AssertionError(e);}});}
+    private void libraryMix(){
+        main(()->{try{
+            LayeredScene.Document mixed=new LayeredScene.Document();mixed.base="lake";mixed.liveBase=true;
+            mixed.blend="flower-field";mixed.blendAmount=.4f;
+            for(String key:new String[]{"fox","bee","flower-2","planet"}){
+                LayeredScene.ObjectLayer layer=new LayeredScene.ObjectLayer();
+                layer.kind="ingredient";layer.ingredient=key;layer.name=SceneLibrary.get(key).label;
+                layer.movement=4;layer.x=.2f+mixed.objects.size()*.18f;mixed.objects.add(layer);
+            }
+            check(SceneLibrary.list(SceneLibrary.Group.BACKGROUNDS).size()==LauncherStore.MODES.length,"A scene backdrop is missing");
+            String expected=mixed.json().toString();
+            check(expected.equals(ScenePack.decode(ScenePack.encode(mixed)).json().toString()),"Mixed scene pack lost choices");
+            check(expected.equals(LayeredScene.copy(mixed).json().toString()),"Mixed draft snapshot lost choices");
+            JSONObject invalid=mixed.json();invalid.put("base","fox");rejectScene(invalid);
+            invalid=mixed.json();invalid.getJSONArray("objects").getJSONObject(0).put("ingredient","missing");rejectScene(invalid);
+            LayerSceneView view=new LayerSceneView(activity);
+            try{
+                view.document(mixed);view.layout(0,0,300,480);set(view,"seconds",1f);Bitmap a=render(view);
+                try{set(view,"seconds",4f);Bitmap b=render(view);try{check(diff(a,b)>300,"Library wildlife stayed still");}finally{b.recycle();}}finally{a.recycle();}
+            }finally{view.dispose();}
+        }catch(Exception e){throw new AssertionError(e);}});
+    }
     private Bitmap render(View view){Bitmap b=Bitmap.createBitmap(300,480,Bitmap.Config.ARGB_8888);view.draw(new Canvas(b));return b;}
     private int diff(Bitmap a,Bitmap b){int[] x=new int[300*480],y=new int[x.length];a.getPixels(x,0,300,0,0,300,480);b.getPixels(y,0,300,0,0,300,480);int changes=0;for(int i=0;i<x.length;i++)if(x[i]!=y[i])changes++;return changes;}
     private void rejectScene(JSONObject scene){boolean rejected=false;try{LayeredScene.parse(scene);}catch(Exception expected){rejected=true;}check(rejected,"Invalid motion/light/asset scene was accepted");}

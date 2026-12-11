@@ -74,12 +74,14 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     }
 
     private static FloatBuffer buffer(float[] data) { FloatBuffer b=ByteBuffer.allocateDirect(data.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(data).position(0);return b; }
-    public void configure(LauncherStore store, boolean reducedMotion) {
-        sceneMode=store.mode; count=store.fishCount; strength=store.strength; speed=store.fishSpeed;
+    public void configure(LauncherStore store, boolean reducedMotion) {configure(store,reducedMotion,store.mode);}
+    void configure(LauncherStore store,boolean reducedMotion,int mode) {
+        sceneMode=mode; count=store.fishCount; strength=store.strength; speed=store.fishSpeed;
         reduced=reducedMotion; ambient=store.ambient && !reduced;
         ripple=store.ripples && !reduced; shadows=store.shadows;
         waterLight=Math.max(0,Math.min(100,store.preferences.getInt("aquatic_light",75)))/100f;
     }
+    int displayedMode(){return sceneMode;}
     boolean ambientMotion(){return ambient;}
     public void configureCrystal(CrystalPreferences prefs) {
         crystalDepth=prefs.depth()/100f; crystalMotion=prefs.motion()/100f;

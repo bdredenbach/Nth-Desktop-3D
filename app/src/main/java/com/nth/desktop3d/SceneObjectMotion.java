@@ -2,7 +2,7 @@ package com.nth.desktop3d;
 
 /** Bounded, deterministic object paths shared by editor and wallpaper. Off is exactly still. */
 final class SceneObjectMotion {
-    static final String[] NAMES={"Still","Float","Orbit","Drift"};
+    static final String[] NAMES={"Still","Float","Orbit","Drift","Natural"};
     static final class Pose {final float x,y,angle;Pose(float x,float y,float angle){this.x=x;this.y=y;this.angle=angle;}}
     static Pose at(int mode,float amount,float speed,float seconds,boolean enabled){
         if(!enabled||mode<1||mode>3||!Float.isFinite(seconds)||!Float.isFinite(amount)||!Float.isFinite(speed))return new Pose(0,0,0);
