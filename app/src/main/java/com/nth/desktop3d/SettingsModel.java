@@ -28,7 +28,7 @@ final class SettingsModel {
         pref("icon_size","home","Desktop icon size","Resize icons in place. The desktop grid controls their spacing.",70,130,5,100,true);
         enumeration("icon_shape","look","App icon shape","Choose a Crystal shell, or None to show the original app artwork.",new String[]{"Rounded square","Circle","Square","None"},0,true);
         enumeration("folder_shape","look","Folder icon shape","Shape of folder thumbnails on Home and in the drawer.",new String[]{"Circle","Rounded square","Square"},VisualDefaults.FOLDER_SHAPE,true);
-        bool("scene_lighting","look","Match scene lighting","Reflect the active built-in 3D scene across launcher glass. Turn off to compare the previous look. Other wallpapers keep neutral lighting.",true,false);
+        bool("scene_lighting","look","Match scene lighting","Reflect the active scene across launcher glass. Icons and folders also catch the light you choose in Scene creator.",true,false);
         pref("scene_light_strength","look","Scene lighting strength","Blend scene reflections and highlights into icons, folders, menus and the dock. Zero restores neutral glass.",0,100,5,VisualDefaults.LIGHT_STRENGTH,false);
         bool("desktop_labels","home","Desktop labels","Show shortcut and folder names.",true,true);
         pref("label_size","home","Label text size","Text size in sp, with system font scaling.",10,18,1,12,true);

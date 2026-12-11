@@ -392,7 +392,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         watchSound=store.preferences.getBoolean("watch_tick",true);
         sceneRandomizer.sync(System.currentTimeMillis());applyWallpaper(reduced);
         LayeredScene.Document custom=liveDocument();
-        scene.configure(store,reduced,custom==null?store.mode:SceneLibrary.get(custom.base).mode);scene.configureCrystal(crystal);sceneLighting.configure(store,crystal,reduced);desktop.configure(reduced,powerSave);modeLabel.setText((store.preferences.getInt("wallpaper_source",0)==3?"My layered scene":store.preferences.getInt("wallpaper_source",0)==2?"Android wallpaper":store.preferences.getInt("wallpaper_source",0)==1?"Photo wallpaper":LauncherStore.MODES[store.mode])+(reduced?" · reduced motion":""));
+        scene.configure(store,reduced,custom==null?store.mode:SceneLibrary.get(custom.base).mode);scene.configureCrystal(crystal);sceneLighting.configure(store,crystal,reduced,layeredWallpaper.document());desktop.configure(reduced,powerSave);modeLabel.setText((store.preferences.getInt("wallpaper_source",0)==3?"My layered scene":store.preferences.getInt("wallpaper_source",0)==2?"Android wallpaper":store.preferences.getInt("wallpaper_source",0)==1?"Photo wallpaper":LauncherStore.MODES[store.mode])+(reduced?" · reduced motion":""));
         if(resumed)motion.resume(store.tilt&&crystal.parallax()&&!reduced,powerSave);if(rebuild)desktop.rebuild();sceneDirty=true;scene.requestRender();pageChanged();applyDesktopChrome();
     }
     private LayeredScene.Document liveDocument(){

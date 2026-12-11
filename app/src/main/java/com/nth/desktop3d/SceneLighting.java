@@ -12,6 +12,11 @@ final class SceneLighting {
     private final WeakHashMap<Drawable,Boolean> drawables=new WeakHashMap<>();
     private final WeakHashMap<View,Boolean> views=new WeakHashMap<>();
     private final Map<Integer,int[]> environments=new HashMap<>();
+    private int[] canopyMask;
+    private LayeredScene.Document custom;
+    private int reflectionMode=-1;
+    private float waterLight;
+    private int reflectionTick;
     private int[] mixed;private int mixedKey=Integer.MIN_VALUE;
     private int mode=-1,strength=VisualDefaults.LIGHT_STRENGTH;private boolean enabled,moving,steady;private long lastFrame;
     private float seconds,tiltX,tiltY,tiltGain;
@@ -24,38 +29,88 @@ final class SceneLighting {
         return new SceneLighting(context); // Standalone snapshots use the neutral legacy material.
     }
     void configure(LauncherStore store,CrystalPreferences crystal,boolean reducedMotion){
+        configure(store,crystal,reducedMotion,null);
+    }
+    void configure(LauncherStore store,CrystalPreferences crystal,boolean reducedMotion,LayeredScene.Document document){
         int source=store.preferences.getInt("wallpaper_source",0);mode=source==0||source==1&&!WallpaperStore.file(context).exists()?store.mode:-1;
+        custom=source==3?document:null;
+        SceneLibrary.Entry base=custom!=null&&custom.liveBase?SceneLibrary.get(custom.base):null;
+        reflectionMode=base!=null&&base.background()?base.mode:mode;
+        waterLight=SceneMath.clamp(store.preferences.getInt("aquatic_light",75)/100f,0,1);
         enabled=store.preferences.getBoolean("scene_lighting",true);strength=store.preferences.getInt("scene_light_strength",VisualDefaults.LIGHT_STRENGTH);
         steady=reducedMotion;
         tiltGain=store.strength*(crystal.depth()/100f)*2f*(crystal.motion()/35f);
         moving=store.ambient&&crystal.dynamicLighting()&&!steady;
         if(steady||!store.tilt||!crystal.parallax()||!crystal.dynamicLighting()){tiltX=0;tiltY=0;}
-        update(true);
+        update(true,false);
     }
     void tick(float seconds,float x,float y,boolean allowTilt){
         long now=android.os.SystemClock.uptimeMillis();if(now-lastFrame<33)return;lastFrame=now;
-        this.seconds=seconds;tiltX=allowTilt&&!steady?x:0;tiltY=allowTilt&&!steady?y:0;update(false);
+        float nextX=allowTilt&&!steady?x:0,nextY=allowTilt&&!steady?y:0;
+        boolean tiltChanged=Math.round(tiltX*256)!=Math.round(nextX*256)||Math.round(tiltY*256)!=Math.round(nextY*256);
+        this.seconds=seconds;tiltX=nextX;tiltY=nextY;
+        update(false,tiltChanged);
     }
-    private void update(boolean force){
+    private void update(boolean force,boolean tiltChanged){
         SceneLight.Frame next=SceneLight.frame(mode,enabled,strength,moving,steady,seconds,tiltX,tiltY);
-        if(!force&&next.same(frame))return;frame=next;
-        for(Drawable d:new ArrayList<>(drawables.keySet()))if(d!=null){Drawable.Callback target=d.getCallback();for(int depth=0;target instanceof Drawable&&depth<8;depth++)target=((Drawable)target).getCallback();if(target!=null&&(!(target instanceof View)||((View)target).isShown()))d.invalidateSelf();}
-        for(View v:new ArrayList<>(views.keySet()))if(v!=null&&v.isShown())v.invalidate();
+        boolean frameChanged=force||!next.same(frame);
+        // The light crossing an individual tile can change while the global palette is steady.
+        int tick=(int)(seconds*15);
+        boolean authored=custom!=null&&custom.lightIntensity>0;
+        boolean refreshIcons=enabled&&strength>0&&((moving&&reflectionMode>=0&&tick!=reflectionTick)
+                ||(custom!=null&&(authored||reflectionMode>=0)&&tiltChanged));
+        reflectionTick=tick;
+        if(!frameChanged&&!refreshIcons)return;
+        frame=next;
+        for(Drawable d:new ArrayList<>(drawables.keySet()))if(d!=null&&(frameChanged||d instanceof IconShellDrawable)){Drawable.Callback target=d.getCallback();for(int depth=0;target instanceof Drawable&&depth<8;depth++)target=((Drawable)target).getCallback();if(target!=null&&(!(target instanceof View)||((View)target).isShown()))d.invalidateSelf();}
+        if(frameChanged)for(View v:new ArrayList<>(views.keySet()))if(v!=null&&v.isShown())v.invalidate();
     }
     SceneLight.Frame frame(){return frame;}
     void watch(View view){views.put(view,true);}
     void watch(Drawable drawable){drawables.put(drawable,true);}
-    // Sample the canopy shader's shaft at this icon's center so a beam crosses successive icons.
-    float canopyShaft(View view, int[] location) {
-        View root=view.getRootView();
-        float w=root.getWidth(), h=root.getHeight(), longest=Math.max(w,h);
-        if(longest<=0)return 0;
-        view.getLocationInWindow(location);
-        float qx=.54f+.075f*(1-w/longest)+(location[0]+view.getWidth()*.5f-w*.5f)*.88f/longest;
-        float qy=.5f+.25f*(1-h/longest)-(location[1]+view.getHeight()*.5f-h*.5f)*.88f/longest;
-        double ray=qx-.48*qy-.095*SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f)
-                +(moving?.016*Math.sin(seconds*.18):0);
-        return (float)Math.pow(.5+.5*Math.cos(ray*43+Math.sin(ray*71)),5);
+    boolean iconReflection(View tile,int[] location,IconReflection light){
+        if(!enabled||strength<=0||(reflectionMode<0&&(custom==null||custom.lightIntensity<=0)))return false;
+        float u=.5f,v=.5f,aspect=1;
+        if(tile!=null){
+            View scene=tile.getRootView().findViewById(android.R.id.content);
+            if(scene==null)scene=tile.getRootView();
+            int w=scene.getWidth(),h=scene.getHeight();
+            if(w>0&&h>0){
+                scene.getLocationInWindow(sceneOrigin);
+                tile.getLocationInWindow(location);
+                u=(location[0]-sceneOrigin[0]+tile.getWidth()*.5f)/w;
+                v=(location[1]-sceneOrigin[1]+tile.getHeight()*.5f)/h;
+                aspect=w/(float)h;
+            }
+        }
+        int[] material=null;
+        if(reflectionMode==SceneCatalog.CANOPY)material=canopyMask();
+        else if(reflectionMode==9||reflectionMode==5)material=map(reflectionMode);
+        float tx=SceneMath.clamp(tiltX*tiltGain,-1.5f,1.5f),ty=SceneMath.clamp(tiltY*tiltGain,-1.5f,1.5f);
+        light.sample(reflectionMode,u,v,aspect,moving?seconds:0,tx,ty,waterLight,material);
+        if(custom!=null&&custom.lightIntensity>0){
+            float mix=custom.lightIntensity;
+            double angle=Math.toRadians(custom.lightAngle);
+            // Scene creator lights the end opposite the gradient's travel direction.
+            light.dx=light.dx*(1-mix)-(float)Math.cos(angle)*mix;
+            light.dy=light.dy*(1-mix)-(float)Math.sin(angle)*mix;
+            light.color=SceneLight.blend(light.color,custom.lightColor,mix);
+            light.energy=light.energy*(1-mix)+.8f*mix;
+        }
+        light.dx+=tx*.11f;light.dy-=ty*.09f;
+        light.energy*=SceneMath.clamp(strength/100f,0,1);
+        return light.energy>0;
+    }
+    private int[] canopyMask(){
+        if(canopyMask==null){
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inScaled=false;opts.inSampleSize=8;
+            Bitmap tree=BitmapFactory.decodeResource(context.getResources(),R.drawable.canopy_tree,opts);
+            Bitmap mask=Bitmap.createScaledBitmap(tree,128,128,true);
+            canopyMask=new int[128*128];mask.getPixels(canopyMask,0,128,0,0,128,128);
+            if(tree!=mask)tree.recycle();
+            mask.recycle();
+        }
+        return canopyMask;
     }
     void stormReflection(View view, int[] location, float[] result) {
         View scene=view.getRootView().findViewById(android.R.id.content);
