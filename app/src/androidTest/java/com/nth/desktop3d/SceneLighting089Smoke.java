@@ -17,7 +17,7 @@ public final class SceneLighting089Smoke {
             LauncherStore live=new LauncherStore(activity);CrystalPreferences crystal=new CrystalPreferences(activity);String layout=live.preferences.getString("layout","");SceneLighting lighting=activity.sceneLighting();
             try{
                 LauncherStore probe=new LauncherStore(isolated);probe.reducedMotion=true;
-                SettingsModel model=new SettingsModel(probe,new CrystalPreferences(isolated),rebuild->lighting.configure(probe,crystal,false,false));
+                SettingsModel model=new SettingsModel(probe,new CrystalPreferences(isolated),rebuild->lighting.configure(probe,crystal,probe.reducedMotion));
                 model.set("scene_lighting",0);IconShellDrawable shell=new IconShellDrawable(activity,false);shell.setBounds(0,0,192,192);
                 Bitmap neutral=render(shell);try{
                     for(int mode:new int[]{0,5,9,2}){model.set("scene",mode);model.set("scene_lighting",1);check(lighting.frame().mode==mode,"Light did not follow scene selection");Bitmap matched=render(shell);try{check(!neutral.sameAs(matched),"Scene did not alter optical material: "+mode);}finally{matched.recycle();}}

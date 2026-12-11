@@ -8,7 +8,7 @@ One cached gradient per surface carries the shared primary/secondary light color
 
 SettingsModel exposes scene_lighting and scene_light_strength near the beginning of Look & feel, supports existing export/import/Undo, and the offline settings parser accepts the new controls. Frame state is ephemeral and is not written to preferences every frame.
 
-Reduced motion, system animation reduction and power saving freeze temporal lighting and tilt. Ambient off and Subtle lighting freeze the temporal sweep; existing tilt/lighting controls gate motion. MainActivity already stops foreground frames on pause, so the new controller introduces no background timer. Hidden/detached surface observers do not force display work. The existing shader, scene IDs, desktop schema, item geometry, Gravity mechanics and folder transitions are unchanged.
+Reduced motion and system animation reduction freeze temporal lighting and tilt. Ambient off and Subtle lighting freeze the temporal sweep; existing tilt/lighting controls gate motion. MainActivity already stops foreground frames on pause, so the new controller introduces no background timer. Hidden/detached surface observers do not force display work. The existing shader, scene IDs, desktop schema, item geometry, Gravity mechanics and folder transitions are unchanged.
 
 Verification covers pure profile selection, comparison-off/zero, tint opacity preservation, motion/freeze/tilt bounds, color families, safe numeric input and command routing. The native SceneLighting089Smoke checks real optical material round trips, fading-menu alpha and settings export/import with isolated settings, restoring the live controller afterward. Native execution is separately reported; it is not implied by JVM/software-render checks.
 

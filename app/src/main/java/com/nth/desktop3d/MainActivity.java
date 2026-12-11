@@ -123,11 +123,11 @@ public final class MainActivity extends Activity implements MotionController.Lis
             float dt=previousFrame==0?1/60f:Math.min(.05f,(time-previousFrame)/1_000_000_000f);previousFrame=time;
             sceneLighting.tick(scene.elapsedSeconds(),currentX,currentY,store.tilt&&crystal.parallax()&&crystal.dynamicLighting());
             desktop.frame(dt);updateMenuGlass();
-            // Cap GPU work at 60 fps (30 in battery saver), independently of screen refresh.
-            // Rendering tiers govern GPU submission cadence; Android power saver always wins.
+            // Battery Saver and Performance quality share a 30 fps rendering budget.
             long interval=(powerSave||crystal.qualityIndex()==0)?33_000_000L:16_000_000L;
-            boolean animate=store.ambient&&!store.reducedMotion&&!systemReduced&&!powerSave;
-            if (store.mode==SceneCatalog.WILDFLOWERS || glassVisitor.getVisibility()==View.VISIBLE) {
+            boolean animate=scene.ambientMotion();
+            boolean sceneFrameDue=time-lastRender>=interval;
+            if (sceneFrameDue && (store.mode==SceneCatalog.WILDFLOWERS || glassVisitor.getVisibility()==View.VISIBLE)) {
                 glassVisitor.frame(scene.elapsedSeconds(),animate && scene.isShown() && overlay==null
                         && store.mode==SceneCatalog.WILDFLOWERS);
             }
@@ -140,7 +140,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             } else {
                 watchTick.release();
             }
-            if(scene.getVisibility()==View.VISIBLE&&time-lastRender>=interval&&(animate||sceneDirty||android.os.SystemClock.uptimeMillis()<rippleUntil)){scene.requestRender();lastRender=time;sceneDirty=false;}
+            if(scene.getVisibility()==View.VISIBLE&&sceneFrameDue&&(animate||sceneDirty||android.os.SystemClock.uptimeMillis()<rippleUntil)){scene.requestRender();lastRender=time;sceneDirty=false;}
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
@@ -167,7 +167,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             Toast.makeText(this,"Previous desktop recovery needs more storage. Reopen the launcher to retry.",Toast.LENGTH_LONG).show();
         }
         store=new LauncherStore(this);sceneRandomizer=new SceneRandomizer(store);crystal=new CrystalPreferences(this);
-        sceneLighting=new SceneLighting(this);sceneLighting.configure(store,crystal,false,false);
+        sceneLighting=new SceneLighting(this);sceneLighting.configure(store,crystal,store.reducedMotion);
         if(!store.preferences.getBoolean("padding_expands_073",false)){android.content.SharedPreferences.Editor padding=store.preferences.edit();for(String key:store.preferences.getAll().keySet())if(key.startsWith("widget_padding_"))padding.putBoolean(key,!store.preferences.getBoolean(key,true));padding.putBoolean("padding_expands_073",true).apply();}
         if(state==null&&Intent.ACTION_MAIN.equals(getIntent().getAction())&&getIntent().hasCategory(Intent.CATEGORY_HOME)){store.page=store.homePage();store.save();}
         widgetHost=new LauncherWidgetHost(this);dockWidgetHost=new LauncherWidgetHost(this,3048);
@@ -381,21 +381,21 @@ public final class MainActivity extends Activity implements MotionController.Lis
         boolean reduced=store.reducedMotion||systemReduced;if(reduced||powerSave)stopFolderMotion();
         if(discover!=null&&(!crystal.feedEnabled()||crystal.feedProvider()!=0))discover.disable();
         watchSound=store.preferences.getBoolean("watch_tick",true);
-        sceneRandomizer.sync(System.currentTimeMillis());applyWallpaper(reduced);scene.configure(store,powerSave,systemReduced);scene.configureCrystal(crystal);sceneLighting.configure(store,crystal,powerSave,systemReduced);desktop.configure(reduced,powerSave);modeLabel.setText((store.preferences.getInt("wallpaper_source",0)==3?"My layered scene":store.preferences.getInt("wallpaper_source",0)==2?"Android wallpaper":store.preferences.getInt("wallpaper_source",0)==1?"Photo wallpaper":LauncherStore.MODES[store.mode])+(reduced?" · reduced motion":""));
-        if(resumed)motion.resume(store.tilt&&crystal.parallax()&&!reduced&&!powerSave);if(rebuild)desktop.rebuild();sceneDirty=true;scene.requestRender();pageChanged();applyDesktopChrome();
+        sceneRandomizer.sync(System.currentTimeMillis());applyWallpaper(reduced);scene.configure(store,reduced);scene.configureCrystal(crystal);sceneLighting.configure(store,crystal,reduced);desktop.configure(reduced,powerSave);modeLabel.setText((store.preferences.getInt("wallpaper_source",0)==3?"My layered scene":store.preferences.getInt("wallpaper_source",0)==2?"Android wallpaper":store.preferences.getInt("wallpaper_source",0)==1?"Photo wallpaper":LauncherStore.MODES[store.mode])+(reduced?" · reduced motion":""));
+        if(resumed)motion.resume(store.tilt&&crystal.parallax()&&!reduced,powerSave);if(rebuild)desktop.rebuild();sceneDirty=true;scene.requestRender();pageChanged();applyDesktopChrome();
     }
     private void applyWallpaper(boolean reduced){
         int source=store.preferences.getInt("wallpaper_source",0);boolean system=source==2;
         if(system){getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);getWindow().setFormat(android.graphics.PixelFormat.TRANSLUCENT);getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));}
         else{getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);getWindow().setFormat(android.graphics.PixelFormat.OPAQUE);}
         root.setBackgroundColor(system?Color.argb(Math.round(store.preferences.getInt("wallpaper_dim",20)*2.55f),0,0,0):0xFF061326);
-        wallpaper.apply(store,reduced||powerSave);
+        wallpaper.apply(store,reduced);
         boolean custom=source==3;java.io.File file=LayeredScene.file(this,false);long stamp=file.lastModified()+file.length();
         if(custom&&(layeredWallpaper.document()==null||stamp!=layeredStamp)){try{LayeredScene.Document doc=LayeredScene.read(this,false);layeredWallpaper.document(doc==null?new LayeredScene.Document():doc);layeredStamp=stamp;}catch(Exception invalid){layeredWallpaper.document(new LayeredScene.Document());layeredStamp=stamp;}}
-        layeredWallpaper.setVisibility(custom?View.VISIBLE:View.GONE);layeredWallpaper.moving(!reduced&&!powerSave&&store.tilt&&crystal.parallax()&&store.preferences.getBoolean("wallpaper_parallax",true));
-        layeredWallpaper.lighting(resumed&&!reduced&&!powerSave&&store.ambient);layeredWallpaper.materialChanged();
+        layeredWallpaper.setVisibility(custom?View.VISIBLE:View.GONE);layeredWallpaper.moving(!reduced&&store.tilt&&crystal.parallax()&&store.preferences.getBoolean("wallpaper_parallax",true));
+        layeredWallpaper.lighting(resumed&&!reduced&&store.ambient);layeredWallpaper.materialChanged();
         layeredWallpaper.setAlpha(1);layeredWallpaper.setForeground(new android.graphics.drawable.ColorDrawable(Color.argb(Math.round(store.preferences.getInt("wallpaper_dim",20)*2.55f),0,0,0)));
-        if(sceneComposer!=null)sceneComposer.motion(reduced||powerSave,store.tilt&&crystal.parallax(),store.ambient);
+        if(sceneComposer!=null)sceneComposer.motion(reduced||!resumed,store.tilt&&crystal.parallax(),store.ambient);
         scene.setVisibility(source==0||source==1&&!WallpaperStore.file(this).exists()?View.VISIBLE:View.GONE);
     }
     private void chooseWallpaperPhoto(){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),3076);}catch(RuntimeException unavailable){toast("Photo picker unavailable.");}}
@@ -426,7 +426,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
                 public void apply(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);SceneComposer editor=sceneComposer;sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,snapshot,false);LayeredScene.write(MainActivity.this,null,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(destroyed)return;store.preferences.edit().putInt("wallpaper_source",3).apply();layeredStamp=-1;applySettings(false);if(sceneComposer==editor){onPanelClose=null;closePanel();}toast("Your layered scene is applied");});}catch(Exception error){handler.post(()->{if(!destroyed){if(sceneComposer==editor)editor.failed();toast("Could not save this scene. Try fewer or smaller images.");}});}});}
                 public void exportPack(LayeredScene.Document document){exportScenePack(document);}public void importPack(){importScenePack();}
                 public void discard(){store.preferences.edit().remove("scene_creator_step").apply();onPanelClose=null;sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,null,true);}catch(Exception ignored){}});closePanel();}
-            });body.addView(sceneComposer,new LinearLayout.LayoutParams(-1,0,1));onPanelClose=()->{if(sceneComposer!=null){store.preferences.edit().putInt("scene_creator_step",sceneComposer.step()).apply();sceneComposer.persistNow();}};sceneComposer.step(store.preferences.getInt("scene_creator_step",0));sceneComposer.motion(store.reducedMotion||systemReduced||powerSave,store.tilt&&crystal.parallax(),store.ambient);
+            });body.addView(sceneComposer,new LinearLayout.LayoutParams(-1,0,1));onPanelClose=()->{if(sceneComposer!=null){store.preferences.edit().putInt("scene_creator_step",sceneComposer.step()).apply();sceneComposer.persistNow();}};sceneComposer.step(store.preferences.getInt("scene_creator_step",0));sceneComposer.motion(store.reducedMotion||systemReduced||!resumed,store.tilt&&crystal.parallax(),store.ambient);
             if(sceneFocus!=null){sceneComposer.focus(sceneFocus);sceneFocus=null;}
             if(pendingSceneImage!=null){sceneComposer.image(pendingSceneImage,pendingSceneObject);pendingSceneImage=null;}
             });
@@ -476,7 +476,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         boolean pondRipple = store.mode == 3 && store.ripples;
         boolean natureTouch = store.mode == SceneCatalog.FIREFLIES || store.mode == SceneCatalog.DEW_WEB
                 || (store.mode == SceneCatalog.OIL && store.ripples);
-        if ((pondRipple || (natureTouch && !powerSave)) && !store.reducedMotion && !systemReduced)
+        if ((pondRipple || natureTouch) && !store.reducedMotion && !systemReduced)
             rippleUntil=android.os.SystemClock.uptimeMillis()+3600;
         int[] loc=new int[2];desktop.getLocationInWindow(loc);scene.ripple((x+loc[0])/Math.max(1,root.getWidth()),(y+loc[1])/Math.max(1,root.getHeight()));
     }

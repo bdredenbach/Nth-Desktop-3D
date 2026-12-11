@@ -87,18 +87,18 @@ final class DesktopView extends FrameLayout {
             glassArt.viewport(this,store);
             lightGlass(tiltX,tiltY);
         }
-        for(DesktopCardView card:liveCards.values())card.tilt(tiltX,tiltY,reduced||powerSave);
-        if(reduced||powerSave)for(Body b:bodies)b.tile.light(0,0);
+        for(DesktopCardView card:liveCards.values())card.tilt(tiltX,tiltY,reduced);
+        if(reduced)for(Body b:bodies)b.tile.light(0,0);
     }
     private void lightGlass(float x,float y){
-        glassArt.light(reduced||powerSave?0:x,reduced||powerSave?0:y);
+        glassArt.light(reduced?0:x,reduced?0:y);
         for(Body b:bodies)if(b.cover!=null && b.shell.hits<3)b.cover.relight();
     }
     void tilt(float x,float y){
         if(glassArt!=null && (x!=tiltX || y!=tiltY))lightGlass(x,y);
         tiltX=x;tiltY=y;
-        for(DesktopCardView card:liveCards.values())card.tilt(x,y,reduced||powerSave);
-        for(Body b:bodies)b.tile.light(reduced||powerSave?0:x,reduced||powerSave?0:y);
+        for(DesktopCardView card:liveCards.values())card.tilt(x,y,reduced);
+        for(Body b:bodies)b.tile.light(reduced?0:x,reduced?0:y);
     }
     void setModal(boolean v){modal=v;foreground(foreground);if(v){grabbedBody=null;motion.pause();clearSelection();touching=false;removeCallbacks(backgroundHold);}}
     void rebuild(){
@@ -555,8 +555,7 @@ final class DesktopView extends FrameLayout {
         float time=motion.advance(dt,powerSave);
         if(time<=0)return;
         float scale=getResources().getDisplayMetrics().density;
-        // Battery Saver releases the tilt sensor. Neutral drift and deliberate throws still work.
-        float tx=powerSave?0:tiltX*store.strength,ty=powerSave?0:tiltY*store.strength;
+        float tx=tiltX*store.strength,ty=tiltY*store.strength;
         for(Body b:bodies){
             float driftX=0,driftY=0;
             if(store.ambient){

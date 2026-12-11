@@ -75,6 +75,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(phase.equals("cards")){new com.nth.desktop3d.CardsShuffle092Smoke(this,activity,outputDirectory).run();passed(s,"Desktop card placement, note actions, native drag/resize, page lifecycle, backup/preset geometry, shuffle selection, timing and pause rules passed.");return;}
             if(phase.equals("presets")){new com.nth.desktop3d.DesktopPresets091Smoke(this,activity,outputDirectory).run();passed(s,"Preset assets, widgets, shortcuts, integrity, capacity, native Save/Cancel/Apply/Undo, category ordering and lighting checks passed.");return;}
             if(phase.equals("anchors")){activity=new com.nth.desktop3d.AutoSort084Smoke(this,activity,outputDirectory).run();activity=new com.nth.desktop3d.Anchors082Smoke(this,activity,outputDirectory).run();activity=new com.nth.desktop3d.Setup083Smoke(this,activity,outputDirectory).run();passed(s,"Fixed icon centers, reachable folders, persistent setup and corner light-shaft checks passed.");return;}
+            if(phase.equals("scene_saver")){
+                new com.nth.desktop3d.Realism087Smoke(this,activity,outputDirectory).batterySaver();
+                passed(s,"Pond, canopy and meadow continue animating under Battery Saver.");return;
+            }
             if(phase.equals("nature")){
                 new com.nth.desktop3d.Realism087Smoke(this,activity,outputDirectory).nature();
                 passed(s,"Eight scenes passed rendering, tilt, freeze, rotation, persistence, gallery and backup checks.");return;

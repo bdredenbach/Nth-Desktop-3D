@@ -20,7 +20,7 @@ Card and app-tile spans are canonical layout data retained by presets/backups. T
 
 ## Scene creator and separate scene packs
 
-Each object offers **Still**, **Float**, **Orbit** or **Drift**, with independent amount and speed. Arrange objects while still in Objects; their animation plays in Depth & preview and the applied scene. Scene parallax remains independent. Animate scene objects can pause all object paths. Global ambient-off, reduced motion, background state and battery saving stop ambient paths and animated light effects. Paths are bounded and do not accumulate drift over a long session.
+Each object offers **Still**, **Float**, **Orbit** or **Drift**, with independent amount and speed. Arrange objects while still in Objects; their animation plays in Depth & preview and the applied scene. Scene parallax remains independent. Animate scene objects can pause all object paths. Global ambient-off, reduced motion and background state stop ambient paths and animated light effects. Paths are bounded and do not accumulate drift over a long session.
 
 Depth & preview adds scene light strength, color and direction. The light shades object artwork while preserving cutout alpha and also tints caustics and shafts. Light strength zero preserves the earlier appearance. Existing scenes open with Still objects and zero added light. Custom-scene launcher glass keeps its existing neutral lighting policy.
 

@@ -3,7 +3,7 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|scene_saver|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
@@ -54,8 +54,15 @@ if [ "$nth_smoke_status" -eq 0 ]; then
         # Keep UI evidence accessible even on images with restricted shared storage.
         set -- "$@" -e additionalTestOutputDir /data/user/0/com.nth.desktop3d/files/nota-ui-captures
     fi
+    if [ "$nth_suite" = scene_saver ]; then
+        adb shell dumpsys battery unplug && adb shell cmd power set-mode 1 || exit 1
+    fi
     timeout "$nth_timeout" adb shell am instrument -w -r "$@" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
+    if [ "$nth_suite" = scene_saver ]; then
+        adb shell cmd power set-mode 0
+        adb shell dumpsys battery reset
+    fi
     cat "$nth_output/instrumentation.log"
     if ! grep -Fq 'OK (' "$nth_output/instrumentation.log" || ! grep -Eq '^INSTRUMENTATION_CODE: -1' "$nth_output/instrumentation.log"; then nth_smoke_status=1; fi
 fi

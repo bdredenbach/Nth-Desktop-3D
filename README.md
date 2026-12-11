@@ -133,8 +133,9 @@ of the dock, and panel positions respect asymmetric cutouts.
 
 3D settings provides tilt on/off, depth strength, recentering, ambient motion,
 reduced motion, menu and transition styles, fish count/speed, ripples and shadows.
-Android's disabled-animation setting is respected. Battery saver pauses tilt
-and physics and limits scenery rendering to 30 fps. Sensor listeners and rendering
+Battery Saver keeps the scenes moving and interactive. It caps built-in scene rendering
+at 30 fps and requests tilt updates at 20 Hz. Reduced Motion and Android's
+disabled-animation setting still take priority. Sensor listeners and rendering
 stop when the Activity pauses. Feed and weather requests use network access; optional media and gesture services run only after access is explicitly granted in Android settings.
 
 ## Build and verify

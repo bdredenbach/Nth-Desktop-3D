@@ -34,7 +34,6 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private volatile int sceneMode, count = 5;
     private volatile float tiltX, tiltY, strength = .5f, speed = .6f, crystalDepth = .60f, crystalMotion = .35f, waterLight=.75f;
     private volatile boolean crystalParallax = true, crystalShadows = true;
-    private volatile boolean allowScatter;
     private volatile boolean ambient = true, reduced, ripple = true, shadows = true;
     private int aPosition, uResolution, uTilt, uTime, uMotion, uMode, uCount, uSpeed, uRipple, uShadow, uTouches, uWaterLight;
     private final int[] sceneTextures=new int[8];
@@ -75,13 +74,13 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     }
 
     private static FloatBuffer buffer(float[] data) { FloatBuffer b=ByteBuffer.allocateDirect(data.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(data).position(0);return b; }
-    public void configure(LauncherStore store, boolean powerSave, boolean systemReduced) {
+    public void configure(LauncherStore store, boolean reducedMotion) {
         sceneMode=store.mode; count=store.fishCount; strength=store.strength; speed=store.fishSpeed;
-        reduced=store.reducedMotion || systemReduced; ambient=store.ambient && !powerSave && !reduced;
-        allowScatter=!powerSave;
+        reduced=reducedMotion; ambient=store.ambient && !reduced;
         ripple=store.ripples && !reduced; shadows=store.shadows;
         waterLight=Math.max(0,Math.min(100,store.preferences.getInt("aquatic_light",75)))/100f;
     }
+    boolean ambientMotion(){return ambient;}
     public void configureCrystal(CrystalPreferences prefs) {
         crystalDepth=prefs.depth()/100f; crystalMotion=prefs.motion()/100f;
         crystalParallax=prefs.parallax(); crystalShadows=prefs.shadows();
@@ -238,20 +237,20 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                         int source=((touchIndex+3-i)&3)*3;
                         oilTaps[target]=touchData[source];
                         oilTaps[target+1]=touchData[source+1];
-                        oilTaps[target+2]=i<count && ripple && allowScatter
+                        oilTaps[target+2]=i<count && ripple
                                 ? Math.max(0,t-touchData[source+2]) : 100;
                     }
                 }
                 tx = touchData[last];
                 ty = touchData[last+1];
-                age = reduced || !allowScatter ? 100 : Math.max(0,t-touchData[last+2]);
+                age = reduced ? 100 : Math.max(0,t-touchData[last+2]);
             }
             float sceneTime=selectedMode==SceneCatalog.RAIN?rain.pane.elapsed():(ambient?t:0);
             if(selectedMode==SceneCatalog.DEW_WEB){
                 dew.prepare(width,height);
                 synchronized(touchData){
                     int first=Math.max(dewTouchIndex,touchIndex-4);
-                    if(!reduced && allowScatter){
+                    if(!reduced){
                         for(int n=first;n<touchIndex;n++){
                             int entry=(n%4)*3;
                             dew.tap(touchData[entry],touchData[entry+1],x,y);
@@ -259,7 +258,7 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
                     }
                     dewTouchIndex=touchIndex;
                 }
-                sceneTime=dew.advance(dt,reduced||!allowScatter?0:frameDt);
+                sceneTime=dew.advance(dt,reduced?0:frameDt);
             }
             naturePrograms[index].draw(quad,width,height,x,y,sceneTime,tx,ty,age,rain,leaves,oilTaps);
             if(selectedMode==SceneCatalog.DEW_WEB)dew.draw(x,y);

@@ -23,10 +23,10 @@ final class SceneLighting {
         Context current=context;while(current instanceof ContextWrapper){if(current instanceof MainActivity){SceneLighting shared=((MainActivity)current).sceneLighting();if(shared!=null)return shared;}Context base=((ContextWrapper)current).getBaseContext();if(base==current)break;current=base;}
         return new SceneLighting(context); // Standalone snapshots use the neutral legacy material.
     }
-    void configure(LauncherStore store,CrystalPreferences crystal,boolean powerSave,boolean systemReduced){
+    void configure(LauncherStore store,CrystalPreferences crystal,boolean reducedMotion){
         int source=store.preferences.getInt("wallpaper_source",0);mode=source==0||source==1&&!WallpaperStore.file(context).exists()?store.mode:-1;
         enabled=store.preferences.getBoolean("scene_lighting",true);strength=store.preferences.getInt("scene_light_strength",VisualDefaults.LIGHT_STRENGTH);
-        steady=store.reducedMotion||systemReduced||powerSave;
+        steady=reducedMotion;
         tiltGain=store.strength*(crystal.depth()/100f)*2f*(crystal.motion()/35f);
         moving=store.ambient&&crystal.dynamicLighting()&&!steady;
         if(steady||!store.tilt||!crystal.parallax()||!crystal.dynamicLighting()){tiltX=0;tiltY=0;}

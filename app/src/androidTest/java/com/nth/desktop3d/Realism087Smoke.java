@@ -16,6 +16,28 @@ public final class Realism087Smoke {
     public Realism087Smoke(Instrumentation test,MainActivity activity,String output){this.test=test;this.activity=activity;this.output=output;}
     public void run()throws Exception { run(new int[]{0,2,5,7,10,3,6,4,8,9,SceneCatalog.WILDFLOWERS}); }
     public void nature()throws Exception { run(new int[]{11,12,13,14,15,16,17,18,SceneCatalog.WILDFLOWERS}); }
+    public void batterySaver()throws Exception {
+        check(activity.getSystemService(PowerManager.class).isPowerSaveMode(),"Enable Battery Saver for this trial");
+        LauncherStore store=(LauncherStore)field("store");
+        int mode=store.mode, source=store.preferences.getInt("wallpaper_source",0);
+        boolean ambient=store.ambient, reduced=store.reducedMotion, tilt=store.tilt;
+        try{
+            main(()->{store.tilt=false;store.ambient=true;store.reducedMotion=false;store.preferences.edit().putInt("wallpaper_source",0).apply();});
+            for(int chosen:new int[]{3,SceneCatalog.CANOPY,SceneCatalog.WILDFLOWERS}){
+                main(()->{store.mode=chosen;apply();});
+                idle(1300);
+                Bitmap first=frame();
+                try{
+                    idle(1100);
+                    Bitmap second=capture((SceneSurface)field("scene"));
+                    try{check(difference(first,second,0)>.05,"Battery Saver froze "+LauncherStore.MODES[chosen]);}
+                    finally{second.recycle();}
+                }finally{first.recycle();}
+            }
+        }finally{
+            main(()->{store.mode=mode;store.tilt=tilt;store.ambient=ambient;store.reducedMotion=reduced;store.preferences.edit().putInt("wallpaper_source",source).apply();apply();});
+        }
+    }
     private void run(int[] modes)throws Exception {
         LauncherStore s=(LauncherStore)field("store");CrystalPreferences prefs=new CrystalPreferences(activity);
         AtomicReference<SettingsModel> selected=new AtomicReference<>();main(()->selected.set((SettingsModel)fieldModel()));SettingsModel model=selected.get();int originalMode=s.mode,source=s.preferences.getInt("wallpaper_source",0),orientation=activity.getRequestedOrientation();float strength=s.strength;
@@ -55,6 +77,10 @@ public final class Realism087Smoke {
         CountDownLatch rendered=new CountDownLatch(1);
         main(()->scene.surfaceRedrawNeededAsync(scene.getHolder(),rendered::countDown));
         if(!rendered.await(8,TimeUnit.SECONDS))throw new AssertionError("GLES redraw did not finish before scene capture");
+        return capture(scene);
+    }
+    // PixelCopy only. Forcing a redraw here would hide a stopped frame scheduler.
+    private Bitmap capture(SceneSurface scene)throws Exception {
         AtomicReference<Bitmap> result=new AtomicReference<>();AtomicInteger status=new AtomicInteger(-1);CountDownLatch ready=new CountDownLatch(1);main(()->{Bitmap b=Bitmap.createBitmap(scene.getWidth(),scene.getHeight(),Bitmap.Config.ARGB_8888);result.set(b);PixelCopy.request(scene,b,value->{status.set(value);ready.countDown();},new Handler(Looper.getMainLooper()));});if(!ready.await(5,TimeUnit.SECONDS)||status.get()!=PixelCopy.SUCCESS){result.get().recycle();throw new AssertionError("Could not capture native scene surface: "+status.get());}return result.get();}
     private double difference(Bitmap a,Bitmap b,float from){long sum=0,n=0;for(int y=Math.round(a.getHeight()*from);y<a.getHeight();y+=3)for(int x=0;x<a.getWidth();x+=3){int p=a.getPixel(x,y),q=b.getPixel(x,y);sum+=Math.abs((p>>16&255)-(q>>16&255))+Math.abs((p>>8&255)-(q>>8&255))+Math.abs((p&255)-(q&255));n+=3;}return sum/(double)Math.max(1,n);}
     private void save(Bitmap b,String name)throws Exception{File dir=output==null?new File(activity.getExternalFilesDir(null),"verification"):new File(output);dir.mkdirs();try(FileOutputStream out=new FileOutputStream(new File(dir,name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}}

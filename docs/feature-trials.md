@@ -17,7 +17,7 @@ The owner approved trying all eight ideas one at a time. Each feature gets its o
 
 The owner accepted the 0.8.9 phone result. Fresh initialization in 0.9.0 uses rounded-square app and folder shells, scene matching on and strength 100. Saved settings and the previous implicit appearance of existing installs are preserved. Both icon shape controls now live in Look & feel. Off or strength zero restores the neutral 0.8.8 materials.
 
-Try Spatial Desktop, Aurora Veil and Parallax Lava, followed by a space or water scene. Inspect app and folder shells, an open folder, menus/cards and the optional dock. Aurora highlights should move gently with ambient animation; ambient off, reduced motion and battery saving keep the temporal sweep still. Tilt uses the current controls. Check that labels stay clear and fading-menu empty areas remain transparent.
+Try Spatial Desktop, Aurora Veil and Parallax Lava, followed by a space or water scene. Inspect app and folder shells, an open folder, menus/cards and the optional dock. Aurora highlights should move gently with ambient animation; ambient off and reduced motion keep the temporal sweep still. Enable Battery Saver with ambient motion on and check that the highlights continue moving. Tilt uses the current controls. Check that labels stay clear and fading-menu empty areas remain transparent.
 
 This first trial matches the eleven built-in 3D scenes. Photo, custom layered and Android wallpapers retain neutral lighting. Scene matching uses bounded reflection maps and a shared scene-clock light model; it does not read back the full GPU framebuffer each frame.
 

@@ -14,7 +14,7 @@ IconOptics is the pure-Java material rasterizer used directly by IconShellDrawab
 
 IconShellDrawable shares bounded 192-pixel ARGB textures in a 24-entry cache; it retains/reuses active bitmaps safely and decodes the reflection photograph once at 128-pixel resolution. Changing tilt updates only a lightweight glass-cover gradient, not the raster. The cover is drawn above the actual installed app art and folder children so they sit beneath the same lens. Menus, desktop tiles, folder/app shape previews and desktop-management miniatures use the same shell/cover. Global material/transparency choices still apply; shadows and dynamic lighting follow their existing preferences. Transparency endpoints control the core while retaining reflective edges.
 
-Gravity's frame integration, collision response, widget avoidance, input/drag behavior, physics tile sizing, pinning and saved positions are unchanged. DesktopView changes only send presentation light values to tile drawables and reset those values for reduced motion/power saving. No layout migration or backup schema change is needed.
+Gravity's frame integration, collision response, widget avoidance, input/drag behavior, physics tile sizing, pinning and saved positions are unchanged. DesktopView changes only send presentation light values to tile drawables and reset those values for reduced motion. No layout migration or backup schema change is needed.
 
 ## Validation
 
