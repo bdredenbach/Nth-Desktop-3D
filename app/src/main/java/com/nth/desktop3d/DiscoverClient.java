@@ -47,13 +47,30 @@ final class DiscoverClient {
     void pause(){resumed=false;close();state();persist();}
     void stop(){started=false;close();state();}
     private void state(){if(overlay==null||!attached)return;int flags=(started?1:0)|(resumed?2:0);remote("Activity lifecycle",()->{if(apiVersion>=4)overlay.setActivityState(flags);else if(resumed)overlay.onResume();else overlay.onPause();});}
-    void reconnect(){disconnect();bindingSession=java.util.UUID.randomUUID().toString();requested=false;opening=false;cleanNextBind=true;activity.getSharedPreferences("discover_connection",0).edit().putBoolean("clean_attach",true).apply();failed=false;ready=false;result="NOT_TRIED";status="Ready to retry";}
-    void providerChanged(){boolean reopen=requested||showing;reconnect();if(reopen&&resumed)main.post(this::open);}
+    private void freshBinding(){
+        disconnect();
+        bindingSession=java.util.UUID.randomUUID().toString();
+        cleanNextBind=true;
+    }
+    void reconnect(){
+        persist();
+        freshBinding();
+        events.clear();
+        requested=opening=failed=false;
+        activity.getSharedPreferences("discover_connection",0).edit().putBoolean("clean_attach",true).apply();
+        result="NOT_TRIED";
+        status="Ready to retry";
+    }
+    void providerChanged(){
+        boolean reopen=requested||showing;
+        reconnect();
+        if(reopen&&resumed)open();
+    }
     void configurationChanged(){close();if(overlay!=null){quiet(()->overlay.windowDetached(true));attached=false;attach(generation);}}
     void open(){
         if(destroyed)return;
         if(requested||showing)return;
-        if(failed||(bound&&overlay==null))disconnect();
+        if(failed||(bound&&overlay==null))freshBinding();
         requested=true;opening=false;allowScroll=false;failed=false;reporting=false;rebound=false;if(!bound)legacyAttach=false;recoveryStep=0;began=SystemClock.elapsedRealtime();events.clear();attempt++;result="CONNECTING";event("User requested Google Discover");
         if(!bound&&!connect())return;
         if(usable&&overlay!=null){openReady();return;}
@@ -93,18 +110,41 @@ final class DiscoverClient {
                     overlay=ILauncherOverlay.Stub.asInterface(binder);desktop.post(()->attach(token));
                 }catch(RemoteException|RuntimeException error){remoteFailure("Service connection",error);}
             }
-            @Override public void onServiceDisconnected(ComponentName name){lost(token,"SERVICE_DISCONNECTED","Google's overlay service disconnected.");}
+            @Override public void onServiceDisconnected(ComponentName name){bindingInterrupted(token,"SERVICE_DISCONNECTED","Google's overlay service disconnected.");}
             @Override public void onNullBinding(ComponentName name){lost(token,"NULL_BINDING","Google returned no overlay connection. Its access rules may reject this launcher build.");}
             @Override public void onBindingDied(ComponentName name){
-                if(!destroyed&&token==generation&&(requested||showing)&&resumed&&!rebound){
-                    rebound=true;disconnect();cleanNextBind=true;requested=true;opening=false;failed=false;recoveryStep=0;began=SystemClock.elapsedRealtime();attempt++;result="CONNECTING";status="Refreshing Google Discover after an update";int retry=generation;event("Binding expired after an update; making one fresh connection");
-                    main.postDelayed(()->{if(!destroyed&&requested&&resumed&&retry==generation&&connect()){schedule(STARTUP_MS,false);scheduleRecovery();}},500);
-                }else lost(token,"BINDING_DIED","The Google connection expired. Retry to reconnect.");
+                bindingInterrupted(token,"BINDING_DIED","The Google connection expired. Retry to reconnect.");
             }
         };
         try{bound=activity.bindService(bindIntent,connection,Context.BIND_AUTO_CREATE|Context.BIND_IMPORTANT|Context.BIND_ADJUST_WITH_ACTIVITY);event("bindService returned "+bound);if(!bound){fail("BIND_REJECTED","Android could not bind Google's overlay service.");return false;}return true;}
         catch(SecurityException denied){bound=false;event(denied.getClass().getSimpleName()+": "+safe(denied));fail("PERMISSION_DENIED","Google or Android rejected this launcher’s access to the overlay service.");return false;}
         catch(RuntimeException error){bound=false;remoteFailure("Bind",error);return false;}
+    }
+    private void bindingInterrupted(int token,String code,String message){
+        if(destroyed||token!=generation)return;
+        if(!resumed||(!requested&&!showing)||rebound){
+            lost(token,code,message);
+            return;
+        }
+        // A dead connection may retain its binding identity. Give a foreground
+        // swipe one new session, even if the provider exited while visible.
+        if(showing)began=SystemClock.elapsedRealtime();
+        rebound=true;
+        freshBinding();
+        requested=true;
+        opening=false;
+        recoveryStep=0;
+        result="CONNECTING";
+        status="Reconnecting to Google Discover";
+        event(code+" · opening a fresh binding session");
+        returned();
+        int session=generation;
+        main.postDelayed(()->{
+            if(destroyed||!resumed||!requested||session!=generation)return;
+            long remaining=STARTUP_MS-(SystemClock.elapsedRealtime()-began);
+            if(remaining<=0){fail(code,message);return;}
+            if(connect()){schedule(remaining,false);scheduleRecovery();}
+        },500);
     }
     private void visible(String reason){
         showing=true;requested=false;opening=false;ready=usable=true;allowScroll=true;cancelDeadline();cancelRecovery();result="VISIBLE";status="Google Discover overlay is visible";event(reason);persist();
@@ -164,7 +204,7 @@ final class DiscoverClient {
                 scheduleRecovery();
             }else{
                 event("Still no readiness callback; reconnecting with legacy window attachment");
-                long remaining=STARTUP_MS-(SystemClock.elapsedRealtime()-began);disconnect();legacyAttach=true;cleanNextBind=true;bindingSession=java.util.UUID.randomUUID().toString();event("Created a fresh binding session to discard a cached silent connection");
+                long remaining=STARTUP_MS-(SystemClock.elapsedRealtime()-began);freshBinding();legacyAttach=true;event("Created a fresh binding session to discard a cached silent connection");
                 if(remaining>0&&connect())schedule(remaining,false);
             }
             persist();
@@ -184,7 +224,20 @@ final class DiscoverClient {
     private void schedule(long delay,boolean display){cancelDeadline();int token=generation,request=attempt;deadline=()->{if(destroyed||token!=generation||request!=attempt||!requested||showing||failed)return;if(display){requested=false;opening=false;result="OPEN_UNCONFIRMED";status="Google is connected. Automatic retries are paused because display confirmation is missing. Keep the feed open or retry when needed.";event("Display confirmation missing; kept connection and paused automatic recovery");persist();attention.run();}else if(overlay==null)fail("SERVICE_TIMEOUT","Android accepted the bind request but Google did not return a service within 15 seconds.");else if(serviceStatus<0)fail("NO_STATUS","Google connected but sent no readiness response within 15 seconds, including after a fresh connection. Open the Google app, then retry; its feed service may be stalled.");else fail("CONTENT_NOT_READY","Google connected but reported that feed content was not ready after 15 seconds. Check Discover in the Google app, then retry.");};main.postDelayed(deadline,delay);}
     private void cancelDeadline(){if(deadline!=null)main.removeCallbacks(deadline);deadline=null;}
     boolean close(){boolean was=showing||requested||opening||needsAttention();boolean canceled=requested&&!failed;boolean wasVisible=showing;requested=false;opening=false;allowScroll=false;cancelDeadline();cancelRecovery();if(overlay!=null)quiet(()->overlay.closeOverlay(0));showing=false;desktop.setTranslationX(0);if(canceled){result="CANCELED";status="Google Discover connection canceled";event("User left or canceled the pending connection");persist();}else if(!failed&&(wasVisible||needsAttention())){result=ready?"READY":"IDLE";status=ready?"Google Discover connected":"Google Discover closed";event("User closed the feed");persist();}if(was)returned();return was;}
-    private void lost(int token,String code,String message){if(destroyed||token!=generation)return;boolean waiting=requested;ready=usable=false;overlay=null;attached=false;showing=false;desktop.setTranslationX(0);returned();event(code);if(waiting)fail(code,message);else{if(!result.equals("CANCELED")){result=code;status=message;}persist();}}
+    private void lost(int token,String code,String message){
+        if(destroyed||token!=generation)return;
+        boolean active=requested||showing;
+        freshBinding();
+        if(active){
+            requested=true;
+            fail(code,message);
+        }else{
+            if(!result.equals("CANCELED")){result=code;status=message;}
+            event(code);
+            persist();
+            returned();
+        }
+    }
     private void fail(String code,String message){boolean notify=requested&&!destroyed;failed=true;requested=false;opening=false;allowScroll=false;ready=false;cancelDeadline();cancelRecovery();result=code;status=message;event(code+" · "+message);if(overlay!=null)quiet(()->overlay.closeOverlay(0));showing=false;desktop.setTranslationX(0);returned();persist();if(notify&&!reporting){reporting=true;main.post(()->{reporting=false;if(!destroyed&&failed)unavailable.run();});}}
     private interface Remote {void run()throws RemoteException;}
     private boolean remote(String stage,Remote work){try{work.run();return true;}catch(RemoteException|RuntimeException error){remoteFailure(stage,error);return false;}}

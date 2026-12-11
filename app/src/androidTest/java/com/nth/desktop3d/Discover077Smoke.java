@@ -20,6 +20,14 @@ public final class Discover077Smoke {
             main(client::providerChanged);await(client::showing,"Google provider update left an in-flight connection stuck");
             main(()->{client.reconnect();client.open();});await(client::showing,"Repair did not recover stale registration");check(client.report().contains("clearing the previous Google window registration"),"Repair did not submit a clean handshake");
             main(()->{client.disable();set(client,"cleanNextBind",false);activity.getSharedPreferences("discover_connection",0).edit().putBoolean("clean_attach",false).apply();new LauncherUpdateReceiver().onReceive(activity,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));client.open();});await(client::showing,"Update marker did not trigger a fresh connection");
+            String previousSession=(String)field(client,"bindingSession");
+            ServiceConnection oldConnection=(ServiceConnection)field(client,"connection");
+            ComponentName service=new ComponentName("com.nth.desktop3d.widgetfixture","com.nth.desktop3d.widgetfixture.FixtureDiscoverService");
+            main(()->oldConnection.onServiceDisconnected(service));
+            await(client::showing,"A disconnected visible feed did not recover");
+            check(!previousSession.equals(field(client,"bindingSession")),"Automatic repair reused the expired binding identity");
+            main(()->oldConnection.onBindingDied(service));
+            check(client.showing(),"A callback from the expired connection closed the new feed");
             check(!activity.getSharedPreferences("discover_connection",0).getBoolean("clean_attach",true),"Successful connection did not acknowledge the update");check(layout.equals(((LauncherStore)field(activity,"store")).preferences.getString("layout","")),"Discover repair changed the desktop layout");
         }finally{main(()->{client.disable();set(client,"targetOverride",null);prefs.setFeedProvider(provider);prefs.setFeedEnabled(enabled);});}
     }

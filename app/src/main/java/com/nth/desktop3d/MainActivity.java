@@ -73,6 +73,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private LayerSceneView layeredWallpaper;private SceneComposer sceneComposer;private long layeredStamp=-1;private byte[] pendingSceneImage;private boolean pendingSceneObject;
     private android.app.AlertDialog restoreConfirmation,backupProgress;
     private boolean fullRestoreRunning;
+    private boolean refreshingLauncher;
 
     private SetupGuide setupGuide;
     private final Runnable setupReturn=()->restoreSetup();
@@ -207,6 +208,11 @@ public final class MainActivity extends Activity implements MotionController.Lis
         catalog.launcher.registerCallback(packageCallback,handler);
         registerReceiver(powerReceiver,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
         applySettings(true);applyCrystalAppearance();reloadApps();
+        // A manual refresh returns to the current desktop, even if the activity
+        // originally opened to handle a pin-shortcut request.
+        if(state!=null&&state.getBoolean("launcher_refresh")){
+            setIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClass(this,MainActivity.class));
+        }
         boolean shortcutHandled=shortcuts.handle(getIntent());
         if(setupPending())handler.post(this::welcome);
         else {
@@ -369,7 +375,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             return;
         }
         Bundle batch=batchApps==null?null:batchApps.state();if(drawerDrags!=null)drawerDrags.cancel();int setup=setupGuide==null?-1:setupGuide.step();boolean cards=cardsView!=null,managing=desktopManager!=null,composing=sceneComposer!=null;Bundle feedState=nativeFeed==null?null:nativeFeed.state();closePanel();if(discover!=null)discover.configurationChanged();motion.recenter();clock.setTextSize(compact()?30:54);desktop.rebuild();root.requestApplyInsets();if(batch!=null)handler.post(()->restoreBatchApps(batch));else if(composing)handler.post(this::showSceneCreator);else if(setup>=0)handler.post(()->showSetup(setup));else if(managing)handler.post(this::showDesktopManager);else if(cards)handler.post(()->showCards(cardsQuery));else if(feedState!=null)handler.post(()->{showNativeFeed();nativeFeed.restore(feedState);});}
-    @Override protected void onSaveInstanceState(Bundle state){batchUninstall.save(state);if(batchApps!=null)state.putBundle("batchApps",batchApps.state());if(sceneComposer!=null){sceneComposer.persistNow();state.putBoolean("scene_creator",true);}if(setupGuide!=null)state.putInt("setup_step",setupGuide.step());if(desktopManager!=null)state.putBoolean("desktop_manager",true);if(settingsStudio!=null)state.putString("settings_page",settingsStudio.page());if(nativeFeed!=null)state.putBundle("native_feed",nativeFeed.state());super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){if(refreshingLauncher)state.putBoolean("launcher_refresh",true);batchUninstall.save(state);if(batchApps!=null)state.putBundle("batchApps",batchApps.state());if(sceneComposer!=null){sceneComposer.persistNow();state.putBoolean("scene_creator",true);}if(setupGuide!=null)state.putInt("setup_step",setupGuide.step());if(desktopManager!=null)state.putBoolean("desktop_manager",true);if(settingsStudio!=null)state.putString("settings_page",settingsStudio.page());if(nativeFeed!=null)state.putBundle("native_feed",nativeFeed.state());super.onSaveInstanceState(state);}
     @Override public void onBackPressed(){if(inSetupHelp()){returnToSetup();return;}if(setupGuide!=null){setupGuide.back();return;}if(sceneComposer!=null&&sceneComposer.step()>0){sceneComposer.step(sceneComposer.step()-1);return;}if(desktopManager!=null&&desktopManager.cancelDrag())return;if(drawerDrags!=null&&drawerDrags.active()){drawerDrags.cancel();return;}if(discover!=null&&discover.close())return;if(settingsStudio!=null&&settingsStudio.back())return;if(nativeFeed!=null&&nativeFeed.back())return;if(overlay!=null)requestClosePanel();else if(store.page!=store.homePage()){store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}
     @Override public int displayRotation(){return getWindowManager().getDefaultDisplay().getRotation();}
     @Override public void onTilt(float x,float y){if(Math.abs(x-currentX)>.002f||Math.abs(y-currentY)>.002f)sceneDirty=true;currentX=x;currentY=y;if(scene!=null){LayeredScene.Document doc=liveDocument();float gain=doc==null?1:doc.motion&&store.preferences.getBoolean("wallpaper_parallax",true)?doc.strength*doc.backgroundDepth*2:0;scene.tilt(x*gain,y*gain);}if(wallpaper!=null)wallpaper.tilt(x,y);if(layeredWallpaper!=null&&layeredWallpaper.getVisibility()==View.VISIBLE)layeredWallpaper.tilt(x,y);if(sceneComposer!=null)sceneComposer.tilt(x,y);if(desktop!=null)desktop.tilt(x,y);if(settingsStudio!=null)settingsStudio.tilt(x,y);if(desktopManager!=null)desktopManager.tilt(x,y);if(cardsView!=null)cardsView.tilt(x,y);if(nativeFeed!=null)nativeFeed.tilt(x,y);}
@@ -1016,6 +1022,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         paragraph(body,discover.status());
         paragraph(body,"Google Discover uses the Google app. Reconnect, check its settings, or choose Nth Feed below.");
         action(body,"Repair Google Discover",this::retryDiscover);
+        action(body,getString(R.string.refresh_launcher),this::refreshLauncher);
         action(body,"Connection details",this::showDiscoverDetails);
         action(body,"Google app info",this::googleAppInfo);
         action(body,"Open Google app",this::openGoogleFeed);
@@ -1497,9 +1504,25 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void openSystem(String action){try{startActivity(new Intent(action));}catch(RuntimeException e){toast("That settings screen is unavailable on this device.");}}
     private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException error){return "";}}
     private void showAbout(){
-        LinearLayout body=scrollBody(openSettingsPanel("Nth Desktop 3D"));paragraph(body,"Version "+appVersion()+"\n\nSeven scenes. One desktop.\n\nTilt gently to explore depth. Swipe the desktop or use the arrows to turn pages. Hold an app for its menu. Hold the taskbar for desktop options.\n\nScene studio changes the environment. 3D settings mixes the transition and menu style independently.");
-        paragraph(body,"This first version includes app launching, persistent shortcuts and folders, Nth Notes, Calculator, Calendar, scene controls, and Android settings shortcuts. Android widgets support direct hold/drag, cell snapping and resizing. The wider Nth utility suite and .nthdesktop imports are planned for later passes.");
-        action(body,"Scene studio",this::showModes);action(body,"3D settings",this::showSettings);action(body,"Set default Home",this::requestHome);
+        LinearLayout body=scrollBody(openSettingsPanel("Nth Desktop 3D"));
+        paragraph(body,"Version "+appVersion()+" · "+LauncherStore.MODES.length+" built-in scenes");
+        paragraph(body,"Tilt your phone to explore a scene. Swipe between desktop pages, hold an app for its menu, or hold the taskbar for desktop options.");
+        paragraph(body,"In Scene studio, mix backgrounds, animals, insects and objects. Name your scene and take its cover photo, or share it as a scene pack.");
+        action(body,"Scene studio",this::showModes);
+        action(body,"3D settings",this::showSettings);
+        action(body,"Set default Home",this::requestHome);
+        section(body,"Launcher tools");
+        action(body,getString(R.string.refresh_launcher),this::refreshLauncher);
+        paragraph(body,"Refresh reloads the current desktop and keeps your layout, widgets and saved scenes.");
+        action(body,"Discover connection",this::showDiscoverDetails);
+    }
+    private void refreshLauncher(){
+        if(refreshingLauncher||fullRestoreRunning)return;
+        refreshingLauncher=true;
+        closePanel();
+        discover.reconnect();
+        toast("Refreshing desktop");
+        recreate();
     }
     private void queueSetupReturn(){handler.removeCallbacks(setupReturn);handler.post(setupReturn);}
     private boolean inSetupHelp(){

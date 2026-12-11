@@ -1,4 +1,5 @@
 <resources><string name="app_name">Nth Desktop 3D</string><string name="app_name_discover_test">Nth Desktop 3D · Discover Test</string>    <string name="gesture_access_description">Optional launcher gestures for notifications, quick settings, recent apps and screen lock. Does not read screen contents or typing.</string>
     <string name="discover_recovery_hint">If it stalls after an update, retry or force close the Google app and swipe right again.</string>
     <string name="ask_nth_nota_ai">Ask Nth Nota AI</string>
+    <string name="refresh_launcher">Refresh 3D Desktop Launcher</string>
 </resources>
