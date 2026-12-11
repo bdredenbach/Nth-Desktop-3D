@@ -34,9 +34,9 @@ final class SceneMenu {
     }
 
     void action(String label,Runnable action) {
-        Button button=Ui.quiet(context,label,()->{dialog.dismiss();action.run();});
+        Button button=OptionStyle.row(context,label,()->{dialog.dismiss();action.run();});
         button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        rows.addView(button,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams space=new LinearLayout.LayoutParams(-1,-2);space.bottomMargin=Ui.dp(context,6);rows.addView(button,space);
     }
 
     AlertDialog show() {

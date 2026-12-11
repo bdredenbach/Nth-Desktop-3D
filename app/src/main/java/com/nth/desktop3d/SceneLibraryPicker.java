@@ -17,6 +17,7 @@ final class SceneLibraryPicker {
         List<SceneLibrary.Entry> entries=SceneLibrary.list(group);
         GridView grid=new GridView(context);
         grid.setPadding(Ui.dp(context,8),Ui.dp(context,8),Ui.dp(context,8),Ui.dp(context,8));
+        grid.setDrawSelectorOnTop(true);grid.setSelector(Ui.touch(context,null,14));
         grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(Ui.dp(context,112));
         grid.setVerticalSpacing(Ui.dp(context,6));grid.setHorizontalSpacing(Ui.dp(context,6));
         AlertDialog dialog=new AlertDialog.Builder(context).setTitle(group.title).setView(grid).setNegativeButton("Cancel",null).create();
@@ -29,7 +30,7 @@ final class SceneLibraryPicker {
             public View getView(int p,View recycled,ViewGroup parent){
                 LinearLayout cell=(LinearLayout)recycled;
                 if(cell==null){
-                    cell=Ui.column(context);cell.setGravity(Gravity.CENTER);cell.setBackgroundColor(0xFF15252A);
+                    cell=Ui.column(context);cell.setGravity(Gravity.CENTER);cell.setBackground(OptionStyle.card(context));cell.setClipToOutline(true);
                     cell.setLayoutParams(new AbsListView.LayoutParams(-1,Ui.dp(context,112)));
                     ImageView image=new ImageView(context);cell.addView(image,new LinearLayout.LayoutParams(-1,Ui.dp(context,73)));
                     TextView name=Ui.text(context,"",12,0xFFF0F3F2);name.setGravity(Gravity.CENTER);name.setMaxLines(2);cell.addView(name,new LinearLayout.LayoutParams(-1,Ui.dp(context,36)));

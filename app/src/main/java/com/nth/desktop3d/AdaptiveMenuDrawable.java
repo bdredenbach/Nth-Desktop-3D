@@ -21,6 +21,8 @@ final class AdaptiveMenuDrawable extends Drawable {
     private final float density;
     private long previousHash=Long.MIN_VALUE;
     private int radius=26,alpha=255;
+    private Drawable backing;
+    void backing(Drawable value){backing=value;invalidateSelf();}
     private SceneLighting lighting;private SceneLight.Frame previousLight;
     AdaptiveMenuDrawable(float density){this.density=density;}
     AdaptiveMenuDrawable(android.content.Context context){this(context.getResources().getDisplayMetrics().density);lighting=SceneLighting.from(context);lighting.watch(this);}
@@ -38,7 +40,7 @@ final class AdaptiveMenuDrawable extends Drawable {
         for(int i=0;i<values.length;i++){float next=Math.abs(targets[i]-values[i])<.002f?targets[i]:values[i]+(targets[i]-values[i])*blend;if(next!=values[i])changed=true;values[i]=next;int color=(Math.round(next*255)<<24)|0x00081728;pixels[i]=light==null?color:light.surface(color,(i%COLS)/(float)COLS+(i/COLS)/(float)ROWS-1);}
         if(changed){bitmap.setPixels(pixels,0,COLS,0,0,COLS,ROWS);invalidateSelf();}
     }
-    @Override public void draw(Canvas canvas){RectF b=new RectF(getBounds());clip.reset();clip.addRoundRect(b,radius*density,radius*density,Path.Direction.CW);int save=canvas.save();canvas.clipPath(clip);paint.setAlpha(alpha);canvas.drawBitmap(bitmap,null,b,paint);canvas.restoreToCount(save);}
+    @Override public void draw(Canvas canvas){RectF b=new RectF(getBounds());clip.reset();clip.addRoundRect(b,radius*density,radius*density,Path.Direction.CW);int save=canvas.save();canvas.clipPath(clip);if(backing!=null){backing.setBounds(getBounds());backing.setAlpha(alpha);backing.draw(canvas);}paint.setAlpha(alpha);canvas.drawBitmap(bitmap,null,b,paint);canvas.restoreToCount(save);}
     @Override public void setAlpha(int alpha){this.alpha=alpha;invalidateSelf();}
     @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
     @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}

@@ -55,25 +55,26 @@ final class Ui {
         TextView t=new TextView(c);t.setText(s);t.setTextSize(sp);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);
         t.setShadowLayer(dp(c,1.5f),0,dp(c,1),0xB0000000);t.setFontFeatureSettings("kern");return t;
     }
-    static Button button(Context c,String s,Runnable action) {
+    private static Button baseButton(Context c,String s,Runnable action) {
         Button b=new Button(c);b.setText(s);b.setTextSize(14);b.setTextColor(TEXT);b.setAllCaps(false);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         b.setMinHeight(dp(c,48));b.setMinimumHeight(dp(c,48));b.setMinWidth(0);b.setMinimumWidth(0);b.setStateListAnimator(null);b.setSingleLine(false);b.setEllipsize(null);
-        b.setBackground(touch(c,satin(c,0xB52D5268,0xC016273E,14),14));
+        b.setBackgroundTintList(null);
         b.setPadding(dp(c,16),dp(c,8),dp(c,16),dp(c,8));if(action!=null)b.setOnClickListener(v->action.run());return b;
     }
+    static Button button(Context c,String s,Runnable action){Button b=baseButton(c,s,action);b.setBackground(OptionStyle.control(c));return b;}
     static void addPanelTitle(LinearLayout heading,String title,Runnable askNota){
         Context c=heading.getContext();
-        TextView label=text(c,title,20,TEXT);
+        TextView label=text(c,title,askNota==null?20:18,TEXT);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         if(askNota!=null){
             Button ask=quiet(c,c.getString(R.string.ask_nth_nota_ai),askNota);
-            ask.setPadding(dp(c,4),dp(c,4),dp(c,4),dp(c,4));
+            ask.setTextSize(13);ask.setPadding(dp(c,4),dp(c,4),dp(c,4),dp(c,4));
             heading.addView(ask,new LinearLayout.LayoutParams(0,-2,1));
         }
     }
-    static Button quiet(Context c,String text,Runnable action){Button b=button(c,text,action);b.setBackground(touch(c,null,14));return b;}
-    static Button primary(Context c,String text,Runnable action){Button b=button(c,text,action);b.setTextColor(0xFF101B30);b.setBackground(touch(c,surface(ACCENT,16,c),16));return b;}
+    static Button quiet(Context c,String text,Runnable action){Button b=baseButton(c,text,action);b.setBackground(touch(c,null,14));return b;}
+    static Button primary(Context c,String text,Runnable action){Button b=baseButton(c,text,action);b.setTextColor(0xFF101B30);b.setBackground(OptionStyle.primary(c));return b;}
     static Button icon(Context c,String glyph,String description,Runnable action){
         Button b=quiet(c,"",action);GlyphDrawable d=new GlyphDrawable(glyph,accent(c));int s=dp(c,23);d.setBounds(0,0,s,s);
         // Background drawing keeps the icon centered without reserving text space.

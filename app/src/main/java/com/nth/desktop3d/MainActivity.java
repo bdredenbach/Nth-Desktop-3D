@@ -261,6 +261,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         int safeHorizontal=Math.min(dp(horizontal),Math.max(0,(chromeWidth-dp(store.preferences.getBoolean("dock_clock",true)?223:158))/2));dock.setPadding(safeHorizontal,dp(vertical),safeHorizontal,dp(vertical));
         for(View chrome:new View[]{dock,paging,dockContents}){LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(chromeWidth,-2);cp.gravity=Gravity.CENTER_HORIZONTAL;chrome.setLayoutParams(cp);}
     }
+    private boolean optionSheet;
     private void applyCrystalAppearance(){
         if(dock!=null){int opacity=Math.max(50,Math.min(235,255*(100-crystal.transparency())/100+80));dock.setBackground(store.preferences.getBoolean("dock_background",true)?Ui.satin(this,(opacity<<24)|0x0044819C,0xCF0B1E36,store.preferences.getInt("dock_radius",24)):new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));}
         if(panel!=null){
@@ -268,13 +269,13 @@ public final class MainActivity extends Activity implements MotionController.Lis
             boolean adaptive = store.preferences.getBoolean("adaptive_glass", true);
             if (reading) overlay.setBackground(NotaDesign.sceneScrim());
             else overlay.setBackgroundColor(adaptive || flyoutPanel ? Color.TRANSPARENT : 0xAA030A17);
-            if(adaptive){if(!(panel.getBackground() instanceof AdaptiveMenuDrawable)){menuGlass=new AdaptiveMenuDrawable(this);panel.setBackground(menuGlass);}menuGlass.radius("folder".equals(panel.getTag())?store.preferences.getInt("folder_radius",26):26);}
+            if(adaptive){if(!(panel.getBackground() instanceof AdaptiveMenuDrawable)){menuGlass=new AdaptiveMenuDrawable(this);if(optionSheet)menuGlass.backing(OptionStyle.sheet(this,171));panel.setBackground(menuGlass);}menuGlass.radius("folder".equals(panel.getTag())?store.preferences.getInt("folder_radius",26):26);}
             else {
                 menuGlass = null;
                 int alpha = Math.max(175, Math.min(245, 255 - crystal.transparency() * 2 / 3));
                 android.graphics.drawable.Drawable surface = flyoutPanel
                         ? new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-                        : Ui.satin(this, (alpha << 24) | 0x00335C76, 0xF20B1A30, 26);
+                        : optionSheet ? OptionStyle.sheet(this,alpha) : Ui.satin(this, (alpha << 24) | 0x00335C76, 0xF20B1A30, 26);
                 if (reading) surface.setAlpha(96 - crystal.transparency() / 2);
                 panel.setBackground(surface);
             }
@@ -304,6 +305,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         }
         View decor=window.getDecorView();
         AdaptiveMenuDrawable glass=new AdaptiveMenuDrawable(this);
+        if(optionSheet)glass.backing(OptionStyle.sheet(this,186));
         window.setBackgroundDrawable(glass);
         android.view.ViewTreeObserver.OnPreDrawListener draw=new android.view.ViewTreeObserver.OnPreDrawListener(){
             long last;
@@ -537,8 +539,9 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private LinearLayout openPanel(String title,boolean flyout,int animation,View headerControl,Runnable askNota){
         closePanel();desktop.setModal(true);startButton.setSelected(true);panelKind=2;
         flyoutPanel=flyout;
+        optionSheet=!flyout&&(title.equals("Scene creator")||title.equals("Widgets")||title.equals("Dock widgets"));
         overlay=new FrameLayout(this);overlay.setBackgroundColor(flyout?0x00000000:0xAA030A17);overlay.setOnClickListener(v->{if(setupGuide==null)requestClosePanel();});root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
-        panel=Ui.column(this);panel.setBackground(flyout?new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT):Ui.satin(this,0xE3335C76,0xF20B1A30,26));panel.setClipChildren(false);panel.setClipToPadding(false);panel.setElevation(flyout?0:dp(34));panel.setPadding(dp(flyout?12:20),dp(12),dp(flyout?12:20),dp(16));panel.setOnClickListener(v->{});panel.setCameraDistance(dp(2400));
+        panel=Ui.column(this);panel.setBackground(flyout?new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT):Ui.satin(this,0xE3335C76,0xF20B1A30,26));panel.setClipChildren(optionSheet);panel.setClipToPadding(optionSheet);panel.setElevation(flyout?0:dp(34));panel.setPadding(dp(flyout?12:20),dp(12),dp(flyout?12:20),dp(16));panel.setOnClickListener(v->{});panel.setCameraDistance(dp(2400));
         overlay.addView(panel);layoutPanel();applyCrystalAppearance();
         LinearLayout heading=Ui.row(this);
         if(headerControl==null)Ui.addPanelTitle(heading,title,askNota);
@@ -680,6 +683,11 @@ public final class MainActivity extends Activity implements MotionController.Lis
     }
     private void paragraph(LinearLayout body,String text){TextView p=Ui.text(this,text,14,Ui.MUTED);p.setPadding(0,dp(8),0,dp(14));p.setLineSpacing(dp(3),1);body.addView(p,new LinearLayout.LayoutParams(-1,-2));}
     private void action(LinearLayout body,String text,Runnable action){
+        if(!flyoutPanel){
+            Button row=OptionStyle.row(this,text,action);
+            LinearLayout.LayoutParams space=new LinearLayout.LayoutParams(-1,-2);
+            space.bottomMargin=dp(6);body.addView(row,space);return;
+        }
         Button b=Ui.quiet(this,text,action);
         b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setTextSize(13);b.setPadding(dp(12),0,dp(12),0);
         b.setElevation(dp(crystal.lighting()==0?3:7));
@@ -1181,7 +1189,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         action(body,"Choose widget",()->{if(pendingWidgetId>=0){toast("Finish placing the widget first.");return;}new WidgetPicker(this,openSettingsPanel("Dock widgets"),desktop,info->chooseWidget(info,null,index));});
         if(slot.widgetId>=0){android.appwidget.AppWidgetProviderInfo info=widgetManager.getAppWidgetInfo(slot.widgetId);if(info!=null&&info.configure!=null)action(body,"Widget settings",()->configureWidget(slot.widgetId));action(body,"Padding · "+(store.preferences.getBoolean("widget_padding_"+slot.widgetId,false)?"Expanded":"Default"),()->{store.preferences.edit().putBoolean("widget_padding_"+slot.widgetId,!store.preferences.getBoolean("widget_padding_"+slot.widgetId,false)).apply();dockContents.rebuild();showDockSpace(index);});}
         action(body,"Leave empty",()->{clearDockSpace(index);store.dock.leaveEmpty(index);dockContents.rebuild();showDockSpaces();});action(body,"Dock size and appearance",()->showSettings("dock"));}
-    private void chooseDockApp(int index){LinearLayout panel=openSettingsPanel("Choose dock app");setPanelArea("dock");EditText search=new EditText(this);search.setHint("Search apps");search.setTextColor(Ui.TEXT);search.setHintTextColor(Ui.MUTED);panel.addView(search);LinearLayout body=scrollBody(panel);Runnable fill=()->{body.removeAllViews();for(AppCatalog.Entry app:catalog.filter(search.getText().toString(),false))action(body,app.label,()->putDockItem(index,new LauncherStore.Item(app.key,app.label)));};search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence t,int st,int count,int after){}public void onTextChanged(CharSequence t,int st,int before,int count){fill.run();}public void afterTextChanged(Editable e){}});fill.run();}
+    private void chooseDockApp(int index){LinearLayout panel=openSettingsPanel("Choose dock app");setPanelArea("dock");EditText search=new EditText(this);OptionStyle.search(search);search.setHint("Search apps");search.setTextColor(Ui.TEXT);search.setHintTextColor(Ui.MUTED);panel.addView(search);LinearLayout body=scrollBody(panel);Runnable fill=()->{body.removeAllViews();for(AppCatalog.Entry app:catalog.filter(search.getText().toString(),false))action(body,app.label,()->putDockItem(index,new LauncherStore.Item(app.key,app.label)));};search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence t,int st,int count,int after){}public void onTextChanged(CharSequence t,int st,int before,int count){fill.run();}public void afterTextChanged(Editable e){}});fill.run();}
     private void chooseDockFolder(int index){LinearLayout body=scrollBody(openSettingsPanel("Choose dock folder"));setPanelArea("dock");paragraph(body,"A separate copy of the folder and its contents will be saved in this dock space.");for(LauncherStore.Item folder:store.folders())action(body,folder.label,()->putDockItem(index,folder));}
     private void putDockItem(int index,LauncherStore.Item item){LauncherStore.Item copy=DockStore.copy(item);clearDockSpace(index);store.dock.slots.get(index).item=copy;store.save();store.preferences.edit().putBoolean("dock_content",true).putInt("dock_space_count",Math.max(index+1,store.preferences.getInt("dock_space_count",3))).apply();applyDesktopChrome();closePanel();}
     private void clearDockSpace(int index){DockStore.Slot old=store.dock.slots.get(index);if(old.widgetId>=0)try{dockWidgetHost.deleteAppWidgetId(old.widgetId);}catch(RuntimeException ignored){}try{org.json.JSONArray queue=new org.json.JSONArray(store.preferences.getString("restore_widgets","[]")),keep=new org.json.JSONArray();for(int i=0;i<queue.length();i++){org.json.JSONObject record=queue.getJSONObject(i);if(!record.optString("location").equals("dock")||record.optInt("slot",-1)!=index)keep.put(record);}store.preferences.edit().putString("restore_widgets",keep.toString()).apply();}catch(org.json.JSONException ignored){}store.dock.clear(index);}
