@@ -133,13 +133,17 @@ vec3 slipFaceLight(vec3 col,vec2 q,float edge,float nearLayer,float pixel){
     return col;
 }
 
-vec3 foregroundGrass(vec3 col,vec2 uv,vec2 span,float wind){
-    float width=min(.30,.65*span.x);
-    vec2 size=vec2(width,width*.50);
-    vec2 d=(uv-vec2(1.0,0.0))*span+clamp(tilt,-1.0,1.0)*.095;
-    vec2 st=(d+vec2(.83*width,-.035*span.y))/size;
-    if(st.x<-.07 || st.x>1.02 || st.y<-.05 || st.y>1.05)return col;
-    float bend=clamp(st.y,0.0,1.0)*(1.0-clamp(st.x,0.0,1.0));
+vec3 foregroundGrass(vec3 col,vec2 nearQ,float wind){
+    // Place the tuft in the photograph's near-sand coordinates, not screen space.
+    // Its root shares the sand's clamped camera motion and fixed world scale.
+    const vec2 origin=vec2(.460,.085), size=vec2(.260,.130);
+    vec2 st=(nearQ-origin)/size;
+    if(st.x<-.07 || st.x>1.10 || st.y<-.12 || st.y>1.05)return col;
+    // Soft contact shadow at the root; fade the bottom stems into the sand.
+    vec2 contact=(st-vec2(.88,.045))/vec2(.13,.045);
+    col*=1.0-.27*exp(-dot(contact,contact));
+    if(st.x>1.02 || st.y<0.0)return col;
+    float bend=smoothstep(.07,.85,st.y)*(1.0-clamp(st.x,0.0,1.0));
     st.x-=bend*(.014*sin(t*1.1+st.y*1.8)+.024*wind);
     st.y-=bend*(.015*sin(t*1.35+st.x*2.9));
     vec4 grass=texture2D(dryGrass,clamp(vec2(st.x,1.0-st.y),0.0,1.0));
@@ -147,7 +151,7 @@ vec3 foregroundGrass(vec3 col,vec2 uv,vec2 span,float wind){
     vec3 sunlit=mix(vec3(.13,.085,.052),vec3(.97,.81,.56),straw);
     grass.rgb=mix(sunlit,sunlit*vec3(.47,.54,.69),duneDusk);
     grass.a=1.0-(1.0-grass.a)*(1.0-.52*grass.a);
-    return mix(col,grass.rgb,grass.a*smoothstep(0.0,.05,st.y));
+    return mix(col,grass.rgb,grass.a*smoothstep(0.0,.035,st.y));
 }
 
 // Near grains hop across small patches on the surface; their highlights and contact
@@ -259,9 +263,10 @@ vec3 environment(vec2 uv,vec2 p){
         vec3 sand=slipFaceLight(photo(nearQ),nearQ,nearEdge,1.0,pixel);
         sand=beetleTrail(sand,nearQ,pixel);
         sand=hoppingSand(sand,nearQ,nearEdge,wind,gust,pixel);
+        sand=foregroundGrass(sand,nearQ,wind);
         col=mix(col,sand,nearCover);
     }
     float nearSpray=crestSpray(nearQ,nearEdge,1.0,wind,gust);
     col=mix(col,sunlight,nearSpray*(1.0-.30*duneDusk));
-    return foregroundGrass(col,uv,span,wind);
+    return col;
 }

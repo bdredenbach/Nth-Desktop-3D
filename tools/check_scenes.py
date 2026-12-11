@@ -569,17 +569,48 @@ def check_nature(mode, texture_name):
             far,middle,near=shifts
             assert near<middle-6 and middle<far-6 and -6<far<=0,'Dune layers lost their depth'
 
-        # Measure the near grass independently of the much slower terrain behind it.
-        tips=[]
-        for angle in (-.55,.55):
+        # The tuft is planted in the same coordinate system as the near ripples.
+        # Preserve its lower-edge composition, but never demand independent motion.
+        transparent=Image.new('RGBA',(1,1),(0,0,0,0))
+        for angle in (-.55,0,.55):
             with_grass=np.asarray(render(width,height,4,angle),dtype=np.int16)
-            upload_image(5,Image.new('RGBA',(1,1),(0,0,0,0)))
+            upload_image(5,transparent)
             bare=np.asarray(render(width,height,4,angle),dtype=np.int16)
             ys,xs=np.where(np.abs(with_grass-bare).max(axis=2)>10)
             assert len(xs)>500 and ys.min()>.73*height,'Grass must frame the lower edge'
-            tips.append(xs.min())
             upload_texture(5,'dune_grass')
-        assert tips[0]-tips[1]>90,'Near grass must move faster than the sand'
+
+        # Isolate a marker near the stems, and recover its sand-space coordinate
+        # from the rendered pixels at two aspect ratios and on both tilt axes.
+        from PIL import ImageDraw
+        marker=Image.new('RGBA',(200,200))
+        ImageDraw.Draw(marker).ellipse((152,176,160,184),fill='white')
+        expected=np.array([.460+.260*.78,.085+.130*.10])
+        for w,h in ((width,height),(440,height)):
+            span=.90*np.array([w,h])/max(w,h)
+            center=np.array([.518,.50])
+            room=.5*span+.001
+            for x,y in ((0,0),(-.55,-.55),(.55,.55),(-.55,.55),(.55,-.55)):
+                upload_image(5,marker)
+                planted=np.asarray(render(w,h,4,x,y),dtype=np.int16)
+                upload_image(5,transparent)
+                bare=np.asarray(render(w,h,4,x,y),dtype=np.int16)
+                ys,xs=np.where(np.abs(planted-bare).max(axis=2)>10)
+                assert len(xs)>12,'Root marker disappeared unexpectedly'
+                uv=np.array([(xs.mean()+.5)/w,1-(ys.mean()+.5)/h])
+                frame=center+(uv-.5)*span
+                a=np.clip((frame[1]-.06)/(.44-.06),0,1)
+                shift=np.clip(np.array([x,y])*(.043+.014*(1-a*a*(3-2*a))),
+                              room-center,1-room-center)
+                assert np.max(np.abs(frame+shift-expected))<.004,'Grass slipped relative to the sand'
+        # The fixed root may be cropped out by a wide landscape framing. It must
+        # not reappear at a different sand location just to follow a screen edge.
+        upload_image(5,marker)
+        planted=np.asarray(render(height,width,4),dtype=np.int16)
+        upload_image(5,transparent)
+        bare=np.asarray(render(height,width,4),dtype=np.int16)
+        assert np.array_equal(planted,bare),'Offscreen root was moved into landscape framing'
+        upload_texture(5,'dune_grass')
 
         gold=np.asarray(render(width,height,0),dtype=np.int16)
         blue=np.asarray(render(width,height,300),dtype=np.int16)
