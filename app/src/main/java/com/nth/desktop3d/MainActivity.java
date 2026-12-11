@@ -421,7 +421,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(count==0)paragraph(body,"No live wallpaper services are visible. Try Android’s picker or create your own layered scene.");
         action(body,"Android live wallpaper picker",()->launchAndroidWallpaper(new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)));
         action(body,"Use current Android wallpaper",()->{store.preferences.edit().putInt("wallpaper_source",2).apply();applySettings(false);closePanel();});
-        action(body,"Create a scene",this::showSceneCreator);
+        SceneCreatorBanner.addTo(body,"Create a scene",null,this::showSceneCreator);
     }
     private void launchAndroidWallpaper(Intent intent){
         try{startActivityForResult(intent,3082);store.preferences.edit().putInt("wallpaper_source",2).apply();applySettings(false);}
@@ -1200,7 +1200,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void showModes(){
         LinearLayout p=openSettingsPanel("Scene studio");LinearLayout body=scrollBody(p);action(body,"Import scene pack",this::importScenePack);if(LayeredScene.file(this,false).exists())action(body,"Export my scene",this::exportAppliedScene);action(body,"Shuffle 3D scene now",()->shuffleScene(true));action(body,"Scene randomizer settings",()->showSettings("shuffle"));
         if(LayeredScene.file(this,false).exists()){Button own=Ui.button(this,"My layered scene",()->{store.preferences.edit().putInt("wallpaper_source",3).apply();applySettings(false);closePanel();});own.setTag("my-layered-scene");own.setSelected(store.preferences.getInt("wallpaper_source",0)==3);own.setBackground(Ui.touch(this,Ui.crystal(this,20,own.isSelected()),20));body.addView(own,new LinearLayout.LayoutParams(-1,dp(72)));}
-        action(body,LayeredScene.file(this,false).exists()?"Edit my scene":"Create a scene",this::showSceneCreator);
+        SceneCreatorBanner.addTo(body,LayeredScene.file(this,false).exists()?"Edit my scene":"Create a scene",null,this::showSceneCreator);
         if(LayeredScene.file(this,false).exists())action(body,"Remove my scene",this::removeScene);
         String[] descriptions=SceneCatalog.DESCRIPTIONS;
         for(int n=0;n<LauncherStore.MODES.length;n++){
