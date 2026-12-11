@@ -13,6 +13,9 @@ final class SceneComposer extends LinearLayout {
     final LayeredScene.Document document;final LayerSceneView preview;
     private final FrameLayout previewFrame;
     private SceneSurface livePreview;
+    private SceneCover camera;
+    private byte[] defaultCover;
+    private final LinearLayout stage;
     private boolean foreground=true;
     private boolean reducePreview,allowParallax=true,allowAmbient=true;
     private LauncherStore previewSettings;
@@ -29,14 +32,14 @@ final class SceneComposer extends LinearLayout {
         super(c);setOrientation(VERTICAL);this.document=d;this.host=host;persist=()->{if(!applying&&!disposed)this.host.saveDraft(document);};
         heading=OptionStyle.label(c,"",16,Ui.TEXT);heading.setPadding(0,dp(4),0,dp(7));addView(heading);
         progress=Ui.row(c);addView(progress);
-        for(int i=0;i<3;i++){
+        for(int i=0;i<4;i++){
             View mark=new View(c);LayoutParams size=new LayoutParams(0,dp(3),1);
             if(i>0)size.setMarginStart(dp(5));progress.addView(mark,size);
         }
         scroll=new ScrollView(c);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         LayoutParams scroller=new LayoutParams(-1,0,1);scroller.topMargin=dp(10);addView(scroll,scroller);
         LinearLayout body=Ui.column(c);scroll.addView(body);
-        LinearLayout stage=Ui.row(c);stage.setBackground(OptionStyle.glass(c,0xEC213745,0xF0142232,0x71859CA8,18));Ui.pad(stage,12);body.addView(stage);
+        stage=Ui.row(c);stage.setBackground(OptionStyle.glass(c,0xEC213745,0xF0142232,0x71859CA8,18));Ui.pad(stage,12);body.addView(stage);
         previewFrame=new FrameLayout(c);previewFrame.setBackground(Ui.surface(0xFF172938,9,c));previewFrame.setClipToOutline(true);
         preview=new LayerSceneView(c);preview.document(d);previewFrame.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         stage.addView(previewFrame,new LayoutParams(dp(110),dp(200)));
@@ -50,8 +53,9 @@ final class SceneComposer extends LinearLayout {
     }
     private int dp(int n){return Ui.dp(getContext(),n);}
     int step(){return step;}
-    void step(int value){step=Math.max(0,Math.min(2,value));render();scroll.scrollTo(0,0);}
+    void step(int value){step=Math.max(0,Math.min(3,value));render();scroll.scrollTo(0,0);}
     void tilt(float x,float y){
+        if(camera!=null&&camera.isShowing())camera.tilt(x,y,allowParallax&&!reducePreview);
         if(step!=2)return;
         preview.tilt(x,y);
         if(livePreview!=null){
@@ -59,7 +63,7 @@ final class SceneComposer extends LinearLayout {
             livePreview.tilt(x*gain,y*gain);if(!allowAmbient)livePreview.requestRender();
         }
     }
-    void foreground(boolean active){if(active!=foreground){foreground=active;syncLivePreview();}}
+    void foreground(boolean active){if(!active&&camera!=null)camera.dismiss();if(active!=foreground){foreground=active;syncLivePreview();}}
     void reduced(boolean reduced){motion(reduced,allowParallax,allowAmbient);}
     void motion(boolean reduced,boolean parallax){motion(reduced,parallax,true);}
     void motion(boolean reduced,boolean parallax,boolean ambient){reducePreview=reduced;allowParallax=parallax;allowAmbient=ambient;preview.moving(!reduced&&parallax);preview.lighting(!reduced&&ambient);syncLivePreview();}
@@ -78,6 +82,7 @@ final class SceneComposer extends LinearLayout {
         livePreview.configureCrystal(new CrystalPreferences(getContext()));livePreview.requestRender();
     }
     void previewFrame(long time){
+        if(camera!=null)camera.frame(time,allowAmbient&&!reducePreview);
         if(livePreview!=null&&allowAmbient&&!reducePreview&&livePreview.isShown()&&time-lastPreviewFrame>=33_000_000L){
             lastPreviewFrame=time;livePreview.requestRender();
         }
@@ -116,29 +121,34 @@ final class SceneComposer extends LinearLayout {
             }
         });
     }
-    private void changed(){preview.invalidate();removeCallbacks(persist);postDelayed(persist,400);}
+    private void changed(){defaultCover=null;preview.invalidate();removeCallbacks(persist);postDelayed(persist,400);}
     void persistNow(){removeCallbacks(persist);if(!applying&&!disposed)host.saveDraft(document);}
     void applied(){applying=true;removeCallbacks(persist);}
     void failed(){applying=false;render();}
     void image(byte[] bytes,boolean object){if(disposed)return;
-        long bytesToStore=bytes.length+(object&&document.background!=null?document.background.length:0);
+        long bytesToStore=bytes.length+(document.cover==null?0:document.cover.length)+(object&&document.background!=null?document.background.length:0);
         for(LayeredScene.ObjectLayer layer:document.objects)if(layer.image!=null)bytesToStore+=layer.image.length;
         if((bytesToStore+2)/3*4+32_768>LayeredScene.MAX_BYTES){Toast.makeText(getContext(),"Choose a smaller image or remove an image layer first.",Toast.LENGTH_LONG).show();return;}
         if(object){if(document.objects.size()>=LayeredScene.MAX_OBJECTS)return;LayeredScene.ObjectLayer o=new LayeredScene.ObjectLayer();o.kind="image";o.name="Image "+(document.objects.size()+1);o.image=bytes;document.objects.add(o);selected=o.id;step=1;}else{document.background=bytes;document.base="";document.liveBase=false;step=0;}preview.refreshAssets();changed();render();}
     void add(String kind){if(document.objects.size()>=LayeredScene.MAX_OBJECTS)return;LayeredScene.ObjectLayer o=new LayeredScene.ObjectLayer();o.kind=kind;o.name=kind.equals("orb")?"Glass orb":kind.equals("star")?"Prism star":"Crystal";o.x=.35f+document.objects.size()%3*.15f;o.y=.38f+document.objects.size()%3*.1f;document.objects.add(o);selected=o.id;preview.selected(selected);changed();render();}
     private void render(){
-        syncLivePreview();heading.setText(new String[]{"1 · Background","2 · Objects","3 · Depth & preview"}[step]);
+        syncLivePreview();heading.setText(new String[]{"1 · Background","2 · Objects","3 · Depth & preview","4 · Scene card"}[step]);
         for(int i=0;i<progress.getChildCount();i++)progress.getChildAt(i).setBackground(Ui.surface(i<=step?Ui.accent(getContext()):0xFF475B69,3,getContext()));
         preview.editing(step==1,this::changed,id->{selected=id;renderControls();});if(step!=2)preview.tilt(0,0);
         preview.selected(step==1?selected:null);
         int width=step==1?130:98;previewFrame.setLayoutParams(new LayoutParams(dp(width),dp(width*19/10)));
-        renderControls();navigation.removeAllViews();
+        stage.setVisibility(step==3?GONE:VISIBLE);renderControls();navigation.removeAllViews();
         Button back=Ui.quiet(getContext(),step==0?"Discard draft":"Back",()->{
             if(step==0)Ui.themeDialog(new android.app.AlertDialog.Builder(getContext()).setTitle("Discard this scene draft?").setMessage("Your applied wallpaper will stay as it is.").setNegativeButton("Keep editing",null).setPositiveButton("Discard",(dialog,which)->{applying=true;removeCallbacks(persist);host.discard();}).create());
             else step(step-1);
         });
         navigation.addView(back,new LayoutParams(0,-2,1));
-        Button next=Ui.primary(getContext(),step==2?"Apply scene":"Next",()->{if(step<2)step(step+1);else{applied();host.apply(document);}});
+        Button next=Ui.primary(getContext(),step==3?"Apply scene":"Next",()->{
+            if(step<3){step(step+1);return;}
+            document.title=cardTitle();document.description=document.description.trim();
+            if(document.cover==null)document.cover=defaultCover;
+            applied();host.apply(document);
+        });
         next.setEnabled(!applying);navigation.addView(next,new LayoutParams(0,-2,1));
     }
     private void updateCaption(){
@@ -205,25 +215,60 @@ final class SceneComposer extends LinearLayout {
         controls.removeAllViews();updateCaption();
         if(step==0)backgroundControls();
         else if(step==1)objectControls();
-        else lightingControls();
+        else if(step==2)lightingControls();
+        else cardControls();
     }
-    private void backgroundSamples(){
-        String[] keys={"lake","flower-field","aurora"};
-        int[] covers={R.drawable.preview_lake,R.drawable.preview_meadow,R.drawable.preview_aurora};
-        LinearLayout row=Ui.row(getContext());row.setBaselineAligned(false);addRow(row);
-        for(int i=0;i<keys.length;i++){
-            SceneLibrary.Entry entry=SceneLibrary.get(keys[i]);
-            LinearLayout tile=Ui.column(getContext());tile.setBackground(OptionStyle.control(getContext()));tile.setClipToOutline(true);
-            tile.setFocusable(true);tile.setContentDescription("Choose "+entry.label+" background");tile.setOnClickListener(v->chooseBackground(entry,false));
-            ImageView art=new ImageView(getContext());art.setScaleType(ImageView.ScaleType.CENTER_CROP);art.setImageResource(covers[i]);tile.addView(art,new LayoutParams(-1,dp(40)));
-            TextView label=OptionStyle.label(getContext(),entry.label,12,Ui.TEXT);label.setGravity(Gravity.CENTER);label.setPadding(dp(2),dp(4),dp(2),dp(4));tile.addView(label,new LayoutParams(-1,-2));
-            LayoutParams space=new LayoutParams(0,-1,1);if(i>0)space.setMarginStart(dp(5));row.addView(tile,space);
+    private void backgroundChoices(){
+        Context c=getContext();HorizontalScrollView strip=new HorizontalScrollView(c);
+        strip.setContentDescription("Scene backgrounds");strip.setHorizontalScrollBarEnabled(true);
+        LinearLayout row=Ui.row(c);row.setBaselineAligned(false);strip.addView(row);addRow(strip);
+        for(SceneLibrary.Entry entry:SceneLibrary.list(SceneLibrary.Group.BACKGROUNDS)){
+            LinearLayout tile=Ui.column(c);boolean selected=entry.key.equals(document.base);
+            tile.setBackground(OptionStyle.control(c));tile.setSelected(selected);tile.setClipToOutline(true);tile.setFocusable(true);
+            tile.setContentDescription("Choose "+entry.label+" background"+(selected?", selected":""));
+            tile.setOnClickListener(v->chooseBackground(entry,false));
+            FrameLayout cover=new FrameLayout(c);tile.addView(cover,new LayoutParams(-1,dp(54)));
+            ImageView art=new ImageView(c);art.setImageResource(SceneCatalog.PREVIEWS[entry.mode]);art.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.addView(art);
+            if(selected){
+                TextView check=OptionStyle.label(c,"✓",13,Ui.TEXT);check.setGravity(Gravity.CENTER);check.setBackground(Ui.surface(0xED163B50,12,c));
+                cover.addView(check,new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.TOP|Gravity.END));
+                tile.post(()->strip.scrollTo(tile.getLeft()-(strip.getWidth()-tile.getWidth())/2,0));
+            }
+            TextView label=OptionStyle.label(c,entry.label,12,Ui.TEXT);label.setGravity(Gravity.CENTER);label.setPadding(dp(3),dp(4),dp(3),dp(5));tile.addView(label);
+            LayoutParams space=new LayoutParams(dp(96),-1);space.setMarginEnd(dp(6));row.addView(tile,space);
         }
     }
+    private String cardTitle(){String t=document.title.trim();return t.isEmpty()?"My scene":t;}
+    private void cardControls(){
+        Context c=getContext();section("Card preview");
+        if(document.cover==null&&defaultCover==null)defaultCover=SceneCover.still(c,document);
+        SceneCard card=new SceneCard(c,cardTitle(),document.description,SceneCover.artwork(c,document.cover!=null?document.cover:defaultCover),false);
+        card.setClickable(false);card.setFocusable(false);card.addTo(group);
+        action(document.cover==null?"Take scene photo":"Retake scene photo",()->{
+            camera=new SceneCover(c,document,reducePreview,allowParallax,allowAmbient,bytes->{
+                document.cover=bytes;changed();renderControls();
+            });
+            camera.show();
+        });
+        section("Scene details");
+        field("Scene name",document.title,80,false,value->{document.title=value;card.updateCopy(cardTitle(),document.description);});
+        field("Description (optional)",document.description,320,true,value->{document.description=value;card.updateCopy(cardTitle(),value);});
+    }
+    private void field(String label,String value,int limit,boolean multiline,java.util.function.Consumer<String> update){
+        Context c=getContext();group.addView(OptionStyle.label(c,label,14,Ui.TEXT));
+        EditText input=new EditText(c);input.setContentDescription(label);input.setTextSize(16);input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Ui.MUTED);input.setHint(multiline?"":cardTitle());input.setSingleLine(!multiline);
+        if(multiline){input.setMinLines(2);input.setMaxLines(5);}
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});
+        input.setBackground(OptionStyle.card(c));input.setPadding(dp(12),dp(10),dp(12),dp(10));input.setText(value);addRow(input);
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){update.accept(s.toString());removeCallbacks(persist);postDelayed(persist,400);}
+            public void afterTextChanged(android.text.Editable text){}
+        });
+    }
     private void backgroundControls(){
-        section("Background sources");
-        if(document.base.isEmpty()&&document.background==null)backgroundSamples();
-        action(document.base.isEmpty()?"Choose scene background":"Background · "+SceneLibrary.get(document.base).label,()->browse(SceneLibrary.Group.BACKGROUNDS,e->chooseBackground(e,false)));
+        section("Scene backgrounds");backgroundChoices();
         if(!document.base.isEmpty()){
             toggle("Use original live scene",document.liveBase,(button,on)->{document.liveBase=on;changed();});
             paragraph("Preview the original scene animation in Depth & preview.");
@@ -295,5 +340,5 @@ final class SceneComposer extends LinearLayout {
         section("Scene pack");
         action("Export scene pack",()->host.exportPack(document));
     }
-    void dispose(){removeCallbacks(persist);disposed=true;if(picker!=null)picker.dismiss();syncLivePreview();preview.dispose();}
+    void dispose(){removeCallbacks(persist);disposed=true;if(picker!=null)picker.dismiss();if(camera!=null)camera.dismiss();syncLivePreview();preview.dispose();}
 }

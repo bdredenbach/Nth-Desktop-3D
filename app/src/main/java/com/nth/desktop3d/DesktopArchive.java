@@ -19,6 +19,7 @@ final class DesktopArchive implements AutoCloseable {
     final JSONObject legacySettings;
     private final JSONObject content,collection;
     private final LayeredScene.Document draft;
+    private final Set<String> savedScenes=new TreeSet<>();
     private final List<String> photos=new ArrayList<>();
     private final Set<String> icons=new HashSet<>();
     private final JSONObject hashes;
@@ -46,6 +47,12 @@ final class DesktopArchive implements AutoCloseable {
         }
         for(Iterator<String> it=hashes.keys();it.hasNext();){
             String name=it.next();
+            if(savedSceneMember(name)){
+                String key=name.substring(6,name.length()-5);
+                LayeredScene.Document saved=LayeredScene.parse(json(dir,name,LayeredScene.MAX_BYTES));
+                if(!key.equals(SceneShelf.id(saved))||(desktop.scene!=null&&key.equals(SceneShelf.id(desktop.scene))))throw new IOException("Invalid saved scene in backup");
+                expected.add(name);savedScenes.add(key);
+            }
             if(name.matches("[0-9a-f]{64}\\.png")){
                 WallpaperStore.validate(Files.readAllBytes(new File(dir,name).toPath()));
                 expected.add(name);icons.add(name);
@@ -63,7 +70,7 @@ final class DesktopArchive implements AutoCloseable {
         if(!full())return desktop.summary();
         int chats=content.has("conversations")?content.getJSONObject("conversations").getJSONArray("chats").length():0;
         return desktop.summary()+"\n\nAlso replaces saved presets ("+collection.getJSONArray("entries").length()+"), Nota conversations ("+
-            chats+"), the Nota draft, feed and card content, selected card photos ("+photos.size()+") and the scene-creator draft.";
+            chats+"), the Nota draft, feed and card content, selected card photos ("+photos.size()+"), the scene-creator draft and "+(savedScenes.size()+(desktop.scene==null?0:1))+" saved scenes.";
     }
     static JSONObject json(File dir,String name,int limit)throws Exception {
         try(InputStream in=new FileInputStream(new File(dir,name))){
@@ -73,7 +80,11 @@ final class DesktopArchive implements AutoCloseable {
     private static void json(File dir,String name,JSONObject value)throws IOException {
         Files.write(new File(dir,name).toPath(),value.toString().getBytes(StandardCharsets.UTF_8));
     }
+    private static boolean savedSceneMember(String name){
+        return name.length()==47&&name.startsWith("scene-")&&name.endsWith(".json")&&SceneShelf.validId(name.substring(6,42));
+    }
     private static int limit(String name)throws IOException {
+        if(savedSceneMember(name))return LayeredScene.MAX_BYTES;
         if(name.matches("photo-[0-3]"))return 64*MB;
         if(name.equals("desktop.json")||name.equals("content.json")||name.matches("preset-([0-9]|1[0-2])\\.json"))return 16*MB;
         if(name.equals("draft.json"))return LayeredScene.MAX_BYTES;
@@ -105,6 +116,12 @@ final class DesktopArchive implements AutoCloseable {
                                                 OutputStream out=new FileOutputStream(new File(dir,"photo-"+i))){
                 transfer(in,out,limit("photo-"+i));
             }catch(Exception e){throw new IOException("Card photo "+(i+1)+" could not be copied. Choose the photo again and retry.",e);}
+            shared.put("savedSceneCollection",true);
+            String selected=layout.has("customScene")?layout.getJSONObject("customScene").optString("sceneId",SceneShelf.ORIGINAL):"";
+            for(File saved:SceneShelf.stored(c)){
+                if(saved.getName().equals(selected+".json"))continue;
+                Files.copy(saved.toPath(),new File(dir,"scene-"+saved.getName()).toPath());
+            }
             json(dir,"content.json",shared.put("photos",uris.length()));
             LayeredScene.Document draft=LayeredScene.read(c,true);if(draft!=null)json(dir,"draft.json",draft.json());
             File[] icons=new File(c.getFilesDir(),"shortcut-icons").listFiles();
@@ -210,6 +227,11 @@ final class DesktopArchive implements AutoCloseable {
         new DesktopPresets(c).replaceCollection(directory,collection,hold,previousWidgets);
         BackupContent.apply(c,model.store,content,uris);
         desktop.apply(c,model,true,false);
+        if(content.optBoolean("savedSceneCollection")||!savedScenes.isEmpty()){
+            Files.createDirectories(SceneShelf.directory(c).toPath());
+            for(String key:savedScenes)copy(new File(directory,"scene-"+key+".json"),SceneShelf.file(c,key));
+            for(File old:SceneShelf.stored(c))if(!savedScenes.contains(old.getName().substring(0,36)))new AtomicFile(old).delete();
+        }
         for(File old:Objects.requireNonNull(photoDir.listFiles()))if(!photos.contains(old.getName()))old.delete();
         for(File old:Objects.requireNonNull(iconDir.listFiles()))if(old.getName().matches("[0-9a-f]{64}\\.png")&&!icons.contains(old.getName()))old.delete();
     }

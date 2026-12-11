@@ -34,7 +34,7 @@ final class BackupContent {
         for(String key:TEXT)if(desktop.has(key))DesktopBackup.text(desktop,key,1024*1024);
         for(String key:FLAGS)if(desktop.has(key)&&!(desktop.get(key) instanceof Boolean))throw new JSONException("Invalid "+key);
         DesktopBackup.integer(desktop,"menuStyle",0,2);
-        DesktopBackup.integer(desktop,"scene_creator_step",0,2);
+        DesktopBackup.integer(desktop,"scene_creator_step",0,3);
         JSONArray bookmarks=desktop.getJSONArray("card_bookmarks");
         if(bookmarks.length()>20)throw new JSONException("Too many reading links");
         for(int i=0;i<bookmarks.length();i++){

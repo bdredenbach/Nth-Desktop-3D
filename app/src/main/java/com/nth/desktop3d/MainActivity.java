@@ -428,20 +428,42 @@ public final class MainActivity extends Activity implements MotionController.Lis
         catch(RuntimeException unavailable){toast("This wallpaper picker could not open. Try Choose a photo or Create a scene.");}
     }
     private void updateAndroidWallpaperOffsets(){if(store.preferences.getInt("wallpaper_source",0)!=2||root.getWindowToken()==null)return;try{android.app.WallpaperManager manager=android.app.WallpaperManager.getInstance(this);manager.setWallpaperOffsetSteps(store.pageCount()>1?1f/(store.pageCount()-1):1,1);manager.setWallpaperOffsets(root.getWindowToken(),store.pageCount()>1?store.page/(float)(store.pageCount()-1):.5f,.5f);}catch(RuntimeException ignored){}}
-    private void showSceneCreator(){
+    private void showSceneCreator(){openSceneCreator(false,false);}
+    private void openSceneCreator(boolean createNew,boolean editCurrent){
         if(sceneComposer!=null)return;
-        sceneFiles.execute(()->{try{LayeredScene.Document saved;try{saved=LayeredScene.read(this,true);}catch(Exception invalid){saved=null;}if(saved==null)try{saved=LayeredScene.read(this,false);}catch(Exception invalid){saved=null;}if(saved==null){saved=new LayeredScene.Document();saved.background=WallpaperStore.bytes(this);saved.fit=store.preferences.getInt("wallpaper_fit",0);}LayeredScene.Document draft=saved;
-            handler.post(()->{if(destroyed||sceneComposer!=null)return;LinearLayout body=openSettingsPanel("Scene creator");sceneComposer=new SceneComposer(this,draft,new SceneComposer.Host(){
+        LinearLayout origin=panel;
+        sceneFiles.execute(()->{try{
+            LayeredScene.Document draft=LayeredScene.read(this,true),active=LayeredScene.read(this,false);
+            boolean draftIsCurrent=draft!=null&&active!=null&&SceneShelf.id(draft).equals(SceneShelf.id(active));
+            boolean draftIsNew=draft!=null&&!draftIsCurrent&&!SceneShelf.file(this,SceneShelf.id(draft)).exists();
+            boolean resume=draft!=null&&(createNew?draftIsNew:!editCurrent||draftIsCurrent);
+            LayeredScene.Document doc=resume?draft:createNew?null:active;
+            if(doc==null){
+                doc=new LayeredScene.Document();doc.sceneId=java.util.UUID.randomUUID().toString();
+                doc.background=WallpaperStore.bytes(this);doc.fit=store.preferences.getInt("wallpaper_fit",0);
+            }else if(doc.sceneId.isEmpty())doc.sceneId=active!=null?SceneShelf.ORIGINAL:java.util.UUID.randomUUID().toString();
+            final LayeredScene.Document target=doc;
+            int page=resume?store.preferences.getInt("scene_creator_step",0):0;
+            handler.post(()->{
+                if(destroyed||panel!=origin||sceneComposer!=null)return;
+                Runnable open=()->presentSceneCreator(target,page);
+                if(draft!=null&&!resume)Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Replace the current draft?")
+                    .setMessage("This starts the requested scene and replaces the unfinished draft.")
+                    .setNegativeButton("Keep draft",null).setPositiveButton("Continue",(dialog,which)->open.run()).create());
+                else open.run();
+            });
+        }catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not open the scene.");});}});
+    }
+    private void presentSceneCreator(LayeredScene.Document draft,int page){
+        LinearLayout body=openSettingsPanel("Scene creator");sceneComposer=new SceneComposer(this,draft,new SceneComposer.Host(){
                 public void pick(boolean object){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),object?3081:3080);}catch(RuntimeException unavailable){toast("Gallery picker unavailable.");}}
                 public void saveDraft(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,snapshot,true);}catch(Exception error){handler.post(()->{if(!destroyed)toast("Scene draft could not be saved. Try a smaller image.");});}});}
-                public void apply(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);SceneComposer editor=sceneComposer;sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,snapshot,false);LayeredScene.write(MainActivity.this,null,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(destroyed)return;store.preferences.edit().putInt("wallpaper_source",3).apply();layeredStamp=-1;applySettings(false);if(sceneComposer==editor){onPanelClose=null;closePanel();}toast("Your layered scene is applied");});}catch(Exception error){handler.post(()->{if(!destroyed){if(sceneComposer==editor)editor.failed();toast("Could not save this scene. Try fewer or smaller images.");}});}});}
+                public void apply(LayeredScene.Document d){LayeredScene.Document snapshot=LayeredScene.copy(d);SceneComposer editor=sceneComposer;sceneFiles.execute(()->{try{SceneShelf.activate(MainActivity.this,snapshot);LayeredScene.write(MainActivity.this,null,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(destroyed)return;store.preferences.edit().putInt("wallpaper_source",3).apply();layeredStamp=-1;applySettings(false);if(sceneComposer==editor){onPanelClose=null;closePanel();}toast("Your layered scene is applied");});}catch(Exception error){handler.post(()->{if(!destroyed){if(sceneComposer==editor)editor.failed();toast("Could not save this scene. Try fewer or smaller images.");}});}});}
                 public void exportPack(LayeredScene.Document document){exportScenePack(document);}public void importPack(){importScenePack();}
                 public void discard(){store.preferences.edit().remove("scene_creator_step").apply();onPanelClose=null;sceneFiles.execute(()->{try{LayeredScene.write(MainActivity.this,null,true);}catch(Exception ignored){}});closePanel();}
-            });body.addView(sceneComposer,new LinearLayout.LayoutParams(-1,0,1));onPanelClose=()->{if(sceneComposer!=null){store.preferences.edit().putInt("scene_creator_step",sceneComposer.step()).apply();sceneComposer.persistNow();}};sceneComposer.foreground(resumed);sceneComposer.step(store.preferences.getInt("scene_creator_step",0));sceneComposer.motion(store.reducedMotion||systemReduced||!resumed,store.tilt&&crystal.parallax(),store.ambient);
+            });body.addView(sceneComposer,new LinearLayout.LayoutParams(-1,0,1));onPanelClose=()->{if(sceneComposer!=null){store.preferences.edit().putInt("scene_creator_step",sceneComposer.step()).apply();sceneComposer.persistNow();}};sceneComposer.foreground(resumed);sceneComposer.step(page);sceneComposer.motion(store.reducedMotion||systemReduced||!resumed,store.tilt&&crystal.parallax(),store.ambient);
             if(sceneFocus!=null){sceneComposer.focus(sceneFocus);sceneFocus=null;}
             if(pendingSceneImage!=null){sceneComposer.image(pendingSceneImage,pendingSceneObject);pendingSceneImage=null;}
-            });
-        }catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not open this scene. Choose a photo to continue.");});}});
     }
     private void importScenePack(){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),3091);}catch(RuntimeException missing){toast("Android file picker unavailable.");}}
     private void exportAppliedScene(){sceneFiles.execute(()->{try{LayeredScene.Document scene=LayeredScene.read(this,false);if(scene==null){handler.post(()->{if(!destroyed)toast("Create or apply a custom scene first.");});return;}handler.post(()->{if(!destroyed)exportScenePack(scene);});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("The saved scene could not be opened.");});}});}
@@ -451,7 +473,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(request==3090){sceneFiles.execute(()->{try{byte[] bytes=ScenePackFiles.read(this);try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new java.io.IOException();out.write(bytes);}byte[] saved;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){saved=WallpaperStore.read(in,ScenePack.MAX_BYTES);}if(!java.util.Arrays.equals(bytes,saved))throw new java.io.IOException("Scene pack verification failed");ScenePackFiles.clear(this);handler.post(()->{if(!destroyed)toast("Scene pack saved and verified");});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("Could not save and verify the scene pack. Please export again.");});}});return;}
         sceneFiles.execute(()->{try{byte[] bytes;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){bytes=WallpaperStore.read(in,ScenePack.MAX_BYTES);}LayeredScene.Document scene=ScenePack.decode(bytes);handler.post(()->{if(destroyed)return;if(scenePackConfirmation!=null)scenePackConfirmation.dismiss();scenePackConfirmation=new AlertDialog.Builder(this).setTitle("Import scene draft?").setMessage(scene.objects.size()+" objects, copied images, motion and lighting. This replaces your current scene draft. Your active wallpaper and desktop layout stay as they are until you choose Apply scene.").setNegativeButton("Cancel",null).setPositiveButton("Import",(dialog,which)->importSceneDraft(scene)).create();scenePackConfirmation.setOnDismissListener(dialog->scenePackConfirmation=null);Ui.themeDialog(scenePackConfirmation);});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("This scene pack is invalid or incomplete. Your scenes were kept.");});}});
     }
-    private void importSceneDraft(LayeredScene.Document imported){if(sceneComposer!=null){sceneComposer.applied();sceneComposer.dispose();sceneComposer=null;}onPanelClose=null;closePanel();LayeredScene.Document snapshot=LayeredScene.copy(imported);sceneFiles.execute(()->{try{LayeredScene.write(this,snapshot,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(!destroyed){showSceneCreator();toast("Scene imported as a draft. Preview it before applying.");}});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("Could not save the imported draft. Your active scene was kept.");});}});}
+    private void importSceneDraft(LayeredScene.Document imported){if(sceneComposer!=null){sceneComposer.applied();sceneComposer.dispose();sceneComposer=null;}onPanelClose=null;closePanel();LayeredScene.Document snapshot=LayeredScene.copy(imported);snapshot.sceneId=java.util.UUID.randomUUID().toString();sceneFiles.execute(()->{try{LayeredScene.write(this,snapshot,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(!destroyed){showSceneCreator();toast("Scene imported as a draft. Preview it before applying.");}});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("Could not save the imported draft. Your active scene was kept.");});}});}
     private void sceneImageResult(int request,int result,Intent data){if(result!=RESULT_OK||data==null||data.getData()==null)return;android.net.Uri uri=data.getData();sceneFiles.execute(()->{try{byte[] image=WallpaperStore.importImage(this,uri,request==3081);handler.post(()->{if(destroyed)return;if(sceneComposer!=null)sceneComposer.image(image,request==3081);else{pendingSceneImage=image;pendingSceneObject=request==3081;showSceneCreator();}});}catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not read this image. Your scene was kept.");});}});}
 
     private void reloadApps(){
@@ -1179,9 +1201,32 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private String desktopMessage(String text){toast(text);return text;}
 
     private void removeScene(){
-        Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Remove my scene?").setMessage("This removes the saved custom scene and its draft. Your built-in scenes remain available.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{
-            if(sceneComposer!=null){onPanelClose=null;sceneComposer.dispose();sceneComposer=null;}sceneFiles.execute(()->{try{LayeredScene.write(this,null,false);LayeredScene.write(this,null,true);handler.post(()->{if(destroyed)return;if(store.preferences.getInt("wallpaper_source",0)==3)store.preferences.edit().putInt("wallpaper_source",0).apply();store.preferences.edit().remove("scene_creator_step").apply();layeredStamp=-1;applySettings(false);showModes();toast("Custom scene removed");});}catch(Exception error){handler.post(()->toast("Could not remove this scene"));}});
-        }).create());
+        LinearLayout origin=panel;
+        sceneFiles.execute(()->{try{
+            java.util.List<SceneShelf.Entry> entries=SceneShelf.list(this);
+            handler.post(()->{if(destroyed||panel!=origin||entries.isEmpty())return;
+                if(entries.size()==1){confirmRemoveScene(entries.get(0));return;}
+                String[] names=new String[entries.size()];
+                for(int i=0;i<names.length;i++)names[i]=entries.get(i).title;
+                Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Choose a scene to remove").setItems(names,(d,i)->confirmRemoveScene(entries.get(i))).setNegativeButton("Cancel",null).create());
+            });
+        }catch(Exception error){handler.post(()->toast("Could not load your scenes"));}});
+    }
+    private void confirmRemoveScene(SceneShelf.Entry target){
+        Ui.themeDialog(new AlertDialog.Builder(this).setTitle("Remove my scene?")
+            .setMessage("Remove “"+target.title+"” from your saved scenes?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,which)->{
+                if(sceneComposer!=null&&SceneShelf.id(sceneComposer.document).equals(target.id)){
+                    onPanelClose=null;sceneComposer.dispose();sceneComposer=null;
+                }
+                sceneFiles.execute(()->{try{
+                    boolean wasCurrent=SceneShelf.remove(this,target.id);
+                    handler.post(()->{if(destroyed)return;
+                        if(wasCurrent&&store.preferences.getInt("wallpaper_source",0)==3)store.preferences.edit().putInt("wallpaper_source",0).apply();
+                        layeredStamp=-1;applySettings(false);showModes();toast("Scene removed");
+                    });
+                }catch(Exception error){handler.post(()->toast("Could not remove this scene"));}});
+            }).create());
     }
     private void showDockSpaces(){LinearLayout body=scrollBody(openSettingsPanel("Dock spaces"));paragraph(body,"Each space can hold an app, a folder or an Android widget. Reducing the space count keeps the hidden contents.");for(int i=0;i<DockStore.MAX;i++){final int n=i;DockStore.Slot slot=store.dock.slots.get(i);String name=slot.item!=null?slot.item.label:slot.widget()?slot.label:slot.blank?"Leave empty":"Empty";action(body,"Space "+(i+1)+" · "+name,()->showDockSpace(n));}action(body,"Dock settings",()->showSettings("dock"));}
     private void showDockSpace(int index){if(index<0||index>=DockStore.MAX)return;DockStore.Slot slot=store.dock.slots.get(index);LinearLayout body=scrollBody(openSettingsPanel("Dock space"));paragraph(body,"Space "+(index+1));if(slot.item!=null)action(body,"Open "+slot.item.label,()->open(slot.item));if(slot.item!=null)action(body,slot.item.folder()?"Folder actions":"App actions",()->menu(slot.item));
@@ -1199,15 +1244,38 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void chooseShuffleScenes(){if(randomizerDialog!=null)randomizerDialog.dismiss();boolean[] checked=new boolean[LauncherStore.MODES.length];int mask=sceneRandomizer.mask();for(int i=0;i<checked.length;i++)checked[i]=(mask&(1<<i))!=0;AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scenes to shuffle").setMultiChoiceItems(LauncherStore.MODES,checked,(d,i,on)->checked[i]=on).setNegativeButton("Cancel",null).setPositiveButton("Apply",null).create();randomizerDialog=dialog;Ui.themeDialog(dialog);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{int selected=0;for(int i=0;i<checked.length;i++)if(checked[i])selected|=1<<i;if(selected==0){toast("Keep at least one scene selected.");return;}settingsModel().set("shuffle_scenes",selected);dialog.dismiss();randomizerDialog=null;if(settingsStudio!=null&&settingsStudio.page().equals("shuffle"))settingsStudio.showPage("shuffle");});}
     private void showModes(){
         LinearLayout p=openSettingsPanel("Scene studio");LinearLayout body=scrollBody(p);action(body,"Import scene pack",this::importScenePack);if(LayeredScene.file(this,false).exists())action(body,"Export my scene",this::exportAppliedScene);action(body,"Shuffle 3D scene now",()->shuffleScene(true));action(body,"Scene randomizer settings",()->showSettings("shuffle"));
-        if(LayeredScene.file(this,false).exists()){Button own=Ui.button(this,"My layered scene",()->{store.preferences.edit().putInt("wallpaper_source",3).apply();applySettings(false);closePanel();});own.setTag("my-layered-scene");own.setSelected(store.preferences.getInt("wallpaper_source",0)==3);own.setBackground(Ui.touch(this,Ui.crystal(this,20,own.isSelected()),20));body.addView(own,new LinearLayout.LayoutParams(-1,dp(72)));}
-        SceneCreatorBanner.addTo(body,LayeredScene.file(this,false).exists()?"Edit my scene":"Create a scene",null,this::showSceneCreator);
-        if(LayeredScene.file(this,false).exists())action(body,"Remove my scene",this::removeScene);
+        boolean hasScene=LayeredScene.file(this,false).exists();
+        SceneCreatorBanner.addTo(body,hasScene?"Edit my scene":"Create a scene",null,()->openSceneCreator(false,hasScene));
+        if(hasScene)action(body,"Create another scene",()->openSceneCreator(true,false));
+        if(hasScene||!SceneShelf.stored(this).isEmpty()){
+            action(body,"Remove my scene",this::removeScene);
+            View remove=body.getChildAt(body.getChildCount()-1);
+            ((LinearLayout.LayoutParams)remove.getLayoutParams()).bottomMargin=dp(12);
+        }
+        int firstSaved=body.getChildCount();
+        sceneFiles.execute(()->{try{
+            java.util.List<SceneShelf.Entry> entries=SceneShelf.list(this);
+            handler.post(()->{if(panel!=p||destroyed)return;int insert=firstSaved;
+                for(SceneShelf.Entry e:entries){
+                    byte[] image=e.cover==null?SceneCover.still(this,e.legacy):e.cover;
+                    SceneCard card=new SceneCard(this,e.title,e.description,SceneCover.artwork(this,image),e.current&&store.preferences.getInt("wallpaper_source",0)==3);
+                    card.setTag(e.current?"my-layered-scene":"saved-scene:"+e.id);
+                    card.setOnClickListener(v->selectSavedScene(e.id,p));card.addTo(body,insert++);
+                }
+            });
+        }catch(Exception error){handler.post(()->{if(panel==p)toast("Could not load saved scene cards");});}});
         String[] descriptions=SceneCatalog.DESCRIPTIONS;
         for(int n=0;n<LauncherStore.MODES.length;n++){
             final int selected=n;SceneCard card=new SceneCard(this,n,descriptions[n],store.mode==n&&store.preferences.getInt("wallpaper_source",0)==0);
             card.setOnClickListener(v->{desktop.savePositions();store.mode=selected;store.preferences.edit().putInt("wallpaper_source",0).apply();store.save();applySettings(true);closePanel();});
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(108));cp.bottomMargin=dp(12);body.addView(card,cp);
+            card.addTo(body);
         }
+    }
+    private void selectSavedScene(String id,LinearLayout origin){
+        sceneFiles.execute(()->{try{
+            SceneShelf.select(this,id);
+            handler.post(()->{if(destroyed)return;store.preferences.edit().putInt("wallpaper_source",3).apply();layeredStamp=-1;applySettings(false);if(panel==origin)closePanel();});
+        }catch(Exception error){handler.post(()->toast("Could not open this saved scene"));}});
     }
     private SettingsModel settingsModel(){if(settingsModel==null)settingsModel=new SettingsModel(store,crystal,rebuild->{changed(rebuild);applyCrystalAppearance();});return settingsModel;}
     private void showSettings(){showSettings("root");}

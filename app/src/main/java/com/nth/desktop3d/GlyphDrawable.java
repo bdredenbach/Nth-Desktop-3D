@@ -15,6 +15,7 @@ final class GlyphDrawable extends Drawable {
     @Override public void draw(Canvas c){
         c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);
         switch(name){
+            case "camera":c.drawRoundRect(2.5f,7,21.5f,20,2,2,p);c.drawLine(7,7,9,4,p);c.drawLine(9,4,15,4,p);c.drawLine(15,4,17,7,p);c.drawCircle(12,13,3.7f,p);break;
             case "more":for(int i=0;i<3;i++)c.drawCircle(12,6+i*6,.7f,p);break;
             case "compose":c.drawLine(6,18,6,6,p);c.drawLine(6,18,18,18,p);c.drawLine(10,14,19,5,p);c.drawLine(17,5,19,7,p);break;
             case "trash":

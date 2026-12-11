@@ -23,6 +23,9 @@ final class LayeredScene {
         }
     }
     static final class Document {
+        String sceneId="",title="",description="";
+        byte[] cover;
+        String displayName(){return title.trim().isEmpty()?"My layered scene":title.trim();}
         String base="",blend="";boolean liveBase;float blendAmount=.35f;
         byte[] background;int fit,shaftSide;float backgroundDepth=.15f,strength=.6f,caustics,lightSpeed=.5f,shafts,shaftSpeed=.5f;boolean motion=true,animate=true;int lightColor=0xB7E6FF;float lightIntensity,lightAngle=315;
         final List<ObjectLayer> objects=new ArrayList<>();
@@ -33,13 +36,17 @@ final class LayeredScene {
         }
         JSONObject json()throws Exception {
             JSONObject j=new JSONObject().put("format","nth-layered-scene").put("version",usesLibrary()?3:2).put("fit",fit).put("backgroundDepth",backgroundDepth).put("strength",strength).put("motion",motion).put("caustics",caustics).put("lightSpeed",lightSpeed).put("shafts",shafts).put("shaftSpeed",shaftSpeed).put("shaftSide",shaftSide).put("animate",animate).put("lightColor",lightColor).put("lightIntensity",lightIntensity).put("lightAngle",lightAngle);
+            if(!sceneId.isEmpty())j.put("sceneId",sceneId);
+            if(!title.isEmpty())j.put("title",title);
+            if(!description.isEmpty())j.put("description",description);
+            if(cover!=null)j.put("cover",Base64.encodeToString(cover,Base64.NO_WRAP));
             if(!base.isEmpty())j.put("base",base).put("liveBase",liveBase);
             if(!blend.isEmpty())j.put("blend",blend).put("blendAmount",blendAmount);
             if(background!=null)j.put("background",asset(background));JSONArray a=new JSONArray();for(ObjectLayer o:objects)a.put(o.json());return j.put("objects",a);
         }
     }
     static JSONObject asset(byte[] bytes)throws Exception{return new JSONObject().put("sha256",DesktopBackup.digest(bytes)).put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));}
-    static Document copy(Document source){Document d=new Document();d.base=source.base;d.blend=source.blend;d.liveBase=source.liveBase;d.blendAmount=source.blendAmount;d.background=source.background;d.fit=source.fit;d.backgroundDepth=source.backgroundDepth;d.strength=source.strength;d.motion=source.motion;d.caustics=source.caustics;d.lightSpeed=source.lightSpeed;d.shafts=source.shafts;d.shaftSpeed=source.shaftSpeed;d.shaftSide=source.shaftSide;d.animate=source.animate;d.lightColor=source.lightColor;d.lightIntensity=source.lightIntensity;d.lightAngle=source.lightAngle;for(ObjectLayer o:source.objects){ObjectLayer n=new ObjectLayer();n.ingredient=o.ingredient;n.id=o.id;n.kind=o.kind;n.name=o.name;n.x=o.x;n.y=o.y;n.size=o.size;n.depth=o.depth;n.rotation=o.rotation;n.opacity=o.opacity;n.movement=o.movement;n.motionAmount=o.motionAmount;n.motionSpeed=o.motionSpeed;n.image=o.image;d.objects.add(n);}return d;}
+    static Document copy(Document source){Document d=new Document();d.sceneId=source.sceneId;d.title=source.title;d.description=source.description;d.cover=source.cover;d.base=source.base;d.blend=source.blend;d.liveBase=source.liveBase;d.blendAmount=source.blendAmount;d.background=source.background;d.fit=source.fit;d.backgroundDepth=source.backgroundDepth;d.strength=source.strength;d.motion=source.motion;d.caustics=source.caustics;d.lightSpeed=source.lightSpeed;d.shafts=source.shafts;d.shaftSpeed=source.shaftSpeed;d.shaftSide=source.shaftSide;d.animate=source.animate;d.lightColor=source.lightColor;d.lightIntensity=source.lightIntensity;d.lightAngle=source.lightAngle;for(ObjectLayer o:source.objects){ObjectLayer n=new ObjectLayer();n.ingredient=o.ingredient;n.id=o.id;n.kind=o.kind;n.name=o.name;n.x=o.x;n.y=o.y;n.size=o.size;n.depth=o.depth;n.rotation=o.rotation;n.opacity=o.opacity;n.movement=o.movement;n.motionAmount=o.motionAmount;n.motionSpeed=o.motionSpeed;n.image=o.image;d.objects.add(n);}return d;}
     private static byte[] image(JSONObject j,boolean foreground)throws Exception {
         String encoded=DesktopBackup.text(j,"data",3*1024*1024);byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
         if(!DesktopBackup.digest(bytes).equals(DesktopBackup.text(j,"sha256",64)))throw new IOException("Scene image checksum failed");WallpaperStore.validate(bytes);
@@ -47,7 +54,21 @@ final class LayeredScene {
     }
     static Document parse(JSONObject j)throws Exception {
         if(!"nth-layered-scene".equals(j.optString("format"))||(j.optInt("version")<1||j.optInt("version")>3))throw new JSONException("Unsupported scene");
-        Document d=new Document();if(j.has("animate")){if(!(j.get("animate") instanceof Boolean))throw new JSONException("Invalid object animation");d.animate=j.getBoolean("animate");}d.lightColor=j.has("lightColor")?DesktopBackup.integer(j,"lightColor",0,0xFFFFFF):0xB7E6FF;d.lightIntensity=j.has("lightIntensity")?number(j,"lightIntensity",0,1):0;d.lightAngle=j.has("lightAngle")?number(j,"lightAngle",0,360):315;d.fit=DesktopBackup.integer(j,"fit",0,1);d.backgroundDepth=number(j,"backgroundDepth",0,1);d.strength=number(j,"strength",0,1);
+        Document d=new Document();
+        if(j.has("sceneId")){
+            d.sceneId=DesktopBackup.text(j,"sceneId",36);
+            if(!SceneShelf.validId(d.sceneId))throw new JSONException("Invalid saved scene ID");
+        }
+        if(j.has("title"))d.title=DesktopBackup.text(j,"title",80);
+        if(j.has("description"))d.description=DesktopBackup.text(j,"description",320);
+        if(j.has("cover")){
+            d.cover=Base64.decode(DesktopBackup.text(j,"cover",256*1024),Base64.DEFAULT);
+            android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeByteArray(d.cover,0,d.cover.length,bounds);
+            if(bounds.outWidth<1||bounds.outHeight<1||bounds.outWidth>512||bounds.outHeight>512)throw new IOException("Invalid scene cover");
+            WallpaperStore.validate(d.cover);
+        }
+        if(j.has("animate")){if(!(j.get("animate") instanceof Boolean))throw new JSONException("Invalid object animation");d.animate=j.getBoolean("animate");}d.lightColor=j.has("lightColor")?DesktopBackup.integer(j,"lightColor",0,0xFFFFFF):0xB7E6FF;d.lightIntensity=j.has("lightIntensity")?number(j,"lightIntensity",0,1):0;d.lightAngle=j.has("lightAngle")?number(j,"lightAngle",0,360):315;d.fit=DesktopBackup.integer(j,"fit",0,1);d.backgroundDepth=number(j,"backgroundDepth",0,1);d.strength=number(j,"strength",0,1);
         if(!(j.get("motion") instanceof Boolean))throw new JSONException("Invalid scene motion");d.motion=j.getBoolean("motion");d.caustics=j.has("caustics")?number(j,"caustics",0,1):0;d.lightSpeed=j.has("lightSpeed")?number(j,"lightSpeed",0,1):.5f;d.shafts=j.has("shafts")?number(j,"shafts",0,1):0;d.shaftSpeed=j.has("shaftSpeed")?number(j,"shaftSpeed",0,1):.5f;d.shaftSide=j.has("shaftSide")?DesktopBackup.integer(j,"shaftSide",0,2):0;if(j.has("background"))d.background=image(j.getJSONObject("background"),false);
         if(j.has("base")){d.base=libraryKey(j,"base",true);if(d.background!=null)throw new JSONException("Two base backgrounds");}
         if(j.has("liveBase")){if(d.base.isEmpty()||!(j.get("liveBase") instanceof Boolean))throw new JSONException("Invalid live backdrop");d.liveBase=j.getBoolean("liveBase");}
@@ -71,10 +92,16 @@ final class LayeredScene {
     private static float number(JSONObject j,String key,float min,float max)throws JSONException {Object v=j.get(key);if(!(v instanceof Number))throw new JSONException("Invalid "+key);float f=((Number)v).floatValue();if(!Float.isFinite(f)||f<min||f>max)throw new JSONException("Invalid "+key);return f;}
     static File file(Context c,boolean draft){return new File(c.getFilesDir(),draft?"layered-scene-draft.json":"layered-scene.json");}
     static Document read(Context c,boolean draft)throws Exception {
-        File f=file(c,draft);if(!f.exists())return null;try(InputStream in=new AtomicFile(f).openRead()){return parse(new JSONObject(new String(WallpaperStore.read(in,MAX_BYTES),StandardCharsets.UTF_8)));}
+        return readFile(file(c,draft));
+    }
+    static Document readFile(File f)throws Exception {
+        if(!f.exists())return null;try(InputStream in=new AtomicFile(f).openRead()){return parse(new JSONObject(new String(WallpaperStore.read(in,MAX_BYTES),StandardCharsets.UTF_8)));}
     }
     static void write(Context c,Document d,boolean draft)throws Exception {
-        AtomicFile f=new AtomicFile(file(c,draft));if(d==null){f.delete();return;}JSONObject j=d.json();parse(j);byte[] bytes=j.toString().getBytes(StandardCharsets.UTF_8);FileOutputStream out=null;
+        writeFile(file(c,draft),d);
+    }
+    static void writeFile(File file,Document d)throws Exception {
+        AtomicFile f=new AtomicFile(file);if(d==null){f.delete();return;}JSONObject j=d.json();parse(j);byte[] bytes=j.toString().getBytes(StandardCharsets.UTF_8);FileOutputStream out=null;
         try{out=f.startWrite();out.write(bytes);f.finishWrite(out);}catch(IOException error){if(out!=null)f.failWrite(out);throw error;}
     }
     private LayeredScene(){}
