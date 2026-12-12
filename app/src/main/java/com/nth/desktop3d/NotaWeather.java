@@ -30,6 +30,19 @@ final class NotaWeather {
     boolean waitingPermission() { return waitingPermission; }
     private boolean active() { return !closed && chat.busy() && preferences.getBoolean("cloud_ai",false); }
     void start(String city) {
+        if (!preferences.getBoolean("weatherapi_nota_consent", false)) {
+            chat.progress(CurrentWeather.DISCLOSURE);
+            action("Allow weather lookups", () -> {
+                preferences.edit().putBoolean("weatherapi_nota_consent", true).apply();
+                request(city);
+            });
+            action("Cancel", () -> complete.accept(LiveAnswer.plain("Weather request canceled.", "Stopped")));
+            return;
+        }
+        request(city);
+    }
+    private void request(String city) {
+        chat.suggestions.removeAllViews();
         if(!city.isEmpty()) lookup(CurrentWeather.Place.city(city));
         else if(location.permitted()) locate();
         else choices("Where should I check?");
@@ -37,7 +50,7 @@ final class NotaWeather {
     private void lookup(CurrentWeather.Place place) {
         if(!active()) return;
         chat.suggestions.removeAllViews();
-        chat.progress("Checking current conditions with Open-Meteo…");
+        chat.progress("Checking current conditions with WeatherAPI.com…");
         cloud.weather(place,location::permitted,answer->{if(active()) complete.accept(answer);});
     }
     private void locate() {
@@ -53,7 +66,7 @@ final class NotaWeather {
     private void choices(String question) {
         if(!active()) return;
         chat.suggestions.removeAllViews();
-        chat.progress(question+" Open-Meteo uses the place you choose to look up current weather.");
+        chat.progress(question+" WeatherAPI.com uses the place you choose to look up current weather.");
         action("Use approximate location",()->{
             if(location.permitted()) locate();
             else {

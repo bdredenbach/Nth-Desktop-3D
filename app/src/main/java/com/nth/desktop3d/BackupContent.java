@@ -80,7 +80,8 @@ final class BackupContent {
         for(String key:TEXT){editor.remove(key);if(desktop.has(key))editor.putString(key,desktop.getString(key));}
         for(String key:FLAGS){editor.remove(key);if(desktop.has(key))editor.putBoolean(key,desktop.getBoolean(key));}
         editor.putString("card_bookmarks",desktop.getJSONArray("card_bookmarks").toString())
-            .putString("card_photo_uris",photos.toString()).remove("card_weather_cache")
+            .putString("card_photo_uris",photos.toString()).remove("card_weather_cache").remove("weather_reports_v2")
+            .remove("weatherapi_card_consent").remove("weatherapi_nota_consent")
             .putInt("scene_creator_step",desktop.getInt("scene_creator_step")).putInt("menuStyle",desktop.getInt("menuStyle"));
         commit(editor);
         store.menuStyle=desktop.getInt("menuStyle");

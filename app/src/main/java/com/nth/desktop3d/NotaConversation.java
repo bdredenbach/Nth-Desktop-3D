@@ -57,5 +57,34 @@ final class NotaConversation {
     }
     void append(String question,LiveAnswer answer,boolean cloud){append(question,answer,cloud,null);}
     void append(String question,LiveAnswer answer,boolean cloud,NotaClarification clarification){current.clarification=clarification;current.lastToggle=null;current.focus=null;if(clarification!=NotaClarification.SHARED_LABEL_SIZE)current.pendingLabelSize=null;current.turns.add(new Turn(question,answer,cloud));while(current.turns.size()>MAX_TURNS)current.turns.remove(0);current.updated=System.currentTimeMillis();chats.remove(current);chats.add(0,current);}
-    String save(){try{JSONArray list=new JSONArray();for(Chat c:chats){JSONArray turns=new JSONArray();for(Turn t:c.turns){JSONArray sources=new JSONArray();for(LiveAnswer.Source s:t.answer.sources)sources.put(new JSONObject().put("title",s.title).put("url",s.url).put("detail",s.detail));turns.put(new JSONObject().put("question",t.question).put("cloud",t.cloud).put("answer",new JSONObject().put("text",t.answer.text).put("kind",t.answer.kind).put("checkedAt",t.answer.checkedAt).put("fallback",t.answer.searchFallback).put("sources",sources)));}list.put(new JSONObject().put("id",c.id).put("updated",c.updated).put("focus",c.focus==null?null:c.focus.json()).put("pendingLabelSize",c.pendingLabelSize).put("lastToggle",c.lastToggle).put("clarification",c.clarification==null?null:c.clarification.name()).put("turns",turns));}return new JSONObject().put("current",current.id).put("chats",list).toString();}catch(JSONException impossible){throw new IllegalStateException(impossible);}}
+    String save() {
+        try {
+            JSONArray list = new JSONArray();
+            for (Chat chat : chats) {
+                JSONArray turns = new JSONArray();
+                for (Turn turn : chat.turns) {
+                    LiveAnswer answer = CurrentWeather.reading(turn.answer)
+                            ? LiveAnswer.plain(CurrentWeather.EXPIRED, "Weather") : turn.answer;
+                    JSONArray sources = new JSONArray();
+                    for (LiveAnswer.Source source : answer.sources) {
+                        sources.put(new JSONObject().put("title", source.title)
+                                .put("url", source.url).put("detail", source.detail));
+                    }
+                    JSONObject savedAnswer = new JSONObject().put("text", answer.text).put("kind", answer.kind)
+                            .put("checkedAt", answer.checkedAt).put("fallback", answer.searchFallback)
+                            .put("sources", sources);
+                    turns.put(new JSONObject().put("question", turn.question)
+                            .put("cloud", turn.cloud).put("answer", savedAnswer));
+                }
+                list.put(new JSONObject().put("id", chat.id).put("updated", chat.updated)
+                        .put("focus", chat.focus == null ? null : chat.focus.json())
+                        .put("pendingLabelSize", chat.pendingLabelSize).put("lastToggle", chat.lastToggle)
+                        .put("clarification", chat.clarification == null ? null : chat.clarification.name())
+                        .put("turns", turns));
+            }
+            return new JSONObject().put("current", current.id).put("chats", list).toString();
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
 }

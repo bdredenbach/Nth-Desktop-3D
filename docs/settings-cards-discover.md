@@ -32,7 +32,7 @@ settings-only exports.
 | --- | --- |
 | Media controls | Android active media sessions after explicit media access; track/artist and supported previous/play/pause/next actions, player opening |
 | Nth Nota & AI | Nth Nota commands/cloud consent already implemented; installed ChatGPT/Gemini app links |
-| Weather | City chosen by the user, Open-Meteo geocoding/current weather, timestamps, 30-minute cache, C/F and refresh; no invented weather or automatic location request |
+| Weather | City chosen by the user, WeatherAPI.com city search and current conditions, timestamps, 30-minute reuse and offline fallback for less than an hour, C/F and refresh; no invented weather or automatic location request |
 | Calendar | Android Calendar Provider after read permission, next seven days, open/add event; Outlook data appears when that account syncs into Android calendars |
 | Photos | Up to four explicitly chosen document-picker images, persisted read grants, open and remove |
 | Reading | Saved http/https links with custom titles and removal |

@@ -76,24 +76,32 @@ final class CrystalCards extends LinearLayout {
             EditText input=new EditText(activity);
             input.setSingleLine(true); input.setHint("City, state or country"); input.setText(saved);
             input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});
-            Ui.themeDialog(new AlertDialog.Builder(activity).setTitle("Weather city").setMessage("The city name is sent to Open-Meteo to fetch weather.")
+            Ui.themeDialog(new AlertDialog.Builder(activity).setTitle("Weather city").setMessage(CurrentWeather.DISCLOSURE)
                     .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
-                        store.preferences.edit().putBoolean("card_weather_location",false)
+                        store.preferences.edit().putBoolean("weatherapi_card_consent",true).putBoolean("card_weather_location",false)
                                 .putString("card_weather_city",input.getText().toString().trim())
                                 .remove("card_weather_lat").remove("card_weather_lon").apply();
                         refresh();
                     }).create());
         });
         action(body,"Use my location",()->Ui.themeDialog(new AlertDialog.Builder(activity).setTitle("Use approximate location?")
-                .setMessage("Your approximate location will be sent to Open-Meteo for weather.")
+                .setMessage(CurrentWeather.DISCLOSURE)
                 .setNegativeButton("Cancel",null).setPositiveButton("Use location",(d,w)->{
+                    store.preferences.edit().putBoolean("weatherapi_card_consent",true).apply();
                     if(!weatherLocation.permitted()) activity.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION},WEATHER_PERMISSION);
                     else { store.preferences.edit().putBoolean("card_weather_location",true).apply(); refresh(); }
                 }).create()));
-        action(body,"Weather data: Open-Meteo",()->web(CurrentWeather.SOURCE));
+        action(body,"Weather data: WeatherAPI.com",()->web(CurrentWeather.SOURCE));
         if(!nearby && saved.isEmpty()) { conditions.setText("Choose a city for the weather card."); return; }
-        Runnable load=()->loadWeather(conditions,nearby,saved,false);
-        load.run();
+        if (!store.preferences.getBoolean("weatherapi_card_consent",false)) {
+            conditions.setText(CurrentWeather.DISCLOSURE);
+            action(body,nearby ? "Continue with approximate location" : "Use "+saved,()->{
+                store.preferences.edit().putBoolean("weatherapi_card_consent",true).apply();
+                refresh();
+            });
+            return;
+        }
+        loadWeather(conditions,nearby,saved,false);
         action(body,"Switch °C / °F",()->{
             boolean f=store.preferences.getBoolean("card_weather_fahrenheit","US".equals(Locale.getDefault().getCountry()));
             store.preferences.edit().putBoolean("card_weather_fahrenheit",!f).apply(); refresh();
@@ -101,7 +109,9 @@ final class CrystalCards extends LinearLayout {
         action(body,"Refresh weather",()->loadWeather(conditions,nearby,saved,true));
     }
     private volatile int weatherRequest;
+    private Runnable expireWeather;
     private void loadWeather(TextView view,boolean nearby,String city,boolean refresh) {
+        if (expireWeather!=null) main.removeCallbacks(expireWeather);
         int token=generation, request=++weatherRequest;
         view.setText(nearby?"Checking your approximate location":"Loading weather for "+city);
         java.util.function.Consumer<CurrentWeather.Place> load=place->{
@@ -113,7 +123,16 @@ final class CrystalCards extends LinearLayout {
                 LiveQuestionHttp http=new LiveQuestionHttp(active);
                 try {
                     LiveAnswer answer=CurrentWeather.lookup(store.preferences,place,refresh,java.time.Clock.systemDefaultZone(),http,active);
-                    post(token,()->{if(request==weatherRequest) view.setText(answer.text);});
+                    post(token,()->{
+                        if (request!=weatherRequest) return;
+                        view.setText(answer.text);
+                        if (CurrentWeather.reading(answer)) {
+                            expireWeather=()->{
+                                if (request==weatherRequest && token==generation) view.setText(CurrentWeather.EXPIRED);
+                            };
+                            main.postDelayed(expireWeather,CurrentWeather.remainingMillis(answer));
+                        }
+                    });
                 } catch(java.util.concurrent.CancellationException canceled) { /* A newer request owns the card. */ }
                 finally { http.cancel(); }
             });
@@ -123,6 +142,6 @@ final class CrystalCards extends LinearLayout {
     private void post(int token,Runnable work){main.post(()->{if(!disposed&&!paused&&token==generation)work.run();});}
     private void manage(){String[] names=new String[TYPES.length];boolean[] checked=new boolean[TYPES.length];for(int i=0;i<TYPES.length;i++){names[i]=TYPES[i][1];checked[i]=store.preferences.getBoolean("card_"+TYPES[i][0],true);}Ui.themeDialog(new AlertDialog.Builder(activity).setTitle("Crystal cards").setMultiChoiceItems(names,checked,(dialog,index,on)->checked[index]=on).setPositiveButton("Apply",(d,w)->{SharedPreferences.Editor edit=store.preferences.edit();for(int i=0;i<TYPES.length;i++)edit.putBoolean("card_"+TYPES[i][0],checked[i]);edit.apply();refresh();}).setNegativeButton("Cancel",null).setNeutralButton("Settings",(d,w)->host.settings()).create());}
     void tilt(float x,float y){if(store.reducedMotion)return;for(int i=0;i<getChildCount();i++){View card=getChildAt(i);if("crystal-card".equals(card.getTag())){card.setRotationX(-y*2);card.setRotationY(x*2);}}}
-    void pause(){weatherLocation.cancel();paused=true;generation++;stopMedia();}
+    void pause(){if(expireWeather!=null)main.removeCallbacks(expireWeather);expireWeather=null;weatherLocation.cancel();paused=true;generation++;stopMedia();}
     void dispose(){disposed=true;pause();main.removeCallbacksAndMessages(null);worker.shutdownNow();}
 }

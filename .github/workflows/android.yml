@@ -21,6 +21,8 @@ jobs:
           packages: platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 build-tools;36.0.0
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check weather gateway without live requests
+        run: node --test weather/worker.test.mjs
       - name: Build, lint and unit tests
         run: ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:bundleRelease :app:lintGoogle :app:lintDiscoverTest :app:lintDebug :app:lintRelease :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4

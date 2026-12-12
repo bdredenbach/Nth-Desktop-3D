@@ -31,7 +31,7 @@ final class NotaChatView extends LinearLayout {
         composer=Ui.column(c);composer.setTag("nota-composer");composer.setPadding(Ui.dp(c,12),Ui.dp(c,8),Ui.dp(c,8),Ui.dp(c,6));composer.setBackground(NotaDesign.surface(c,NotaDesign.SURFACE,24));
         LinearLayout input=Ui.row(c);input.setGravity(Gravity.BOTTOM);question=new EditText(c);question.setTextSize(16);question.setTextColor(NotaDesign.TEXT);question.setHintTextColor(NotaDesign.MUTED);question.setHint("Message Nth Nota AI");question.setContentDescription("Message Nth Nota AI");question.setBackgroundColor(android.graphics.Color.TRANSPARENT);question.setPadding(Ui.dp(c,4),Ui.dp(c,10),Ui.dp(c,10),Ui.dp(c,12));question.setMinLines(1);question.setMaxLines(4);question.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);question.setImeOptions(EditorInfo.IME_ACTION_SEND);question.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});input.addView(question,new LayoutParams(0,-2,1));send=NotaDesign.action(c,"↑",()->{if(busy)host.stop();else host.send(question.getText().toString());});send.setTextSize(24);send.setTextColor(NotaDesign.CANVAS);send.setPadding(0,0,0,0);send.setTag("nota-send");input.addView(send,new LayoutParams(Ui.dp(c,44),Ui.dp(c,44)));composer.addView(input,new LayoutParams(-1,-2));
         LinearLayout modes=Ui.row(c);cloud=new Switch(c);cloud.setText("Cloud questions");cloud.setContentDescription("Cloud questions for Nth Nota AI");cloud.setTextColor(NotaDesign.MUTED);cloud.setTextSize(12);cloud.setMinHeight(Ui.dp(c,44));cloud.setThumbTintList(android.content.res.ColorStateList.valueOf(NotaDesign.ACCENT));cloud.setChecked(draft.getBoolean("cloud_ai",false));modes.addView(cloud,new LayoutParams(0,-2,1));web=NotaDesign.action(c,search?"Web · Always":"Web · Auto",()->{search=!search;draft.edit().putBoolean("nota_web_always",search).apply();updateWeb();});web.setTag("nota-search-mode");modes.addView(web,new LayoutParams(-2,Ui.dp(c,44)));composer.addView(modes);addView(composer,new LayoutParams(-1,-2));
-        cloud.setOnCheckedChangeListener((button,enabled)->{if(syncingCloud)return;if(enabled&&!draft.getBoolean("nota_chat_consent",false)){cloud.setChecked(false);android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Allow Nth Nota AI cloud questions?").setMessage("Your message and recent cloud conversation turns are sent to Nth Nota AI's service. Search providers may receive relevant search terms, and page readers may receive links you ask the AI to read. Launcher questions can include current setting values. Current weather uses Open-Meteo with a city or your permitted approximate location. Weather lookups stay out of AI chat context. Notes, cards and your app list are not attached. Conversations are saved locally and included when you export a full desktop backup. You can switch cloud questions off at any time.").setNegativeButton("Keep off",null).setPositiveButton("Enable cloud",(d,w)->{draft.edit().putBoolean("nota_chat_consent",true).apply();cloud.setChecked(true);}).create();Ui.themeDialog(dialog);return;}host.changedCloud(enabled);status();});
+        cloud.setOnCheckedChangeListener((button,enabled)->{if(syncingCloud)return;if(enabled&&!draft.getBoolean("nota_chat_consent",false)){cloud.setChecked(false);android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(c).setTitle("Allow Nth Nota AI cloud questions?").setMessage("Your message and recent cloud conversation turns are sent to Nth Nota AI's service. Search providers may receive relevant search terms, and page readers may receive links you ask the AI to read. Launcher questions can include current setting values. WeatherAPI.com receives your chosen city or permitted approximate coordinates through our Cloudflare service. Weather lookups stay out of AI chat context. Notes, cards and your app list are not attached. Conversations are saved locally and included when you export a full desktop backup. You can switch cloud questions off at any time.").setNegativeButton("Keep off",null).setPositiveButton("Enable cloud",(d,w)->{draft.edit().putBoolean("nota_chat_consent",true).apply();cloud.setChecked(true);}).create();Ui.themeDialog(dialog);return;}host.changedCloud(enabled);status();});
         status=label("",10,NotaDesign.MUTED);status.setGravity(Gravity.CENTER);status.setPadding(0,Ui.dp(c,8),0,0);status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);addView(status,new LayoutParams(-1,-2));
         question.setText(draft.getString("nota_draft",""));question.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void afterTextChanged(Editable e){draft.edit().putString("nota_draft",e.toString()).apply();updateSend();}public void onTextChanged(CharSequence s,int st,int before,int count){}});question.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND&&!busy){host.send(question.getText().toString());return true;}return false;});renderSavedChat();status();updateWeb();
     }
@@ -88,8 +88,28 @@ final class NotaChatView extends LinearLayout {
     void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle){
         finish(reply,context,clarification,lastToggle,null);
     }
-    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle,NotaTurnFocus focus){if(pending==null)return;conversations.append(pending,reply,context,clarification);conversations.current().lastToggle=lastToggle;conversations.current().focus=focus;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
+    void finish(LiveAnswer reply,boolean context,NotaClarification clarification,String lastToggle,NotaTurnFocus focus){if(pending==null)return;conversations.append(pending,reply,context,clarification);
+        if (CurrentWeather.reading(reply)) expireReading();
+        conversations.current().lastToggle=lastToggle;conversations.current().focus=focus;pending=null;busy=false;persist();render(Anchor.BOTTOM);status();}
     void stop(){if(pending!=null)finish(LiveAnswer.plain("Reply stopped. You can send another message whenever you’re ready.","Stopped"),false);}
+    private void expireReading() {
+        NotaConversation.Chat chat = conversations.current();
+        NotaConversation.Turn turn = chat.turns.get(chat.turns.size()-1);
+        java.lang.ref.WeakReference<NotaChatView> owner = new java.lang.ref.WeakReference<>(this);
+        java.lang.ref.WeakReference<NotaConversation.Chat> history = new java.lang.ref.WeakReference<>(chat);
+        java.lang.ref.WeakReference<NotaConversation.Turn> reading = new java.lang.ref.WeakReference<>(turn);
+        postDelayed(() -> {
+            NotaChatView view = owner.get();
+            NotaConversation.Chat conversation = history.get();
+            NotaConversation.Turn original = reading.get();
+            if (conversation == null || original == null || view == null) return;
+            int index = conversation.turns.indexOf(original);
+            if (index < 0) return;
+            conversation.turns.set(index, new NotaConversation.Turn(original.question,
+                    LiveAnswer.plain(CurrentWeather.EXPIRED, "Weather"), false));
+            if (view.conversations.current() == conversation && !view.busy) view.render(null);
+        }, CurrentWeather.remainingMillis(turn.answer));
+    }
     void newChat(){host.stop();conversations.newChat();persist();question.setText("");render(Anchor.TOP);status();}
     void recent(){
         SceneMenu menu=new SceneMenu(getContext(),"Recent conversations",null);
@@ -206,7 +226,7 @@ final class NotaChatView extends LinearLayout {
         block.setPadding(inset,inset,inset,inset);
         block.setBackground(NotaDesign.surface(c,0xC4181B24,20));
         LinearLayout heading=Ui.row(c);heading.addView(new NotaDesign.Mark(c),new LayoutParams(Ui.dp(c,23),Ui.dp(c,23)));TextView name=label("Nth Nota AI",12,NotaDesign.ACCENT);name.setPadding(Ui.dp(c,8),0,0,0);name.setTypeface(null,Typeface.BOLD);heading.addView(name,new LayoutParams(0,-2,1));
-        if(!pendingReply){
+        if(!pendingReply && !CurrentWeather.reading(reply)){
             Button report=NotaDesign.action(c,"Report",()->NotaReportDialog.show(c,reply.text,new LiveQuestionHttp(()->true)));
             report.setContentDescription("Report this Nth Nota AI reply");
             heading.addView(report,new LayoutParams(-2,Ui.dp(c,44)));

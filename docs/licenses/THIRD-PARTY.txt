@@ -8,9 +8,9 @@ Gravity Playground uses a log-encoded derivative of Studio Small 03 by Greg Zaal
 https://polyhaven.com/a/studio_small_03
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Weather data and city lookup are provided by Open-Meteo and its geocoding service. The weather card includes visible Open-Meteo attribution.
-https://open-meteo.com/en/docs
-https://open-meteo.com/en/docs/geocoding-api
+WeatherAPI.com provides current conditions and location search for the weather card and Nth Nota AI. Weather estimates can vary by time and place. Always check official weather services and relevant authorities for safety-critical decisions, including aviation, marine navigation and emergency planning.
+https://www.weatherapi.com/
+https://www.weatherapi.com/terms
 
 Overlay compatibility behavior was compared with Lawnchair's Apache-2.0 sources (16-dev LauncherClient.java, BaseClientService.java, FeedBridge.kt and OverlayCallbackImpl.kt). The Nth client remains original project code.
 https://github.com/LawnchairLauncher/lawnchair

@@ -5,7 +5,7 @@ This is a documentation and in-app legal-information change, not a production si
 - About → Legal & privacy includes an offline privacy policy, original-work copyright/license, third-party notices and the full Apache 2.0 license.
 - Public HTML policy: docs/privacy.html. Publish GitHub Pages from main /docs (or host the same HTML on the developer website). Confirm anonymous HTTPS access before entering the URL in Play Console. Expected Pages URL if enabled: https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html.
 - Keep docs/licenses/PRIVACY.txt and docs/privacy.html in sync. Review actual deployed AI provider list, retention settings and privacy contact before launch. Do not claim no data collection: weather and cloud questions transmit data.
-- Confirm commercial rights for every scene/asset and service. Open-Meteo's free hosted API is non-commercial; arrange an appropriate commercial plan, alternative, or disable the weather feature for a commercial build. Preserve Apache and CC0 notices.
+- Confirm commercial rights for every scene/asset and service. Use a dedicated WeatherAPI.com key for this app and verify live conditions and provider attribution before release. Preserve Apache and CC0 notices.
 - Review AccessibilityService declaration and prominent disclosure/consent (including alternative permission entry points), notification listener, calendar and approximate location, AI-generated-content reporting, Data safety, content rating and target SDK requirements. Review Google Discover compatibility and store policy; do not ship a debuggable production variant.
 - Verify production AI gateway quotas, provider permissions and retention; switch NOTA_TESTING_MODE off for public traffic and retain FREE_ONLY_CONFIRMED=yes unless deliberately changing billing safeguards. Do not expose provider secrets.
 - Build, inspect merged manifest and run Android device tests before signing a production AAB. Keep R2 test signing distinct from production upload signing. No key or signing workflow changes in this commit.
@@ -93,3 +93,24 @@ quotas and review each active provider’s billing and retention settings before
 launch. The in-app reporting regression uses synthetic text and an isolated
 transport. For release acceptance, confirm receipt of an explicitly consented
 synthetic report through the deployed endpoint.
+
+## 0.10.67 regression checkpoint and 0.10.68 weather migration
+
+All 28 jobs passed on [ab39088](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49005453974).
+The [unsigned 0.10.67 bundle](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49005453974/artifacts/16630515353)
+has SHA-256 `9f69b98aa8483cb78c564e79ebc90a49aabe2c4fb8e3ef5b47bb6f388caaf37e`.
+This checkpoint predates the WeatherAPI.com migration.
+
+Both weather entry points now use the dedicated `nth-desktop-3d-weather` Worker.
+Set `WEATHERAPI_KEY` as a Cloudflare secret for this app only. The Worker rejects
+requests until that secret exists. See [provider terms](https://www.weatherapi.com/terms).
+The Worker uses a SQLite Durable Object named `WeatherBudget` bound as `BUDGET`
+and a `REQUESTS` rate limit binding of six requests per minute per IP at each edge.
+The global counter caps provider calls at 3,000 per UTC day, including city
+searches. The endpoint accepts a city or rounded coordinates by HTTPS POST.
+Run `node --test weather/worker.test.mjs` for the isolated provider tests.
+
+Verify a real city with a state, a nearby location, C/F switching, denied
+location access and the offline fallback. Check the reporting flow separately.
+Review business use rights for built-in publisher feeds, including BBC News,
+and other data sources before a paid release.
