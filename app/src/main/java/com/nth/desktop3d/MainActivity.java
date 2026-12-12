@@ -547,13 +547,15 @@ public final class MainActivity extends Activity implements MotionController.Lis
         if(id==null||!view.isShown())return null;if(view instanceof IconTile&&("shortcut:"+id).equals(view.getTag()))return (IconTile)view;
         if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=group.getChildCount()-1;i>=0;i--){IconTile result=findFolderTile(group.getChildAt(i),id);if(result!=null)return result;}}return null;
     }
-    private void closePanel(){
+    private void closePanel(){closePanel(false);}
+    private void closePanel(boolean keepDesktopCovered){
         shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;if(randomizerDialog!=null){randomizerDialog.dismiss();randomizerDialog=null;}
         stopFolderMotion();
         batchApps=null;openFolder=null;
         savePanel();if(sceneComposer!=null){sceneComposer.dispose();sceneComposer=null;}if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}setupGuide=null;areaButton=null;setPanelArea(null);if(desktopManager!=null){desktopManager.dispose();desktopManager=null;}if(nativeFeed!=null){nativeFeed.dispose();nativeFeed=null;}if(discover!=null)discover.close();if(cardsView!=null){cardsView.dispose();cardsView=null;}if(settingsStudio!=null){settingsStudio.dispose();settingsStudio=null;}menuGlass=null;lastGlassUpdate=0;onPanelClose=null;panelKind=0;appsAdapter=null;appSearch=null;drawerTabs=null;drawerSearchResults=null;drawerSearchScroll=null;drawerGrid=null;drawerResultQuery=null;drawerLocalTargets.clear();drawerLocalCount=0;
         if(overlay!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(overlay.getWindowToken(),0);root.removeView(overlay);overlay=null;panel=null;}
-        desktop.setModal(false);desktop.setAlpha(1);startButton.setSelected(false);restoreDesktopMotion();scene.requestRender();
+        // A panel replacement must not briefly restart desktop media/weather observers.
+        desktop.setModal(keepDesktopCovered);desktop.setAlpha(1);startButton.setSelected(false);restoreDesktopMotion();scene.requestRender();
     }
     private LinearLayout openSettingsPanel(String title){return openSettingsPanel(title,false);}
     private LinearLayout openSettingsPanel(String title,boolean flyout){
@@ -566,7 +568,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private LinearLayout openPanel(String title,boolean flyout){return openPanel(title,flyout,crystal.menuAnimation());}
     private LinearLayout openPanel(String title,boolean flyout,int animation){return openPanel(title,flyout,animation,null,null);}
     private LinearLayout openPanel(String title,boolean flyout,int animation,View headerControl,Runnable askNota){
-        closePanel();desktop.setModal(true);startButton.setSelected(true);panelKind=2;
+        closePanel(true);startButton.setSelected(true);panelKind=2;
         flyoutPanel=flyout;
         optionSheet=!flyout&&(title.equals("Scene creator")||title.equals("Widgets")||title.equals("Dock widgets"));
         overlay=new FrameLayout(this);overlay.setBackgroundColor(flyout?0x00000000:0xAA030A17);overlay.setOnClickListener(v->{if(setupGuide==null)requestClosePanel();});root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));

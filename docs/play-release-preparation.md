@@ -16,3 +16,9 @@ This is a documentation and in-app legal-information change, not a production si
 - Preserve custom Back handling with the documented temporary predictive-back opt-out. The launcher already manages system-bar/cutout/IME insets and explicitly opts into edge-to-edge layout; verify on API 36 and 37, in portrait and landscape.
 - The setup gesture permission entry point now shows a dedicated affirmative consent dialog before system settings. Existing Android grants require app consent before executing global actions. Consent is not exported in desktop backups. Users can decline and continue setup.
 - A separate setup-consent test phase is available. Existing failed tests are not skipped or marked successful. See docs/regression-triage-01064.md.
+
+## 0.10.65 regression repairs
+
+- Embedded CrystalCards start paused until activated by the foreground desktop; rebuilding under a panel cannot leave them logically unpaused. Replacing panels keeps the desktop modal rather than briefly reactivating observers. Card test now checks rebuilding while covered and resuming after close.
+- Scene light sliders were present but the old smoke lookup matched caption TextViews before the SeekBars. Match stable control tags inside the editor, assert visible/enabled SeekBars, accessibility labels and saved values; retain corner cycling, apply, backup, restore and pixel animation assertions.
+- These are source changes, not a passing regression claim. Drawer/Nota timeouts, remaining emulator crashes and any unresolved native card drag/resize failures require separate verification.
