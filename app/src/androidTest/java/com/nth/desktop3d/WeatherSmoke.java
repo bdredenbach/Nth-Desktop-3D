@@ -89,7 +89,8 @@ final class WeatherSmoke extends Trial093Support {
             if(!SetupAccess.location(activity)) {click("Use approximate location"); systemClick("While using the app");}
             await(()->!chat.busy(),"Weather did not resume after location access");
             check(last().text.contains("Your approximate location") && last().sources.size()==1 && provider.cities==geocodes
-                    && !provider.sent.length()==1 && provider.sent.optString("city").equals("Buffalo, New York") && chat.context().length()==0,"Current location reused a city or entered model context");
+                    && provider.sent.length()==2 && provider.sent.has("lat") && provider.sent.has("lon")
+                    && chat.context().length()==0,"Current location reused a city or entered model context");
             capture("0100-nota-nearby-weather");
         } finally {
             try { manager.removeTestProvider("network"); } finally { shell("appops set com.nth.desktop3d android:mock_location default"); }
