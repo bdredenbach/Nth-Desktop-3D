@@ -67,7 +67,9 @@ final class DrawerDragController {
                         if(!consumed && Math.hypot(event.getRawX()-downX,event.getRawY()-downY)>slop){
                             consumed=true;
                             clear();
-                            if(held)begin(tile,item,tile.getWidth()/2f,tile.getHeight()/2f,false,folder,shelf);
+                            // A slow frame can deliver the move before the delayed hold callback.
+                            if(held || event.getEventTime()-event.getDownTime()>=timeout)
+                                begin(tile,item,tile.getWidth()/2f,tile.getHeight()/2f,false,folder,shelf);
                         }
                         return true;
                     case MotionEvent.ACTION_UP:

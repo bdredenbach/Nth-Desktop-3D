@@ -55,10 +55,20 @@ public final class DrawerDiscover093Smoke extends Trial093Support {
             main(()->((EditText)field(activity,"appSearch")).setText(""));
             await(()->grid.getAdapter().getCount()>0,"Clearing search did not restore apps");
             main(()->check(grid.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null),"Second drawer page unavailable for drag"));
-            SystemClock.sleep(200);
+            await(()->grid.page()==1 && grid.hasWindowFocus() && !grid.isLayoutRequested()
+                    && grid.getChildCount()>0 && grid.getChildAt(0).isLaidOut(),
+                    "The second page was not ready for input");
             Object expected=grid.getAdapter().getItem(0);String expectedKey=expected instanceof AppCatalog.Entry?((AppCatalog.Entry)expected).key:((LauncherStore.Item)expected).key;
-            Rect icon=rect(grid.getChildAt(0));long held=SystemClock.uptimeMillis();float ix=icon.centerX(),iy=icon.centerY();
-            pointer(held,MotionEvent.ACTION_DOWN,ix,iy);SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+200);
+            View tile=grid.getChildAt(0);
+            Rect icon=rect(tile);long held=SystemClock.uptimeMillis();float ix=icon.centerX(),iy=icon.centerY();
+            pointer(held,MotionEvent.ACTION_DOWN,ix,iy);
+            await(tile::isPressed,"Touch did not reach the second-page drawer icon");
+            main(()->{
+                call(activity,"refreshCatalogViews");
+                check(tile.isAttachedToWindow() && (Boolean)field(activity,"catalogRefreshPending"),
+                        "App refresh detached the held drawer icon");
+            });
+            SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+100);
             pointer(held,MotionEvent.ACTION_MOVE,ix+Ui.dp(activity,20),iy);
             DrawerDragController drag=(DrawerDragController)field(activity,"drawerDrags");
             await(drag::active,"Holding an icon on a horizontal page did not start a drag");

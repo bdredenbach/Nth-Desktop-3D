@@ -46,7 +46,10 @@ public final class CardsShuffle092Smoke {
             holdNotesCard(store,desktop,0);
             systemClick("Resize");
             resizeRightEdge(desktop,note);
-            main(()->{invoke(desktop,"clearSelection");desktop.rebuild();});await(()->cardView(store,"notes")!=null,"Rebuilding lost the resized card");check(note.cardWidth==3,"Rebuilding reverted card size");capture("cards092-notes-resized");
+            main(()->invoke(desktop,"clearSelection"));
+            await(()->!(Boolean)field(activity,"catalogRefreshPending") && cardView(store,"notes")!=null,
+                    "Deferred catalog refresh did not rebuild the resized card");
+            check(note.cardWidth==3,"Rebuilding reverted card size");capture("cards092-notes-resized");
             main(()->{invoke(activity,"showPlaceCards");button("Media controls").performClick();});await(()->cardView(store,"media")!=null,"Media card was not placed");main(()->check(button(cardView(store,"media"),"Enable media access")!=null||hasText(cardView(store,"media"),"Nothing is playing"),"Media card fabricated playback or lost its access state"));
             main(()->{desktop.changePage(1);});await(()->store.page==1&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")==null,"Leaving the desktop retained the old card view");main(()->desktop.changePage(-1));await(()->store.page==0&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")!=null,"Returning did not recreate the desktop cards");
             main(()->{model.set("shuffle_scenes",(1<<3)|(1<<9));invoke(activity,"showSettings","shuffle");check(button("Shuffle 3D scene now")!=null,"Randomizer settings have no manual action");View selected=find(v->"setting:shuffle_scenes".equals(v.getTag()));check(selected!=null,"Selected-scene editor is missing");selected.performClick();});systemClick("Cancel");capture("cards092-randomizer-settings");String layout=store.preferences.getString("layout","");main(()->button("Shuffle 3D scene now").performClick());check(store.mode==3||store.mode==9,"Manual shuffle escaped the selected scenes");check(layout.equals(store.preferences.getString("layout","")),"Changing scene moved or resized desktop objects");
@@ -79,6 +82,12 @@ public final class CardsShuffle092Smoke {
         pointer(down,MotionEvent.ACTION_DOWN,x,y);
         try{
             await(()->(Integer)field(workspace,"edge")==2,"Pointer down did not select the card's right resize edge");
+            main(()->{
+                invoke(activity,"refreshCatalogViews");
+                check(field(desktop,"workspace")==workspace && workspace.resizing()
+                        && (Boolean)field(activity,"catalogRefreshPending"),
+                        "App catalog refresh detached the resize gesture");
+            });
             for(int i=1;i<=8;i++){
                 pointer(down,MotionEvent.ACTION_MOVE,x+dx*i/8,y);
                 SystemClock.sleep(24);

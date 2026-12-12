@@ -29,7 +29,8 @@ final class DesktopView extends FrameLayout {
     void foreground(boolean value){foreground=value;if(!value){grabbedBody=null;motion.pause();}for(DesktopCardView card:liveCards.values())card.active(value&&!modal);}
     void refreshCards(){for(DesktopCardView card:liveCards.values())card.refresh();}
     void disposeCards(){for(DesktopCardView card:liveCards.values())card.dispose();liveCards.clear();}
-    boolean idleForShuffle(){return !touching&&!animating&&dragId==null&&(workspace==null||!workspace.resizing())&&android.os.SystemClock.uptimeMillis()-lastInteraction>5000;}
+    boolean editingLayout(){return touching || animating || dragId!=null || (workspace!=null && workspace.resizing());}
+    boolean idleForShuffle(){return !editingLayout() && android.os.SystemClock.uptimeMillis()-lastInteraction>5000;}
     private WorkspaceFrame workspace;
     private final GravityGlass glass=new GravityGlass();
     private final GravityMotion motion=new GravityMotion();

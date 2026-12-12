@@ -94,6 +94,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private final ExecutorService loader=Executors.newSingleThreadExecutor();
     private final ExecutorService sceneFiles=Executors.newSingleThreadExecutor();
     private boolean resumed,destroyed,loaded,powerSave,systemReduced,loading;
+    private boolean pointerDown, catalogRefreshPending;
     private long previousFrame,lastRender;
     private long rippleUntil;
     private boolean sceneDirty=true;
@@ -146,7 +147,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
-    private final Runnable clockTick=new Runnable(){@Override public void run(){if(!resumed)return;updateClock();randomizeIfDue();handler.postDelayed(this,1000);}};
+    private final Runnable clockTick=new Runnable(){@Override public void run(){if(!resumed)return;if(catalogRefreshPending)refreshCatalogViews();updateClock();randomizeIfDue();handler.postDelayed(this,1000);}};
     private final BroadcastReceiver powerReceiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){applySettings(false);}};
     private final LauncherApps.Callback packageCallback=new LauncherApps.Callback(){
         @Override public void onShortcutsChanged(String p,List<android.content.pm.ShortcutInfo> items,UserHandle user){if(shortcuts!=null)shortcuts.refresh(p,items);}
@@ -361,7 +362,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
     @Override protected void onStart(){super.onStart();if(discover!=null)discover.start();try{widgetHost.startListening();dockWidgetHost.startListening();widgetListening=true;}catch(RuntimeException error){android.util.Log.e("NthWidgets","Could not listen for widget updates",error);}}
     @Override protected void onStop(){if(discover!=null)discover.stop();if(widgetListening){widgetHost.stopListening();dockWidgetHost.stopListening();widgetListening=false;}super.onStop();}
     @Override protected void onResume(){super.onResume();resumed=true;shuffleHomeAfter=android.os.SystemClock.uptimeMillis()+5000;desktop.foreground(true);previousFrame=lastRender=0;scene.onResume();applySettings(false);Choreographer.getInstance().removeFrameCallback(frames);Choreographer.getInstance().postFrameCallback(frames);handler.removeCallbacks(clockTick);clockTick.run();if(loaded)reloadApps();if(discover!=null)discover.resume();if(cardsView!=null)cardsView.refresh();if(setupPending())queueSetupReturn();if(nativeFeed!=null)nativeFeed.resume();}
-    @Override protected void onPause(){watchTick.release();desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null){sceneComposer.foreground(false);sceneComposer.reduced(true);}Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();if(!fullRestoreRunning){desktop.savePositions();store.save();savePanel();}if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
+    @Override protected void onPause(){pointerDown=false;watchTick.release();desktop.foreground(false);if(folderMotion!=null){if(folderMotion.closing())closePanel();else stopFolderMotion();}if(drawerDrags!=null)drawerDrags.cancel();if(desktopManager!=null)desktopManager.cancelDrag();resumed=false;if(layeredWallpaper!=null)layeredWallpaper.lighting(false);if(sceneComposer!=null){sceneComposer.foreground(false);sceneComposer.reduced(true);}Choreographer.getInstance().removeFrameCallback(frames);handler.removeCallbacks(clockTick);motion.pause();scene.onPause();if(!fullRestoreRunning){desktop.savePositions();store.save();savePanel();}if(settingsStudio!=null)settingsStudio.activityPaused();if(cardsView!=null)cardsView.pause();if(nativeFeed!=null)nativeFeed.pause();if(discover!=null)discover.pause();super.onPause();}
     @Override protected void onDestroy(){desktop.disposeCards();if(randomizerDialog!=null)randomizerDialog.dismiss();if(scenePackConfirmation!=null)scenePackConfirmation.dismiss();stopFolderMotion();if(sceneComposer!=null){sceneComposer.persistNow();sceneComposer.dispose();sceneComposer=null;}if(layeredWallpaper!=null)layeredWallpaper.dispose();if(areaMenu!=null){areaMenu.dismiss();areaMenu=null;}destroyed=true;if(restoreConfirmation!=null){restoreConfirmation.dismiss();restoreConfirmation=null;}if(backupProgress!=null){backupProgress.dismiss();backupProgress=null;}handler.removeCallbacksAndMessages(null);catalog.launcher.unregisterCallback(packageCallback);unregisterReceiver(powerReceiver);loader.shutdownNow();sceneFiles.shutdown();if(desktopManager!=null)desktopManager.dispose();widgetHost.releaseViews();dockWidgetHost.releaseViews();if(shortcuts!=null)shortcuts.destroy();if(settingsStudio!=null)settingsStudio.dispose();if(cardsView!=null)cardsView.dispose();if(nativeFeed!=null)nativeFeed.dispose();if(discover!=null)discover.destroy();super.onDestroy();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(setupPending()){queueSetupReturn();return;}boolean alreadyHome=resumed&&getWindow().getDecorView().hasWindowFocus()&&overlay==null&&store.page==store.homePage();closePanel();motion.recenter();if(!shortcuts.handle(intent)&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)){if(alreadyHome)assignedGesture("gesture_home");else{store.page=store.homePage();desktop.rebuild();pageChanged();store.save();}}}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){restoreDesktopMotion();if(store!=null&&setupPending())queueSetupReturn();}}
@@ -483,6 +484,27 @@ public final class MainActivity extends Activity implements MotionController.Lis
     private void importSceneDraft(LayeredScene.Document imported){if(sceneComposer!=null){sceneComposer.applied();sceneComposer.dispose();sceneComposer=null;}onPanelClose=null;closePanel();LayeredScene.Document snapshot=LayeredScene.copy(imported);snapshot.sceneId=java.util.UUID.randomUUID().toString();sceneFiles.execute(()->{try{LayeredScene.write(this,snapshot,true);store.preferences.edit().remove("scene_creator_step").apply();handler.post(()->{if(!destroyed){showSceneCreator();toast("Scene imported as a draft. Preview it before applying.");}});}catch(Exception bad){handler.post(()->{if(!destroyed)toast("Could not save the imported draft. Your active scene was kept.");});}});}
     private void sceneImageResult(int request,int result,Intent data){if(result!=RESULT_OK||data==null||data.getData()==null)return;android.net.Uri uri=data.getData();sceneFiles.execute(()->{try{byte[] image=WallpaperStore.importImage(this,uri,request==3081);handler.post(()->{if(destroyed)return;if(sceneComposer!=null)sceneComposer.image(image,request==3081);else{pendingSceneImage=image;pendingSceneObject=request==3081;showSceneCreator();}});}catch(Exception error){handler.post(()->{if(!destroyed)toast("Could not read this image. Your scene was kept.");});}});}
 
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) pointerDown = true;
+        try {
+            return super.dispatchTouchEvent(event);
+        } finally {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) pointerDown = false;
+        }
+    }
+
+    private void refreshCatalogViews() {
+        // Package callbacks can arrive between DOWN and UP. Replacing either
+        // view hierarchy then cancels the gesture. Coalesce refreshes until idle.
+        catalogRefreshPending = pointerDown || desktop.editingLayout() || drawerDrags.active();
+        if (catalogRefreshPending) return;
+        desktop.rebuild();
+        pageChanged();
+        if (settingsStudio != null) settingsStudio.refreshPreview();
+        if (panelKind == 1 && appsAdapter != null) appsAdapter.filter(appSearch == null ? "" : appSearch.getText().toString());
+    }
+
     private void reloadApps(){
         if(loading||destroyed)return;loading=true;
         loader.execute(()->{
@@ -495,7 +517,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
                     if(added>0)store.preferences.edit().putBoolean("appsSeeded",true).apply();
                 }
                 if(!newlyInstalled.isEmpty()){for(AppCatalog.Entry entry:result)if(entry.component!=null&&newlyInstalled.contains(entry.component.getPackageName()))store.add(store.page,entry.key,entry.label);newlyInstalled.clear();}
-                desktop.rebuild();pageChanged();if(settingsStudio!=null)settingsStudio.refreshPreview();if(panelKind==1&&appsAdapter!=null)appsAdapter.filter(appSearch==null?"":appSearch.getText().toString());
+                refreshCatalogViews();
             });
         });
     }
