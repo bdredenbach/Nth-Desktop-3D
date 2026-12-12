@@ -9,3 +9,10 @@ This is a documentation and in-app legal-information change, not a production si
 - Review AccessibilityService declaration and prominent disclosure/consent (including alternative permission entry points), notification listener, calendar and approximate location, AI-generated-content reporting, Data safety, content rating and target SDK requirements. Review Google Discover compatibility and store policy; do not ship a debuggable production variant.
 - Verify production AI gateway quotas, provider permissions and retention; switch NOTA_TESTING_MODE off for public traffic and retain FREE_ONLY_CONFIRMED=yes unless deliberately changing billing safeguards. Do not expose provider secrets.
 - Build, inspect merged manifest and run Android device tests before signing a production AAB. Keep R2 test signing distinct from production upload signing. No key or signing workflow changes in this commit.
+
+## 0.10.64 SDK and consent preparation
+
+- Main app, fixture and companion compile/target API 36; AGP 8.10.1 uses the existing Gradle 8.11.1 wrapper. Production signing remains separate.
+- Preserve custom Back handling with the documented temporary predictive-back opt-out. The launcher already manages system-bar/cutout/IME insets and explicitly opts into edge-to-edge layout; verify on API 36 and 37, in portrait and landscape.
+- The setup gesture permission entry point now shows a dedicated affirmative consent dialog before system settings. Existing Android grants require app consent before executing global actions. Consent is not exported in desktop backups. Users can decline and continue setup.
+- A separate setup-consent test phase is available. Existing failed tests are not skipped or marked successful. See docs/regression-triage-01064.md.

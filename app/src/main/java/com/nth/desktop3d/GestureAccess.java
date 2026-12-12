@@ -8,6 +8,6 @@ public final class GestureAccess extends android.accessibilityservice.Accessibil
     @Override public void onDestroy(){if(active.get()==this)active.clear();super.onDestroy();}
     @Override public void onAccessibilityEvent(android.view.accessibility.AccessibilityEvent event){}
     @Override public void onInterrupt(){}
-    static boolean perform(int action){GestureAccess service=active.get();return service!=null&&service.performGlobalAction(action);}
-    static boolean available(){return active.get()!=null;}
+    static boolean perform(int action){GestureAccess service=active.get();return service!=null&&GestureConsent.accepted(service)&&service.performGlobalAction(action);}
+    static boolean available(){GestureAccess service=active.get();return service!=null&&GestureConsent.accepted(service);}
 }

@@ -3,7 +3,7 @@
 # Leave memory for the emulator and its software GPU during rotation.
 nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1024m "$@"; }
 nth_suite=${1:-full}
-case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|scene_saver|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|full) ;; *) exit 2 ;; esac
+case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|scene_saver|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|setup_consent|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
 mkdir -p "$nth_output"
 adb shell wm size 540x1200

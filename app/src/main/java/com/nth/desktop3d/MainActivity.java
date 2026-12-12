@@ -161,6 +161,7 @@ public final class MainActivity extends Activity implements MotionController.Lis
         super.onCreate(state);
         appHistory=getSharedPreferences("drawer_app_history",MODE_PRIVATE);
         batchUninstall=new BatchUninstall(this,state);
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(0xE60A1428);
         DesktopArchive.cleanPreviousProcess(this);

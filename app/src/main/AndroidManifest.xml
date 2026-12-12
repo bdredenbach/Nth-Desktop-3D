@@ -9,7 +9,7 @@
     <queries><intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent><intent><action android:name="android.intent.action.SET_WALLPAPER" /></intent><intent><action android:name="android.service.wallpaper.WallpaperService" /></intent><package android:name="com.google.android.googlequicksearchbox" /><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <application android:label="${launcherLabel}" android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
-        android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
+        android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
         <provider android:name=".CardPhotoProvider" android:authorities="${applicationId}.cardphotos" android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name=".LauncherUpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".GestureAccess" android:label="Nth gesture actions" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/gesture_access" /></service>

@@ -7,7 +7,7 @@ public final class Setup083Smoke {
     private final Instrumentation test;private MainActivity activity;private final String output;private LauncherStore store;
     public Setup083Smoke(Instrumentation t,MainActivity a,String o){test=t;activity=a;output=o;}
     public MainActivity run()throws Exception {
-        store=(LauncherStore)field("store");boolean reduced=store.reducedMotion;int menu=new CrystalPreferences(activity).menuAnimation();
+        store=(LauncherStore)field("store");boolean priorConsent=GestureConsent.accepted(activity);GestureConsent.clear(activity);boolean reduced=store.reducedMotion;int menu=new CrystalPreferences(activity).menuAnimation();
         try{
             main(()->{store.reducedMotion=false;new CrystalPreferences(activity).setMenuAnimation(PanelAnimations.STACK);});
             // Unlike the old already-default fixture, this opens Android's actual chooser.
@@ -33,10 +33,11 @@ public final class Setup083Smoke {
             check(find("Turn on Use Nth gesture actions on the Android page. The accessibility shortcut alone does not enable the service. This service does not read screen contents or typing.")!=null,"Shortcut-only clarification missing");
             // Give the shortcut its own enabled preference without enabling the service.
             shell("settings put secure accessibility_button_targets com.nth.desktop3d/com.nth.desktop3d.GestureAccess");focus();check(!SetupAccess.gestures(activity)&&findEnabled("Enable system gesture access"),"Accessibility shortcut was treated as service access");
-            IntentFilter details=new IntentFilter("android.settings.ACCESSIBILITY_DETAILS_SETTINGS");Instrumentation.ActivityMonitor detail=test.addMonitor(details,new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);click("Enable system gesture access");test.removeMonitor(detail);check(detail.getHits()==1&&guide().step()==2,"Service-specific settings handoff or cancellation failed");
+            IntentFilter details=new IntentFilter("android.settings.ACCESSIBILITY_DETAILS_SETTINGS");Instrumentation.ActivityMonitor detail=test.addMonitor(details,new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);click("Enable system gesture access");check(detail.getHits()==0,"Android settings opened before consent");systemClick("Not now");check(!GestureConsent.accepted(activity)&&detail.getHits()==0,"Declining consent enabled access");click("Enable system gesture access");systemClick("Agree & continue");test.removeMonitor(detail);check(GestureConsent.accepted(activity)&&detail.getHits()==1&&guide().step()==2,"Affirmative consent or service-specific settings handoff failed");
             click("Next");check(guide().step()==3,"Gesture access could not be skipped");shell("pm grant com.nth.desktop3d android.permission.READ_CALENDAR");focus();check(!findEnabled("Enable calendar card"),"Calendar grant still offers Enable");click("Next");shell("pm grant com.nth.desktop3d android.permission.ACCESS_COARSE_LOCATION");focus();check(!findEnabled("Enable weather location"),"Location grant still offers Enable");capture("083-weather-granted-status");
             click("Next");check(guide().step()==5&&find("Finish")!=null,"Setup summary missing");capture("083-finish-summary");click("Finish");check(!store.preferences.getBoolean("setup_in_progress",true)&&guide()==null,"Finish did not close setup");focus();check(guide()==null,"Completed setup reopened on window focus");
         }finally{
+            if(priorConsent)GestureConsent.record(activity);else GestureConsent.clear(activity);
             shell("cmd package set-home-activity com.nth.desktop3d/.MainActivity");shell("cmd notification disallow_listener com.nth.desktop3d/.MediaAccess");shell("settings delete secure accessibility_button_targets");
             main(()->{try{java.lang.reflect.Field f=GestureAccess.class.getDeclaredField("active");f.setAccessible(true);f.set(null,new java.lang.ref.WeakReference<GestureAccess>(null));}catch(Exception e){throw new AssertionError(e);}store.preferences.edit().putBoolean("setup_in_progress",false).putBoolean("welcomed",true).remove("setup_step").apply();call("closePanel",new Class[]{});store.reducedMotion=reduced;new CrystalPreferences(activity).setMenuAnimation(menu);});
         }

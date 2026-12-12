@@ -1,5 +1,6 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false"
+    android:isAccessibilityTool="false"
     android:description="@string/gesture_access_description"
     android:notificationTimeout="100" />

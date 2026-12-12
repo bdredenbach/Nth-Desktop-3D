@@ -5,13 +5,13 @@ rootProject.file('version.properties').withInputStream { appVersion.load(it) }
 
 android {
     namespace 'com.nth.desktop3d'
-    compileSdk 35
+    compileSdk 36
     buildFeatures { aidl true }
     sourceSets.main.assets.srcDirs += [rootProject.file('docs/licenses')]
     defaultConfig {
         applicationId 'com.nth.desktop3d'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode appVersion.getProperty('versionCode').toInteger()
         versionName appVersion.getProperty('versionName')
         testInstrumentationRunner 'com.nth.desktop3d.test.SmokeInstrumentation'
