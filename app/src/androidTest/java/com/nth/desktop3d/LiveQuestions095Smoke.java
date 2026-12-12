@@ -16,44 +16,79 @@ public final class LiveQuestions095Smoke extends Trial093Support {
     private static final String FACT="A rainbow is caused by reflection and refraction of sunlight in water droplets.";
     public LiveQuestions095Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
     public void run()throws Exception{snapshot();boolean consent=store.preferences.getBoolean("cloud_ai",false);try{engine();consent();ui();}finally{main(()->store.preferences.edit().putBoolean("cloud_ai",consent).apply());restore();}}
-    private static JSONObject team(String id,String name,String shortName)throws Exception{return new JSONObject().put("id",id).put("displayName",name).put("name",shortName).put("shortDisplayName",shortName).put("abbreviation",id.equals("2")?"BUF":"NYG");}
-    private static String catalog(JSONObject... teams)throws Exception{JSONArray entries=new JSONArray();for(JSONObject team:teams)entries.put(new JSONObject().put("team",team));return new JSONObject().put("sports",new JSONArray().put(new JSONObject().put("leagues",new JSONArray().put(new JSONObject().put("teams",entries))))).toString();}
-    private static JSONObject event(String id,String date,String state,String status,boolean completed,String opponent)throws Exception{
-        JSONObject type=new JSONObject().put("state",state).put("name",status).put("completed",completed);
-        JSONArray competitors=new JSONArray().put(new JSONObject().put("homeAway","home").put("team",team("2","Buffalo Bills","Bills"))).put(new JSONObject().put("homeAway","away").put("team",team("9",opponent,opponent)));
-        JSONObject competition=new JSONObject().put("status",new JSONObject().put("type",type)).put("competitors",competitors).put("timeValid",true).put("dateValid",true);
-        return new JSONObject().put("id",id).put("date",date).put("name","Bills vs "+opponent).put("competitions",new JSONArray().put(competition)).put("links",new JSONArray().put(new JSONObject().put("href","https://www.espn.com/nfl/game/_/gameId/"+id)));
+    private static final String SCHEDULE="https://example.org/bills/schedule";
+    private static final String MATCH="Buffalo Bills play Verified Opponent on November 22, 2026 at 1:00 PM EST.";
+    private static String result(String text, String title, String url, boolean searched)throws Exception{
+        JSONArray refs=new JSONArray();
+        if(url!=null)refs.put(new JSONObject().put("title",title).put("url",url));
+        return new JSONObject().put("text",text).put("sources",refs).put("searched",searched).toString();
     }
-    private static String schedule(JSONObject... events)throws Exception{return new JSONObject().put("season",new JSONObject().put("year",2026)).put("events",new JSONArray(Arrays.asList(events))).toString();}
     private static final class Fake implements LiveQuestions.Transport {
         final AtomicInteger gets=new AtomicInteger(),posts=new AtomicInteger();final List<String> urls=new ArrayList<>();String prompt="",generated;
-        boolean ambiguous,failCloud,block;String games,preseason,postseason;final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
+        boolean failCloud,block;String search,second;final CountDownLatch entered=new CountDownLatch(1),released=new CountDownLatch(1);
         Fake()throws Exception{
-            games=schedule(event("past","2026-11-10T18:00Z","post","STATUS_FINAL",true,"Past opponent"),event("cancel","2026-11-18T18:00Z","pre","STATUS_CANCELED",false,"Canceled opponent"),event("postponed","2026-11-19T18:00Z","pre","STATUS_POSTPONED",false,"Postponed opponent"),event("next","2026-11-22T18:00Z","pre","STATUS_SCHEDULED",false,"Verified Opponent"));
+            search=result(MATCH,"Buffalo Bills schedule",SCHEDULE,true);
             generated=new JSONObject().put("text",new JSONObject().put("answer","Rainbows form when sunlight is reflected and refracted in water droplets.").put("uncertain",false).put("citations",new JSONArray().put(new JSONObject().put("source",1).put("quote",FACT))).toString()).toString();
         }
         public String get(String url)throws Exception{
             gets.incrementAndGet();urls.add(url);if(block){entered.countDown();released.await(8,TimeUnit.SECONDS);}
             if(url.contains("wikipedia.org"))return new JSONObject().put("query",new JSONObject().put("pages",new JSONArray().put(new JSONObject().put("title","Rainbow").put("index",1).put("fullurl","https://en.wikipedia.org/wiki/Rainbow").put("extract",FACT)))).toString();
-            if(url.contains("/teams?")){if(url.contains("/nfl/"))return ambiguous?catalog(team("19","New York Giants","Giants")):catalog(team("2","Buffalo Bills","Bills"));if(ambiguous&&url.contains("/mlb/"))return catalog(team("26","San Francisco Giants","Giants"));return catalog();}
-            if(url.contains("seasontype=1")&&preseason!=null)return preseason;
-            if(url.contains("seasontype=3"))return postseason==null?schedule():postseason;
-            return games;
+            if(url.equals(LiveQuestions.CAPABILITIES))return new JSONObject().put("chatVersion",1).toString();
+            throw new AssertionError("Unexpected direct network lookup");
         }
-        public String post(String url,String json)throws Exception{posts.incrementAndGet();prompt=json;if(failCloud)throw new java.io.IOException("Quota");return generated;}
+        public String post(String url,String json)throws Exception{
+            posts.incrementAndGet();prompt=json;if(failCloud)throw new java.io.IOException("Quota");
+            if(url.equals(LiveQuestions.CHAT)){
+                JSONObject request=new JSONObject(json);
+                checkRequest("search".equals(request.getString("mode")) && request.getBoolean("consentAccepted")
+                        && !request.has("launcherContext") && !json.contains("PRIVATE_SETTINGS_SENTINEL"));
+                return posts.get()>1 && second!=null?second:search;
+            }
+            checkRequest(url.equals(LiveQuestions.GATEWAY));
+            return generated;
+        }
+        private static void checkRequest(boolean valid){if(!valid)throw new AssertionError("Wrong search mode, consent, context or endpoint");}
         public void cancel(){released.countDown();}
     }
     private void engine()throws Exception{
         LiveQuestions engine=new LiveQuestions(CLOCK);Fake fake=new Fake();LiveAnswer next=engine.answer("Who do the Buffalo Bills play next?","PRIVATE_SETTINGS_SENTINEL",fake,()->true);
-        check(next.text.contains("Verified Opponent")&&!next.text.contains("Canceled opponent")&&!next.text.contains("Past opponent"),"A completed/canceled fixture became the next game");
-        check(next.text.contains("1:00 PM EST")&&next.sources.size()==1&&next.checkedAt==CLOCK.millis(),"Game time/source/check date was lost");check(fake.posts.get()==0,"A schedule answer was guessed by the language model");
-        Fake playoff=new Fake();playoff.games=schedule();playoff.postseason=schedule(event("playoff","2026-11-25T18:00Z","pre","STATUS_SCHEDULED",false,"Playoff Opponent"));check(engine.answer("NFL Buffalo Bills next game","",playoff,()->true).text.contains("Playoff Opponent"),"Postseason fallback was ignored");
-        Fake summer=new Fake();summer.games=schedule(event("regular","2026-09-14T18:00Z","pre","STATUS_SCHEDULED",false,"Regular Opponent"));summer.preseason=schedule(event("pre","2026-08-16T18:00Z","pre","STATUS_SCHEDULED",false,"Preseason Opponent"));
-        check(new LiveQuestions(Clock.fixed(Instant.parse("2026-07-01T12:00:00Z"),CLOCK.getZone())).answer("NFL Buffalo Bills next game","",summer,()->true).text.contains("Preseason Opponent"),"Preseason was skipped in favor of a later regular game");
-        Fake tbd=new Fake();JSONObject unsure=event("tbd","2026-11-22T18:00Z","pre","STATUS_SCHEDULED",false,"TBD Opponent");unsure.getJSONArray("competitions").getJSONObject(0).put("timeValid",false);tbd.games=schedule(unsure);check(engine.answer("NFL Bills next game","",tbd,()->true).text.contains("time is still to be confirmed"),"A TBD start time was asserted as confirmed");
-        Fake ambiguous=new Fake();ambiguous.ambiguous=true;LiveAnswer clarify=engine.answer("Who do the Giants play next?","",ambiguous,()->true);check(clarify.searchFallback&&clarify.text.contains("New York Giants")&&clarify.text.contains("San Francisco Giants"),"An ambiguous team nickname was guessed");
-        Fake empty=new Fake();empty.games=schedule();check(engine.answer("NFL Bills next game","",empty,()->true).searchFallback,"An absent future fixture was invented");
-        Fake stale=new Fake();stale.games=new JSONObject(stale.games).put("timestamp","2025-01-01T00:00:00Z").toString();boolean refused=false;try{engine.answer("NFL Bills next game","",stale,()->true);}catch(java.io.IOException expected){refused=true;}check(refused,"Stale provider schedule was accepted");
+        check(next.text.contains("Verified Opponent") && next.text.contains("1:00 PM EST")
+                && next.sources.size()==1 && SCHEDULE.equals(next.sources.get(0).url)
+                && next.checkedAt==CLOCK.millis() && fake.posts.get()==1,"Dated, sourced schedule lost");
+        String bills="NFL Buffalo Bills next game";
+        for(String status : new String[]{"preseason","playoff","kickoff time to be confirmed"}){
+            Fake provider=new Fake();provider.search=result(MATCH.replace("at 1:00 PM EST",status),"Bills schedule",SCHEDULE,true);
+            check(engine.answer(bills,"",provider,()->true).text.contains(status),"Changed the cited schedule");
+        }
+        for(String invalid : new String[]{MATCH.replace("2026","2025"),MATCH+" Canceled",MATCH+" Postponed",
+                "Buffalo Bills play Verified Opponent", "Other team plays on 2026-11-28"}){
+            Fake provider=new Fake();provider.search=result(invalid,"Bills schedule",SCHEDULE,true);
+            check(engine.answer(bills,"",provider,()->true).searchFallback,"Invalid fixture presented as verified");
+        }
+        for(String bad : new String[]{result(MATCH,"Bills",null,true),result(MATCH,"Bills",SCHEDULE,false),
+                result(MATCH,"Bills","http://example.org/schedule",true),result(MATCH,"Unrelated","https://example.org/other",true)}){
+            Fake provider=new Fake();provider.search=bad;
+            check(engine.answer(bills,"",provider,()->true).searchFallback,"Unsourced schedule accepted");
+        }
+        Fake ambiguous=new Fake();
+        LiveAnswer clarify=engine.answer("Who do the Giants play next?","",ambiguous,()->true);
+        check(clarify.searchFallback&&clarify.text.contains("New York Giants")&&clarify.text.contains("San Francisco Giants")
+                && ambiguous.posts.get()==0,"An ambiguous team was guessed");
+        String phone="What battery life did a Pixel 10 review measure?";
+        String valid=result("Pixel 10 lasted 12 hours browsing.","Pixel 10 review","https://example.org/review",true);
+        Fake review=new Fake();review.search=valid;
+        check(engine.answer(phone,"PRIVATE_SETTINGS_SENTINEL",review,()->true).text.contains("12 hours browsing")
+                && review.posts.get()==1,"Sourced measured review missing");
+        Fake retry=new Fake();retry.search=result("Pixel 10 lasted 12 hours.","Pixel 10 review","https://example.org/review",true);
+        retry.second=valid;
+        check(engine.answer(phone,"",retry,()->true).sources.size()==1 && retry.posts.get()==2,"Measured retry missing");
+        for(String bad:new String[]{valid.replace("Pixel 10 review","Pixel 10 Pro review"),valid.replace("browsing",""),
+                valid.replace("https://","http://"),valid.replace("true","false")}){
+            Fake provider=new Fake();provider.search=bad;
+            LiveAnswer denied=engine.answer(phone,"",provider,()->true);
+            check(denied.searchFallback && !denied.text.contains("12 hours") && provider.posts.get()==2,
+                    "Unverified measurement shown or retry count changed");
+        }
         Fake facts=new Fake();LiveAnswer grounded=engine.answer("What causes a rainbow?","PRIVATE_SETTINGS_SENTINEL",facts,()->true);check(grounded.kind.equals("Source-grounded AI")&&grounded.sources.size()==1,"Source-backed answer failed");
         check(!facts.prompt.contains("PRIVATE_SETTINGS_SENTINEL")&&new JSONObject(facts.prompt).getString("task").equals("summarize"),"General questions leaked settings or used brainstorming mode");
         LiveAnswer invalid=LiveQuestions.grounded("{\"answer\":\"An unsupported claim\",\"uncertain\":false,\"citations\":[{\"source\":1,\"quote\":\"These words are absent from the source\"}]}",grounded.sources,CLOCK.millis());check(invalid.searchFallback&&!invalid.text.contains("unsupported claim"),"Fabricated supporting quote was displayed");
@@ -78,7 +113,7 @@ public final class LiveQuestions095Smoke extends Trial093Support {
         main(()->{model.set("cloud_ai",1);((EditText)field(studio,"question")).setText("Who do the Buffalo Bills play next?");((Button)field(studio,"send")).performClick();});await(()->((TextView)field(studio,"answer")).getText().toString().contains("Verified Opponent"),"Opt-in did not enable live questions");
         check(find(v->"nota-source:1".equals(v.getTag()))!=null,"Checked source button missing");capture("095-live-source-answer");
         AtomicReference<Intent> opened=new AtomicReference<>();Instrumentation.ActivityMonitor monitor=new Instrumentation.ActivityMonitor(){@Override public Instrumentation.ActivityResult onStartActivity(Intent intent){if(Intent.ACTION_VIEW.equals(intent.getAction())){opened.set(intent);return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null);}return null;}};
-        test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source button did not open its URL");check(opened.get().getDataString().equals("https://www.espn.com/nfl/game/_/gameId/next"),"Source button opened a generated or wrong URL");}finally{test.removeMonitor(monitor);}
+        test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source button did not open its URL");check(opened.get().getDataString().equals(SCHEDULE),"Source button opened a generated or wrong URL");}finally{test.removeMonitor(monitor);}
         main(()->{model.set("cloud_ai",0);((EditText)field(studio,"question")).setText("turn off tilt");((Button)field(studio,"send")).performClick();});check(!store.tilt,"Local commands stopped working with cloud off");
         main(()->call(activity,"closePanel"));
     }

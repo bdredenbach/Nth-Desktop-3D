@@ -323,7 +323,14 @@ public final class Nota096Smoke extends Trial093Support {
             main(()->{model.set("cloud_ai",1);chat().newChat();});
             send("Today's top headlines");send("World news");
             await(()->!chat().busy(),"Scoped news did not finish");
-            check(chat().answer.getText().toString().contains("Global Voices") && chat().answer.getText().toString().contains("Fixture author") && chat().answer.getText().toString().contains("CC BY 3.0") && new NotaConversation(saved.getString("document","")).current().turns.get(1).answer.sources.size()==1,"News scope or article link was dropped");
+            main(()->{
+                View replyRoot=(View)chat().answer.getParent();
+                for(String expectedCredit:new String[]{"Global Voices","Fixture story","Fixture author","CC BY 3.0","https://creativecommons.org/licenses/by/3.0/"}){
+                    check(find(replyRoot,v->v instanceof TextView && ((TextView)v).getText().toString().contains(expectedCredit))!=null,"Missing visible news attribution: "+expectedCredit);
+                }
+            });
+            LiveAnswer savedNews=new NotaConversation(saved.getString("document","")).current().turns.get(1).answer;
+            check(savedNews.sources.size()==1 && "https://example.org/story".equals(savedNews.sources.get(0).url),"News article link lost on restore");
             for(boolean online:new boolean[]{false,true}) main(()->{
                 try { new NotaActionChecks(activity).run(online); }
                 catch(Exception failure){throw new IllegalStateException(failure);}

@@ -2,7 +2,6 @@ package com.nth.desktop3d;
 
 import org.json.*;
 import java.time.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
@@ -18,8 +17,6 @@ final class LiveQuestions {
     static final String CHAT = GATEWAY.replace("/write","/chat");
     static final String REPORT = GATEWAY.replace("/write","/report");
     static final String CAPABILITIES = GATEWAY.replace("/write","/capabilities");
-    static final String ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
-    private static final String[][] LEAGUES = {{"football","nfl","NFL"},{"basketball","nba","NBA"},{"basketball","wnba","WNBA"},{"hockey","nhl","NHL"},{"baseball","mlb","MLB"}};
     private final Clock clock;
     LiveQuestions(Clock clock) { this.clock = clock; }
     private long now() { return clock.millis(); }
@@ -33,52 +30,45 @@ final class LiveQuestions {
             progress.accept("Checking dated headlines");
             return feed.fetch(clock,transport,allowed);
         }
-        if (LiveQuestionPolicy.nextGame(question)) {
-            progress.accept("Checking team schedules");
-            try {
-                LiveAnswer fixture = nextGame(question,transport,allowed);
-                if (!fixture.searchFallback || !fixture.sources.isEmpty() || fixture.text.startsWith("Which team")) return fixture;
-            } catch (CancellationException canceled) { throw canceled; }
-              catch (Exception unavailable) { check(allowed); }
+        boolean schedule=LiveQuestionPolicy.nextGame(question);
+        if(schedule){
+            String clarification=ScheduleReview.clarify(question);
+            if(clarification!=null)return LiveAnswer.unavailable(clarification,now(),Collections.emptyList());
         }
         boolean release = LiveQuestionPolicy.latestAndroidRelease(question);
         boolean measuredReview = LiveQuestionPolicy.measuredBatteryReview(question);
         String reviewedModel = measuredReview ? PixelBatteryReview.model(question) : null;
-        if (reviewedModel != null) {
-            progress.accept("Checking the original phone review");
-            try {
-                String page=transport.get(PixelBatteryReview.url(reviewedModel));check(allowed);
-                LiveAnswer result=PixelBatteryReview.extract(reviewedModel,page,now());
-                if (result!=null)return result;
-            } catch (CancellationException canceled) { throw canceled; }
-              catch (Exception unavailable) { check(allowed); }
-        }
-        boolean search = alwaysSearch || release || measuredReview;
+        boolean search = alwaysSearch || release || measuredReview || schedule;
         JSONObject capabilities=null;
         try{capabilities=new JSONObject(transport.get(CAPABILITIES));}catch(CancellationException canceled){throw canceled;}catch(Exception olderGateway){check(allowed);}
         if((capabilities!=null&&capabilities.optInt("chatVersion")==1) || (capabilities==null && release)){
             progress.accept(search?"Looking for sources":"Thinking · checking whether web sources would help");
             JSONObject payload=new JSONObject().put("question",question).put("messages",history).put("mode",search?"search":"auto").put("timezone",clock.getZone().getId()).put("consentAccepted",true);
-            if(LiveQuestionPolicy.settings(question,settings))payload.put("launcherContext",LiveQuestionPolicy.limit(settings,11000));
+            if(!schedule && !measuredReview && LiveQuestionPolicy.settings(question,settings))payload.put("launcherContext",LiveQuestionPolicy.limit(settings,11000));
             JSONObject response=new JSONObject(transport.post(CHAT,payload.toString()));check(allowed);
             LiveAnswer answer=readChat(response);
+            if(schedule){
+                if(ScheduleReview.supported(question,answer,clock))return answer;
+                return LiveAnswer.unavailable("I couldn’t confirm the next game from a dated schedule. Check the team’s official schedule or include its full name and league.",now(),Collections.emptyList());
+            }
             if (release && (answer.searchFallback || answer.sources.isEmpty() || !answer.text.matches("(?is).*\\bAndroid\\s+[0-9]+.*"))) {
                 return LiveAnswer.unavailable("I couldn’t verify the latest stable Android release from a current source. To see which update your phone can install, open Android Settings → System → Software updates.", now(), answer.sources);
             }
             if (measuredReview &&
-                    (answer.searchFallback || answer.sources.isEmpty() || !LiveQuestionPolicy.hasBatteryTestConditions(answer.text) || !PixelBatteryReview.matchesSource(reviewedModel,answer))) {
+                    (!PixelBatteryReview.supported(reviewedModel,answer))) {
                 progress.accept("Checking for a measured result in a review");
                 payload.put("mode","search").put("question",question+" Find the exact phone model in an original review’s battery test, such as continuous web browsing, video playback or gaming. Report the measured hours and minutes together with the workload or display setting and cite the original review. If unavailable, say so.");
                 try {
                     check(allowed);
                     LiveAnswer second=readChat(new JSONObject(transport.post(CHAT,payload.toString())));
                     check(allowed);
-                    if(!second.searchFallback && !second.sources.isEmpty() && LiveQuestionPolicy.hasBatteryTestConditions(second.text) && PixelBatteryReview.matchesSource(reviewedModel,second))return second;
+                    if(PixelBatteryReview.supported(reviewedModel,second))return second;
                 } catch(CancellationException canceled){throw canceled;}catch(Exception retryFailed){check(allowed);}
                 return LiveAnswer.unavailable("I couldn’t verify a measured battery runtime in a published review. Look for the hours or minutes, the test workload and the phone model before comparing results.",now(),Collections.emptyList());
             }
             return answer;
         }
+        if (measuredReview) return LiveAnswer.unavailable("I couldn’t check a published battery test. Try again when web search is available.",now(),Collections.emptyList());
         if (release) return LiveAnswer.unavailable("This service could not check the latest Android release. Android Settings → System → Software updates shows updates offered for this device.", now(), Collections.emptyList());
         // Existing deployments remain useful while the optional chat/search gateway is being installed.
         if(LiveQuestionPolicy.nextGame(question))return LiveAnswer.unavailable("I couldn’t verify the next game. Check the team’s schedule or include the league and full team name.",now(),Collections.emptyList());
@@ -102,12 +92,14 @@ final class LiveQuestions {
 
     LiveAnswer answer(String question, String settings, Transport transport, BooleanSupplier allowed) throws Exception {
         check(allowed);
+        if(LiveQuestionPolicy.nextGame(question) || LiveQuestionPolicy.measuredBatteryReview(question))
+            return converse(question,settings,new JSONArray(),true,transport,allowed,stage->{});
         if (LiveQuestionPolicy.settings(question, settings)) {
             String prompt = "You are Nth Nota in Nth Desktop 3D. Explain the available launcher settings only, using the supplied current values. Do not invent controls or claim to perform an action. Local launcher commands are handled separately. If the supplied settings do not answer the question, say so.\nAVAILABLE SETTINGS:\n"
                 + LiveQuestionPolicy.limit(settings, 11000) + "\nQUESTION:\n" + question;
             return LiveAnswer.plain(generate(prompt, transport, allowed), "Launcher settings");
         }
-        if (LiveQuestionPolicy.nextGame(question)) return nextGame(question, transport, allowed);
+
         if (LiveQuestionPolicy.creative(question)) {
             return LiveAnswer.plain(generate("You are Nth Nota. Help with this writing or brainstorming request. Do not invent current facts, sources or completed actions. No live information has been checked.\nREQUEST:\n" + question, transport, allowed), "AI reply · no live facts checked");
         }
@@ -169,83 +161,4 @@ final class LiveQuestions {
         }
         return result;
     }
-
-    private static final class Team {
-        final String sport,league,name,id;final int score;
-        Team(String sport,String league,String name,String id,int score){this.sport=sport;this.league=league;this.name=name;this.id=id;this.score=score;}
-        String prefix(){return ESPN+sport+"/"+league+"/teams/"+id;}
-        String page(){return "https://www.espn.com/"+league+"/team/schedule/_/id/"+id;}
-    }
-    private LiveAnswer nextGame(String question,Transport transport,BooleanSupplier allowed)throws Exception{
-        String q=" "+LiveQuestionPolicy.words(question)+" ";List<Team> matches=new ArrayList<>();int best=0;boolean catalogFailed=false;
-        for(String[] league:LEAGUES){
-            String explicit=explicitLeague(q);if(!explicit.isEmpty()&&!explicit.equals(league[1]))continue;
-            check(allowed);
-            try{
-                JSONObject data=new JSONObject(transport.get(ESPN+league[0]+"/"+league[1]+"/teams?limit=100"));check(allowed);
-                JSONArray sports=data.getJSONArray("sports");
-                for(int s=0;s<sports.length();s++){JSONArray leagues=sports.getJSONObject(s).getJSONArray("leagues");for(int l=0;l<leagues.length();l++){JSONArray teams=leagues.getJSONObject(l).getJSONArray("teams");for(int t=0;t<teams.length();t++){
-                    JSONObject team=teams.getJSONObject(t).getJSONObject("team");String id=team.optString("id"),name=team.optString("displayName");if(!id.matches("[0-9]{1,12}")||name.isEmpty())continue;
-                    int score=teamScore(q,team);if(score>0){matches.add(new Team(league[0],league[1],name,id,score));best=Math.max(best,score);}
-                }}}
-            }catch(CancellationException canceled){throw canceled;}catch(Exception unavailable){check(allowed);catalogFailed=true;}
-        }
-        final int top=best;matches.removeIf(t->t.score<top);
-        if(matches.size()!=1){
-            StringBuilder text=new StringBuilder(matches.isEmpty()?"I couldn't identify a team from the live sports sources. Include its full name and league.":"Which team do you mean? ");
-            for(int n=0;n<matches.size();n++){if(n>0)text.append(", ");text.append(matches.get(n).name).append(" (").append(matches.get(n).league.toUpperCase(Locale.ROOT)).append(')');}
-            return LiveAnswer.unavailable(text.toString(),now(),Collections.emptyList());
-        }
-        Team team=matches.get(0);
-        // A nickname can be shared across leagues. Never choose it when another catalog failed.
-        if(catalogFailed&&team.score<3&&explicitLeague(q).isEmpty())return LiveAnswer.unavailable("I couldn't check every league for that team nickname. Include the full team name and league.",now(),Collections.emptyList());
-        check(allowed);JSONObject data=new JSONObject(transport.get(team.prefix()+"/schedule"));check(allowed);
-        validateSchedule(data);
-        List<JSONObject> events=new ArrayList<>();addEvents(events,data);
-        int year=data.optJSONObject("season")==null?ZonedDateTime.now(clock).getYear():data.getJSONObject("season").optInt("year",ZonedDateTime.now(clock).getYear());
-        int month=ZonedDateTime.now(clock).getMonthValue();
-        if(team.league.equals("nfl")&&month>=3&&month<=8){check(allowed);addCheckedEvents(events,transport.get(team.prefix()+"/schedule?season="+year+"&seasontype=1"));}
-        JSONObject next=selectNext(events,clock.instant());
-        if(next==null){check(allowed);addCheckedEvents(events,transport.get(team.prefix()+"/schedule?season="+year+"&seasontype=3"));next=selectNext(events,clock.instant());}
-        LiveAnswer.Source source=new LiveAnswer.Source(team.name+" schedule",team.page(),"","ESPN · "+team.league.toUpperCase(Locale.ROOT));
-        if(next==null)return LiveAnswer.unavailable("I couldn't find an announced upcoming game for "+team.name+" in the schedules returned. Check the source for playoff, offseason or newly announced fixtures.",now(),Collections.singletonList(source));
-        JSONObject competition=next.getJSONArray("competitions").getJSONObject(0);JSONArray competitors=competition.getJSONArray("competitors");JSONObject mine=null,other=null;
-        for(int n=0;n<competitors.length();n++){JSONObject competitor=competitors.getJSONObject(n);String id=competitor.optJSONObject("team")==null?competitor.optString("id"):competitor.getJSONObject("team").optString("id",competitor.optString("id"));if(team.id.equals(id))mine=competitor;else other=competitor;}
-        if(mine==null||other==null||other.optJSONObject("team")==null)throw new java.io.IOException("Incomplete fixture");
-        String opponent=other.getJSONObject("team").optString("displayName", "");if(opponent.isEmpty())throw new java.io.IOException("Opponent missing");
-        Instant date=eventInstant(next.getString("date"));ZonedDateTime local=date.atZone(clock.getZone());
-        boolean tbd=!competition.optBoolean("timeValid",true)||competition.optJSONObject("status")!=null&&competition.getJSONObject("status").optBoolean("isTBDFlex",false);
-        String when=local.format(DateTimeFormatter.ofPattern(tbd?"EEEE, MMMM d, uuuu":"EEEE, MMMM d, uuuu 'at' h:mm a z",Locale.getDefault()));
-        String where="home".equals(mine.optString("homeAway"))?" at home":"away".equals(mine.optString("homeAway"))?" away":"";
-        String answer=team.name+" next play "+opponent+where+(competition.optBoolean("dateValid",true)?" on "+when+(tbd?". Kickoff/start time is still to be confirmed.":"."):". The date and time are still to be confirmed.");
-        JSONArray links=next.optJSONArray("links");if(links!=null)for(int n=0;n<links.length();n++){String link=links.getJSONObject(n).optString("href", "");if(LiveAnswer.safeLink(link)){String host=new java.net.URI(link).getHost();if(host.equals("espn.com")||host.endsWith(".espn.com")){source=new LiveAnswer.Source(next.optString("name",team.name+" next game"),link,"","ESPN · live schedule");break;}}}
-        return new LiveAnswer(answer,"Live schedule",now(),Collections.singletonList(source),false);
-    }
-    private void validateSchedule(JSONObject data)throws java.io.IOException {
-        String stamp=data.optString("timestamp","");
-        try{if(!stamp.isEmpty()&&Math.abs(Duration.between(eventInstant(stamp),clock.instant()).toMillis())>86_400_000L)throw new java.io.IOException("Schedule source is stale");}
-        catch(java.time.DateTimeException invalid){throw new java.io.IOException("Invalid schedule timestamp",invalid);}
-    }
-    private void addCheckedEvents(List<JSONObject> events,String response)throws Exception{JSONObject data=new JSONObject(response);validateSchedule(data);addEvents(events,data);}
-    private static void addEvents(List<JSONObject> to,JSONObject data){JSONArray events=data.optJSONArray("events");if(events!=null)for(int n=0;n<events.length();n++){JSONObject event=events.optJSONObject(n);if(event!=null)to.add(event);}}
-    static JSONObject selectNext(List<JSONObject> events,Instant now){
-        JSONObject selected=null;Instant earliest=null;
-        for(JSONObject event:events)try{
-            JSONArray competitions=event.optJSONArray("competitions");if(competitions==null||competitions.length()==0)continue;
-            JSONObject status=competitions.getJSONObject(0).optJSONObject("status"),type=status==null?null:status.optJSONObject("type");
-            if(type==null||type.optBoolean("completed",false)||!"pre".equals(type.optString("state")))continue;
-            String name=type.optString("name","").toUpperCase(Locale.ROOT);if(name.contains("CANCEL")||name.contains("POSTPON")||name.contains("SUSPEND"))continue;
-            Instant date=eventInstant(event.getString("date"));if(!date.isAfter(now))continue;
-            if(earliest==null||date.isBefore(earliest)){selected=event;earliest=date;}
-        }catch(Exception malformed){/* A malformed fixture cannot become a confident answer. */}
-        return selected;
-    }
-    private static Instant eventInstant(String text){return OffsetDateTime.parse(text).toInstant();}
-    private static int teamScore(String q,JSONObject team){
-        if(contains(q,team.optString("displayName")))return 3;
-        for(String key:new String[]{"shortDisplayName","name"})if(contains(q,team.optString(key)))return 2;
-        String abbr=team.optString("abbreviation");return abbr.length()>=3&&contains(q,abbr)?1:0;
-    }
-    private static boolean contains(String q,String name){String value=LiveQuestionPolicy.words(name);return !value.isEmpty()&&q.contains(" "+value+" ");}
-    private static String explicitLeague(String q){for(String[] league:LEAGUES)if(q.contains(" "+league[1]+" "))return league[1];return "";}
 }

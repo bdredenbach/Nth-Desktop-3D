@@ -5,7 +5,7 @@ Use the [Console worksheet](play-console-review.md) for the Data safety review, 
 ## 0.10.63 About and legal information
 
 - About → Legal & privacy includes an offline privacy policy, original-work copyright/license, third-party notices and the full Apache 2.0 license.
-- Public HTML policy: docs/privacy.html. Publish GitHub Pages from main /docs (or host the same HTML on the developer website). Confirm anonymous HTTPS access before entering the URL in Play Console. Expected Pages URL if enabled: https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html.
+- The [public privacy policy](https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html) is hosted from the gh-pages branch. Keep both HTML files there identical to docs/privacy.html.
 - Keep docs/licenses/PRIVACY.txt and docs/privacy.html in sync. Review actual deployed AI provider list, retention settings and privacy contact before launch. Do not claim no data collection: weather and cloud questions transmit data.
 - Confirm commercial rights for every scene/asset and service. Use a dedicated WeatherAPI.com key for this app and verify live conditions and provider attribution before release. Preserve Apache and CC0 notices.
 - Review AccessibilityService declaration and prominent disclosure/consent (including alternative permission entry points), notification listener, calendar and approximate location, AI-generated-content reporting, Data safety, content rating and target SDK requirements. Review Google Discover compatibility and store policy; do not ship a debuggable production variant.
@@ -72,9 +72,8 @@ phases each passed on API 36 and API 37 in [run 48936498452](https://github.com/
    Open Google app and Open Nth Feed in the fallback panel. Repeat with the
    non-debuggable Play build on the owner's Pixel.
 
-The proposed Pages privacy URL returned HTTP 404 on December 12. Before
-submission, publish the reviewed policy to the approved owner-controlled URL,
-verify anonymous access and compare it with the bundled text. The owner
+The GitHub Pages policy was reachable anonymously on December 12. Recheck
+the live URL against the bundled policy after each change. The owner
 reviews provider retention, the Data safety form, the accessibility declaration,
 the listing and the Play signing certificate in Console.
 
@@ -147,3 +146,11 @@ attributed Global Voices and EFF feeds. Check [source migration](native-feed.md)
 including disabled feeds, restored bookmarks, author names and original links.
 Keep the public policy in GitHub and bundled in About. Verify its public URL
 before entering it into Console. No test signing workflow publishes a Play bundle.
+
+## 0.10.71 sourced answers
+
+Schedule and battery test questions now use consented Nota web search. Check the
+[phone tests](live-questions-095.md) against current source pages before launch.
+The [0.10.70 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49041516744)
+passed 27 of 28 jobs. The updated attribution test checks all rendered paragraphs
+and verifies that the exact article URL survives a conversation reload.
