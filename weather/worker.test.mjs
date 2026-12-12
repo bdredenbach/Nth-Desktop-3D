@@ -6,25 +6,28 @@ function fixture(t) {
   const kv = new Map();
   const budget = new WeatherBudget({storage: {kv: {get: k => kv.get(k), put: (k,v) => kv.set(k,v)}}});
   const env = {
-    WEATHERAPI_KEY: "fixture-secret",
+    PROVIDER: {},
     BUDGET: {getByName: () => budget},
     REQUESTS: {limit: async () => ({success: true})}
   };
   const calls = [];
-  t.mock.method(globalThis, "fetch", async url => {
-    assert.equal(url.origin, "https://api.weatherapi.com");
-    calls.push(url.searchParams.get("q"));
-    if (url.pathname === "/v1/search.json") return Response.json([
+  t.mock.method(globalThis, "fetch", () => assert.fail("Direct upstream request"));
+  env.PROVIDER.lookup = async (method, query) => {
+    calls.push(query);
+    if (method === "search") return [
       {id: 1, name: "Buffalo", region: "Minnesota", country: "United States of America"},
       {id: 2, name: "Buffalo", region: "New York", country: "United States of America"}
-    ]);
-    if (calls.at(-1) === "Unknown") return Response.json({error: {code: 1006}}, {status: 400});
-    if (calls.at(-1) === "Error") throw Error(url.href);
-    return Response.json({
+    ];
+    assert.equal(method, "current");
+    if (query === "Unknown") return {error: "unknown_city"};
+    if (query === "Inactive") return {error: "inactive"};
+    if (query === "Busy") return {error: "limit"};
+    if (query === "Error") throw Error("private diagnostic");
+    return {
       location: {name: "Buffalo", region: "New York", country: "USA", tz_id: "America/New_York"},
       current: {temp_c: 10, condition: {text: "Partly cloudy"}, last_updated_epoch: 1794968700}
-    });
-  });
+    };
+  };
   async function send(input) {
     const body = JSON.stringify(input);
     const headers = {"Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(body))};
@@ -52,12 +55,12 @@ test("only rounded coordinates reach weather and the nearby response omits the c
   assert.equal(data.temp, 10);
 });
 
-test("bad input and inactive credentials make zero upstream calls", async t => {
+test("bad input and missing binding make zero upstream calls", async t => {
   const {send, env, calls} = fixture(t);
   for (const input of [{city:"auto:ip"}, {city:"London",chat:"x"}, {lat:91,lon:1}, {city:"1.2.3.4"}]) {
     assert.equal((await send(input)).status, 400);
   }
-  delete env.WEATHERAPI_KEY;
+  delete env.PROVIDER;
   assert.equal((await send({city:"London"})).status, 503);
   assert.equal(calls.length, 0);
 });
@@ -67,7 +70,7 @@ test("provider errors do not echo credentials and quota stops before an extra lo
   assert.equal((await (await send({city:"Unknown"})).json()).error, "unknown_city");
   const error = await send({city:"Error"});
   assert.equal(error.status, 503);
-  assert.ok(!(await error.text()).includes(env.WEATHERAPI_KEY));
+  assert.ok(!(await error.text()).includes("private diagnostic"));
   kv.get("usage").used = 2999;
   const statuses = await Promise.all([1,2].map(async () => (await send({city:"Paris"})).status));
   assert.deepEqual(statuses.sort(), [200,429]);
@@ -77,4 +80,15 @@ test("provider errors do not echo credentials and quota stops before an extra lo
   env.REQUESTS.limit = async () => ({success:false});
   assert.equal((await send({city:"Paris"})).status, 429);
   assert.equal(kv.get("usage").used, 1);
+});
+
+test("private provider errors remain bounded and count toward the daily cap", async t => {
+  const {send, kv} = fixture(t);
+  for (const [city, code, error] of [["Inactive", 503, "inactive"], ["Busy", 429, "limit"]]) {
+    const res = await send({city});
+    assert.equal(res.status, code);
+    assert.deepEqual(await res.json(), {error});
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+  }
+  assert.equal(kv.get("usage").used, 2);
 });

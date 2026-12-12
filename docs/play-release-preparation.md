@@ -104,8 +104,19 @@ has SHA-256 `9f69b98aa8483cb78c564e79ebc90a49aabe2c4fb8e3ef5b47bb6f388caaf37e`.
 This checkpoint predates the WeatherAPI.com migration.
 
 Both weather entry points now use the dedicated `nth-desktop-3d-weather` Worker.
-Set `WEATHERAPI_KEY` as a Cloudflare secret for this app only. The Worker rejects
-requests until that secret exists. See [provider terms](https://www.weatherapi.com/terms).
+Store the dedicated `WEATHERAPI_KEY` only in `nth-nota-free-ai` alongside the
+other provider secrets. The weather Worker has no provider credentials.
+Its private service binding `PROVIDER` targets the `WeatherProvider` named
+entry point on `nth-nota-free-ai`. Only the weather gateway may use this
+dedicated key. Keep the [provider terms](https://www.weatherapi.com/terms)
+and one-application limit in mind when deploying any other launcher.
+
+Deploy the shared backend first with `entry.mjs` as its main module, preserving
+the existing modules, bindings, secrets and public handler. Then deploy
+`weather/worker.mjs` with the service binding and the two limits below.
+Keep the private entry point when updating the AI service. It performs a
+fixed WeatherAPI.com lookup without invoking an AI model. No public AI
+route handles weather. Never put the key in the launcher's build or tests.
 The Worker uses a SQLite Durable Object named `WeatherBudget` bound as `BUDGET`
 and a `REQUESTS` rate limit binding of six requests per minute per IP at each edge.
 The global counter caps provider calls at 3,000 per UTC day, including city

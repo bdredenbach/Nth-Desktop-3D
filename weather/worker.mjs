@@ -24,17 +24,13 @@ async function lookup(env, method, query) {
   const budget = env.BUDGET.getByName("provider");
   const permit = await budget.fetch("https://budget.internal/claim", {method: "POST"});
   if (!permit.ok) return reply({error: "limit"}, 429);
-  const url = new URL("https://api.weatherapi.com/v1/" + method + ".json");
-  url.searchParams.set("key", env.WEATHERAPI_KEY);
-  url.searchParams.set("q", query);
-  const result = await fetch(url, {
-    redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(6000),
-    headers: {"Accept": "application/json"}
-  });
-  const data = await result.json();
-  if (data?.error?.code === 1006) return reply({error: "unknown_city"});
-  if (data?.error?.code === 2007 || result.status === 429) return reply({error: "limit"}, 429);
-  if (!result.ok || data?.error) return reply({error: "unavailable"}, 503);
+  // The private binding only returns weather fields or a safe error code.
+  // Only the shared provider Worker has access to the API key.
+  const data = await env.PROVIDER.lookup(method, query);
+  if (data?.error === "unknown_city") return reply({error: "unknown_city"});
+  if (data?.error === "limit") return reply({error: "limit"}, 429);
+  if (data?.error === "inactive") return reply({error: "inactive"}, 503);
+  if (!data || data.error) return reply({error: "unavailable"}, 503);
   return data;
 }
 
@@ -117,7 +113,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== "/v1/weather" || url.search) return reply({error: "path"}, 404);
     if (request.method !== "POST") return reply({error: "method"}, 405);
-    if (!env.WEATHERAPI_KEY) return reply({error: "inactive"}, 503);
+    if (!env.PROVIDER) return reply({error: "inactive"}, 503);
     if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json")
       return reply({error: "type"}, 415);
     const size = Number(request.headers.get("Content-Length"));
@@ -129,7 +125,7 @@ export default {
       if (!place) return reply({error: "place"}, 400);
       return await current(env, place);
     } catch {
-      // Upstream errors can contain the query URL, including credentials.
+      // Never include internal service exceptions in the public response.
       return reply({error: "unavailable"}, 503);
     }
   }
