@@ -13,8 +13,13 @@ import org.xml.sax.helpers.DefaultHandler;
 public final class FeedParser {
     public static final int MAX_BYTES=2*1024*1024, MAX_ITEMS=60;
     public static final class Entry {
-        public final String title,url,summary,source,topic;public final long published;
-        public Entry(String title,String url,String summary,String source,String topic,long published){this.title=title;this.url=url;this.summary=summary;this.source=source;this.topic=topic;this.published=published;}
+        public final String title,url,summary,source,topic,author;public final long published;
+        public Entry(String title,String url,String summary,String source,String topic,long published){
+            this(title,url,summary,source,topic,published,"");
+        }
+        public Entry(String title,String url,String summary,String source,String topic,long published,String author){
+            this.author=author;
+            this.title=title;this.url=url;this.summary=summary;this.source=source;this.topic=topic;this.published=published;}
     }
     public static String https(String value,String base){
         try{URI uri=new URI(base).resolve(value.trim()).normalize();if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return "";return uri.toString();}catch(Exception bad){return "";}
@@ -34,15 +39,22 @@ public final class FeedParser {
     }
     private static final class Handler extends DefaultHandler implements org.xml.sax.ext.LexicalHandler {
         final String feed,source,topic;final List<Entry> entries=new ArrayList<>();final Set<String> seen=new HashSet<>();final StringBuilder text=new StringBuilder();
-        int depth,itemDepth=-1,captureDepth;String field="",title="",url="",summary="",published="";boolean feedRoot;
+        int depth,itemDepth=-1,captureDepth;String field="",title="",url="",summary="",published="",author="";boolean feedRoot;
         Handler(String feed,String source,String topic){this.feed=feed;this.source=source;this.topic=topic;}
         @Override public void startElement(String ns,String local,String q,Attributes a)throws SAXException{depth++;if(depth>40)throw new SAXException("Feed nesting too deep");String name=local.isEmpty()?q:local;if(depth==1)feedRoot=name.equals("rss")||name.equals("feed")||name.equals("RDF");
-            if((name.equals("item")||name.equals("entry"))&&itemDepth<0){itemDepth=depth;title=url=summary=published="";}
+            if((name.equals("item")||name.equals("entry"))&&itemDepth<0){itemDepth=depth;title=url=summary=published=author="";}
             else if(itemDepth>=0&&depth==itemDepth+1){field=name;captureDepth=depth;text.setLength(0);if(name.equals("link")){String href=a.getValue("href"),rel=a.getValue("rel");if(href!=null&&(rel==null||rel.equals("alternate"))&&url.isEmpty())url=https(href,feed);}}
         }
         @Override public void characters(char[] c,int start,int length){if(itemDepth>=0&&text.length()<12000)text.append(c,start,Math.min(length,12000-text.length()));}
-        @Override public void endElement(String ns,String local,String q){if(itemDepth>=0&&depth==captureDepth){String value=text.toString();switch(field){case "title":title=plain(value,220);break;case "link":if(url.isEmpty()&&!value.trim().isEmpty())url=https(value,feed);break;case "description":case "summary":if(summary.isEmpty())summary=plain(value,220);break;case "pubDate":case "published":case "date":published=value;break;case "updated":if(published.isEmpty())published=value;break;default:break;}field="";}
-            if(depth==itemDepth){if(entries.size()<MAX_ITEMS&&!title.isEmpty()&&!url.isEmpty()&&seen.add(url))entries.add(new Entry(title,url,summary,source,topic,date(published)));itemDepth=-1;field="";}depth--;
+        @Override public void endElement(String ns,String local,String q){if(itemDepth>=0&&depth==captureDepth){String value=text.toString();switch(field){
+                case "creator":
+                    if ("http://purl.org/dc/elements/1.1/".equals(ns)) {
+                        String credit=plain(value,180);
+                        if(!credit.isEmpty() && author.length()<360)author+=author.isEmpty()?credit:", "+credit;
+                    }
+                    break;
+                case "title":title=plain(value,220);break;case "link":if(url.isEmpty()&&!value.trim().isEmpty())url=https(value,feed);break;case "description":case "summary":if(summary.isEmpty())summary=plain(value,220);break;case "pubDate":case "published":case "date":published=value;break;case "updated":if(published.isEmpty())published=value;break;default:break;}field="";}
+            if(depth==itemDepth){if(entries.size()<MAX_ITEMS&&!title.isEmpty()&&!url.isEmpty()&&seen.add(url))entries.add(new Entry(title,url,summary,source,topic,date(published),author));itemDepth=-1;field="";}depth--;
         }
         public void startDTD(String name,String publicId,String systemId)throws SAXException{throw new SAXException("DTDs are not supported");}public void endDTD(){}public void startEntity(String n){}public void endEntity(String n){}public void startCDATA(){}public void endCDATA(){}public void comment(char[] c,int s,int l){}
     }

@@ -16,3 +16,9 @@ Overlay compatibility behavior was compared with Lawnchair's Apache-2.0 sources 
 https://github.com/LawnchairLauncher/lawnchair
 
 Additional online services and data handling are identified in the Privacy policy. Third-party names do not imply endorsement.
+
+Nth Feed and Nth Nota AI link to original articles and show headlines and plain-text excerpts that may be shortened. Authors are credited with their stories. Unless otherwise noted, original Global Voices material is available under Creative Commons Attribution 3.0 and original Electronic Frontier Foundation material under Creative Commons Attribution 4.0. Those licenses do not extend to third-party media. The publishers do not endorse this launcher.
+https://globalvoices.org/about/global-voices-attribution-policy/
+https://creativecommons.org/licenses/by/3.0/
+https://www.eff.org/copyright
+https://creativecommons.org/licenses/by/4.0/

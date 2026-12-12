@@ -125,8 +125,7 @@ Run `node --test weather/worker.test.mjs` for the isolated provider tests.
 
 Verify a real city with a state, a nearby location, C/F switching, denied
 location access and the offline fallback. Check the reporting flow separately.
-Review business use rights for built-in publisher feeds, including BBC News,
-and other data sources before a paid release.
+Review business use rights for the remaining data sources before a paid release.
 
 
 ## 0.10.69 interaction and release checks
@@ -136,3 +135,15 @@ The [0.10.68 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/490
 The [first 0.10.69 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49007739691) produced [unsigned bundle 16630523668](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49007739691/artifacts/16630523668), SHA-256 `1f07d6f0a6a95a94064048097f288a7fe28f8285e5b3a78f32d0a6348cac2d68`. The drawer passed. The widgets log showed Android relaunching Home during a system color overlay update. The instrumentation now follows the live launcher through startup. Widget and drawer screenshots use private test directories for retrieval on recent images.
 
 The unsigned bundle check compares offline and web policy text, checks the five required legal assets, verifies manifest access against the reviewed permissions and exported components, and rejects duplicate or corrupt ZIP entries. A successful build alone does not establish device acceptance or signing identity.
+
+
+## 0.10.70 publisher migration
+
+All 28 jobs passed in the [0.10.69 weather run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49010205720).
+The [unsigned bundle](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49010205720/artifacts/16631543518) has SHA-256 `e477637effd44b8299165f7426bd88298b2f11c32a52d11002e7cff081556463`.
+Both live weather paths passed. The approved synthetic report returned a matching receipt and exactly one matching database row.
+This version replaces the original BBC presets in Nth Feed and Nota with
+attributed Global Voices and EFF feeds. Check [source migration](native-feed.md)
+including disabled feeds, restored bookmarks, author names and original links.
+Keep the public policy in GitHub and bundled in About. Verify its public URL
+before entering it into Console. No test signing workflow publishes a Play bundle.

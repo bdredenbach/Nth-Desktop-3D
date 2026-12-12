@@ -6,7 +6,7 @@ Install only Nth Desktop 3D. Swipe right on Desktop 1, or use Settings > Feed pa
 
 - News: attributed crystal headline cards, excerpts, publication dates, publisher reader, Save and story menu (more of this topic or hide).
 - Saved: up to 200 saved headlines. Headlines remain available offline; full publisher pages require a connection and may enforce their own access rules.
-- Sources: enable/remove publishers, add a named HTTPS RSS/Atom URL, choose one of seven interests, restore hidden stories and reset reading preferences. Up to 12 sources are supported.
+- Sources: enable/remove publishers, add a named HTTPS RSS/Atom URL, choose one of eight interests, restore hidden stories and reset reading preferences. Up to 12 sources are supported.
 - Refresh: automatically when opening a cache older than 15 minutes, or manually. Fetches run while the feed is open. Partial successes update their own publisher; failed publishers retain cached entries. Failures are explicit. No background polling or paid feed API is used.
 - Local ordering: chosen interests first, then unread stories, then publication time. This is a simple local ranking system, not Google's personalized Discover engine.
 - Search: title, excerpt, topic and source in the cached feed or saved list. Each screen renders at most 60 matches; up to 240 recent entries are cached. No server-side search or reading-history upload.
@@ -15,10 +15,11 @@ Install only Nth Desktop 3D. Swipe right on Desktop 1, or use Settings > Feed pa
 
 ## Sources and attribution
 
-Initial sources are BBC News World, BBC News Technology and NASA's public RSS feed:
+New installations use Global Voices for World and North America, EFF for Technology and NASA for Space. Exact legacy presets are replaced on upgrade. Saved headlines and custom feeds remain available. The North America preset follows the old World switch when a slot is available. Existing installations with World removed keep that choice.
 
-- https://feeds.bbci.co.uk/news/world/rss.xml
-- https://feeds.bbci.co.uk/news/technology/rss.xml
+- https://globalvoices.org/feed/
+- https://globalvoices.org/-/world/north-america/feed/
+- https://www.eff.org/rss/updates.xml
 - https://www.nasa.gov/feed/
 
 Publisher names and original links remain visible. This is a personal feed reader; it does not redistribute a full article archive or claim affiliation. Added sources must provide RSS or Atom at the given URL. Invalid feeds and inaccessible URLs display a refresh failure. RSS/Atom parser limits: 2 MB, 60 items per source, bounded text/depth, no DTDs/external entities, HTTPS story links only. Publisher page rendering is separate from feed parsing.

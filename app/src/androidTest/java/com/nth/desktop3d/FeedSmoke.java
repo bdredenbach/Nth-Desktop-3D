@@ -21,6 +21,7 @@ public final class FeedSmoke {
     public void run()throws Exception{
         SharedPreferences prefs=activity.getSharedPreferences("nth_native_feed",0);Map<String,?> before=prefs.getAll();AtomicBoolean offline=new AtomicBoolean(false);
         try{
+            verifyPublisherUpgrade(prefs);
             main(()->{prefs.edit().clear().commit();FeedRepository repo=new FeedRepository(activity);repo.sources.clear();repo.sources.add(new FeedRepository.Source("Test Science","https://publisher.example/science.xml","Science",true));repo.sources.add(new FeedRepository.Source("Unavailable World","https://publisher.example/world.xml","World",true));repo.replaceSource(repo.sources.get(1),Collections.singletonList(new FeedParser.Entry("Cached world headline","https://publisher.example/cached","Retained when publisher is unavailable","Unavailable World","World",100)));repo.updated=System.currentTimeMillis();repo.save();});
             // Run the production parser on Android's SAX implementation (including its DTD rejection).
             String xml="<rss><channel><item><title>Crystal science story</title><link>https://publisher.example/science-story</link><description><![CDATA[<p>A real parsed excerpt.</p>]]></description><pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate></item></channel></rss>";
@@ -38,6 +39,34 @@ public final class FeedSmoke {
             main(()->{page.repository.hidden.add("https://publisher.example/science-story");page.repository.save();});click("Sources");click("Restore hidden stories");click("News");await(()->has("For you")&&has("Crystal science story"),"Restoring hidden stories failed");
             main(()->{page.pause();page.dispose();invoke("closePanel",new Class[0]);});
         }finally{main(()->{if(page!=null)page.dispose();invoke("closePanel",new Class[0]);SharedPreferences.Editor edit=prefs.edit().clear();for(Map.Entry<String,?> entry:before.entrySet()){Object value=entry.getValue();if(value instanceof String)edit.putString(entry.getKey(),(String)value);else if(value instanceof Long)edit.putLong(entry.getKey(),(Long)value);else if(value instanceof Boolean)edit.putBoolean(entry.getKey(),(Boolean)value);else if(value instanceof Integer)edit.putInt(entry.getKey(),(Integer)value);else if(value instanceof Set)edit.putStringSet(entry.getKey(),new HashSet<>((Set<String>)value));}edit.commit();});}
+    }
+    private void verifyPublisherUpgrade(SharedPreferences prefs) throws Exception {
+        prefs.edit().clear().commit();
+        FeedRepository old=new FeedRepository(activity);
+        check(old.sources.size()==4 && old.sources.stream().noneMatch(s->s.url.contains("bbci.")),
+                "New installation still uses former news feeds");
+        old.sources.clear();
+        old.sources.add(new FeedRepository.Source("BBC News · World","https://feeds.bbci.co.uk/news/world/rss.xml","World",false));
+        old.sources.add(new FeedRepository.Source("BBC News · Technology","https://feeds.bbci.co.uk/news/technology/rss.xml","Technology",true));
+        old.sources.add(new FeedRepository.Source("Personal","https://example.org/custom","Science",true));
+        FeedParser.Entry saved=new FeedParser.Entry("Kept","https://example.org/kept","Summary","BBC News · World","World",123);
+        old.saved.add(saved);old.cache.add(saved);old.read.add(saved.url);old.updated=99;old.save();
+        FeedRepository changed=new FeedRepository(activity);
+        check(changed.sources.size()==4 && !changed.sources.get(0).enabled && changed.sources.get(1).url.equals(NotaHeadlines.TECHNOLOGY.url)
+                && changed.sources.get(2).url.equals("https://example.org/custom") && !changed.sources.get(3).enabled,
+                "Feed upgrade lost a switch, custom source or publisher");
+        check(changed.isSaved(saved.url) && changed.read.contains(saved.url) && changed.cache.isEmpty() && changed.updated==0,
+                "Feed upgrade lost saved data or reused old publisher cache");
+        changed.sources.remove(0);
+        changed.save();
+        check(new FeedRepository(activity).sources.size()==3,"Removed source reappeared");
+        String item="<rss xmlns:dc='http://purl.org/dc/elements/1.1/'><channel><item><title>Test</title>"
+                +"<dc:creator>Sample Author</dc:creator><link>https://www.eff.org/story</link></item></channel></rss>";
+        NotaHeadlines tech=NotaHeadlines.TECHNOLOGY;
+        List<FeedParser.Entry> parsed=FeedParser.parse(new ByteArrayInputStream(item.getBytes(StandardCharsets.UTF_8)),
+                tech.url,tech.label(),tech.topic);
+        FeedParser.Entry cached=FeedRepository.decode(FeedRepository.encode(parsed)).get(0);
+        check("Sample Author".equals(cached.author) && NotaHeadlines.forEntry(cached)==tech,"Credit missing after caching");
     }
     private Object invoke(String name,Class<?>[] types,Object...args){try{Method m=MainActivity.class.getDeclaredMethod(name,types);m.setAccessible(true);return m.invoke(activity,args);}catch(Exception e){throw new AssertionError(e);}}
     private void set(String name,Object value){try{Field f=MainActivity.class.getDeclaredField(name);f.setAccessible(true);f.set(activity,value);}catch(Exception e){throw new AssertionError(e);}}
