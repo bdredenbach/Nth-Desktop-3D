@@ -1,6 +1,8 @@
-# Google Play preparation — 0.10.63
+# Google Play preparation
 
-This is a documentation and in-app legal-information change, not a production signing or approval claim.
+Use the [Console worksheet](play-console-review.md) for the Data safety review, accessibility recording and final owner checks.
+
+## 0.10.63 About and legal information
 
 - About → Legal & privacy includes an offline privacy policy, original-work copyright/license, third-party notices and the full Apache 2.0 license.
 - Public HTML policy: docs/privacy.html. Publish GitHub Pages from main /docs (or host the same HTML on the developer website). Confirm anonymous HTTPS access before entering the URL in Play Console. Expected Pages URL if enabled: https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html.
@@ -114,3 +116,12 @@ Verify a real city with a state, a nearby location, C/F switching, denied
 location access and the offline fallback. Check the reporting flow separately.
 Review business use rights for built-in publisher feeds, including BBC News,
 and other data sources before a paid release.
+
+
+## 0.10.69 interaction and release checks
+
+The [0.10.68 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49006865948) passed 26 of 28 jobs. Cards and drawer failed. Version 0.10.69 defers catalog refreshes while a gesture or layout edit is active. Both regressions now inject a refresh during interaction.
+
+The [first 0.10.69 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49007739691) produced [unsigned bundle 16630523668](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49007739691/artifacts/16630523668), SHA-256 `1f07d6f0a6a95a94064048097f288a7fe28f8285e5b3a78f32d0a6348cac2d68`. The drawer passed. The widgets log showed Android relaunching Home during a system color overlay update. The instrumentation now follows the live launcher through startup. Widget and drawer screenshots use private test directories for retrieval on recent images.
+
+The unsigned bundle check compares offline and web policy text, checks the five required legal assets, verifies manifest access against the reviewed permissions and exported components, and rejects duplicate or corrupt ZIP entries. A successful build alone does not establish device acceptance or signing identity.

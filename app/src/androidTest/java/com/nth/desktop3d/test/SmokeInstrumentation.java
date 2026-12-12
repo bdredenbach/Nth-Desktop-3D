@@ -22,6 +22,36 @@ public final class SmokeInstrumentation extends Instrumentation {
     private boolean polishOnly;private String phase="";
     @Override public void onCreate(Bundle args){super.onCreate(args);outputDirectory=args==null?null:args.getString("additionalTestOutputDir");phase=args==null?"":args.getString("phase","");polishOnly="polish".equals(phase);start();}
     private Bundle status(){Bundle b=new Bundle();b.putString("id","InstrumentationTestRunner");b.putInt("numtests",1);b.putInt("current",1);b.putString("class","com.nth.desktop3d.LauncherSmoke");b.putString("test","scenesMenusPersistenceAndLandscape");return b;}
+    private MainActivity launchDesktop(){
+        ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
+        try{
+            getTargetContext().startActivity(new Intent(getTargetContext(),MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            MainActivity first=(MainActivity)monitor.waitForActivityWithTimeout(25000);
+            check(first!=null,"Cold launch timed out");
+            // A newly booted image can apply its dynamic color overlay and recreate
+            // Home before the first frame. Keep watching through startup so the
+            // suite never receives a detached desktop from the original Activity.
+            idle(1200);
+            AtomicReference<MainActivity> ready=new AtomicReference<>();
+            long deadline=SystemClock.uptimeMillis()+15000;
+            do{
+                main(()->{
+                    MainActivity latest=(MainActivity)monitor.getLastActivity();
+                    MainActivity current=latest==null?first:latest;
+                    if(current.isDestroyed() || current.isFinishing())return;
+                    View decor=current.getWindow().getDecorView();
+                    if(decor.isAttachedToWindow() && decor.isLaidOut())ready.set(current);
+                });
+                if(ready.get()!=null){
+                    if(ready.get()!=first)android.util.Log.i("NthSmoke","Following recreated Home at startup");
+                    return ready.get();
+                }
+                SystemClock.sleep(100);
+            }while(SystemClock.uptimeMillis()<deadline);
+            throw new AssertionError("No attached launcher window after startup");
+        }finally{removeMonitor(monitor);}
+    }
     @Override public void onStart(){
         Bundle s=status();sendStatus(1,s);android.util.Log.i("NthSmoke","Starting suite: "+(phase.isEmpty()?"full":phase));
         try{
@@ -39,9 +69,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             restored.page=0;restored.mode=0;
             while(restored.pages.get(0).size()<24)restored.pages.get(0).add(new com.nth.desktop3d.LauncherStore.Item("builtin:notes","Restored "+restored.pages.get(0).size()));
             restored.preferences.edit().putBoolean("appsSeeded",true).putBoolean("welcomed",true).commit();restored.save();
-            ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
-            getTargetContext().startActivity(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            activity=(MainActivity)monitor.waitForActivityWithTimeout(25000);removeMonitor(monitor);check(activity!=null,"Cold launch timed out");idle(1200);
+            activity=launchDesktop();
             if(phase.equals("backup_ui")){
                 new com.nth.desktop3d.Crystal075Smoke(this,activity,outputDirectory).drawer();
                 new com.nth.desktop3d.Backup077Smoke(this,activity,outputDirectory).run();
@@ -101,7 +129,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 passed(s,"Cross-process widget content, placement, padding, resize, lifecycle, rotation and pinned shortcut checks passed.");return;
             }
             assertRestoredGrid();capture("restored-desktop");
-            monitor=addMonitor(MainActivity.class.getName(),null,false);main(()->activity.recreate());
+            ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);main(()->activity.recreate());
             activity=(MainActivity)monitor.waitForActivityWithTimeout(25000);removeMonitor(monitor);check(activity!=null,"Activity recreation timed out");idle(700);assertRestoredGrid();
             optionalButton("Explore the desktop");idle(400);
             for(String name:com.nth.desktop3d.LauncherStore.MODES){

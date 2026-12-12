@@ -7,7 +7,7 @@ case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|
 nth_output="app/build/native-verification/$nth_suite"
 nth_capture_dir=
 case "$nth_suite" in
-    nota|crystal|cards|folders|adaptive) nth_capture_dir="files/$nth_suite-ui-captures" ;;
+    nota|crystal|cards|folders|adaptive|drawer|widgets) nth_capture_dir="files/$nth_suite-ui-captures" ;;
 esac
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
