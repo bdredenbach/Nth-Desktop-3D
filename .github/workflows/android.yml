@@ -22,11 +22,25 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
       - name: Build, lint and unit tests
-        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:lintGoogle :app:lintDiscoverTest :app:lintDebug :app:lintRelease :app:testDebugUnitTest
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDiscoverTest :app:assembleGoogle :app:bundleRelease :app:lintGoogle :app:lintDiscoverTest :app:lintDebug :app:lintRelease :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4
         with:
           name: Nth-Desktop-3D-${{ github.sha }}-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify unsigned Play bundle
+        run: |
+          curl --fail --silent --show-error --location --retry 2 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$RUNNER_TEMP/bundletool.jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          python3 tools/verify-play-bundle.py app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/bundletool.jar" | tee app/build/outputs/bundle/release/verification.txt
+        shell: bash
+      - name: Upload verified unsigned Play bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nth-Desktop-3D-${{ github.sha }}-unsigned-play-bundle
+          if-no-files-found: error
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            app/build/outputs/bundle/release/verification.txt
       - name: Upload unsigned release for private offline signing
         uses: actions/upload-artifact@v4
         with:

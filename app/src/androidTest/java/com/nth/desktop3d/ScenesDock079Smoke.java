@@ -9,7 +9,16 @@ public final class ScenesDock079Smoke {
         try{
             invoke("closePanel",new Class[]{});LayeredScene.write(activity,null,true);LayeredScene.Document scene=new LayeredScene.Document();LayeredScene.ObjectLayer object=new LayeredScene.ObjectLayer();object.kind="orb";scene.objects.add(object);scene.caustics=.8f;scene.lightSpeed=.7f;LayeredScene.write(activity,scene,false);
             invoke("showModes",new Class[]{});click("Edit my scene");await(()->field("sceneComposer")!=null,"Saved scene did not open for editing");main(()->editor().focus("opacity"));
-            main(()->{View v=find("Object transparency");check(v instanceof SeekBar,"Object transparency missing");Bundle args=new Bundle();args.putFloat("android.view.accessibility.action.ARGUMENT_PROGRESS_VALUE",60);check(v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),args),"Transparency slider inaccessible");check(Math.abs(editor().document.objects.get(0).opacity-.4f)<.01,"Transparency slider did not update object alpha");editor().focus("caustics");check(find("Caustic lighting") instanceof SeekBar&&find("Caustic speed") instanceof SeekBar,"Creator lighting controls missing");editor().persistNow();});capture("079-creator-caustics");
+            main(()->{
+                SeekBar transparency=slider("Object transparency");
+                Bundle args=new Bundle();
+                args.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,60);
+                check(transparency.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),args),"Transparency slider inaccessible");
+                check(Math.abs(editor().document.objects.get(0).opacity-.4f)<.01,"Transparency slider did not update object alpha");
+                editor().focus("caustics");
+                check(slider("Caustic lighting").getProgress()==80 && slider("Caustic speed").getProgress()==70,"Creator lighting values changed");
+                editor().persistNow();
+            });capture("079-creator-caustics");
             click("Next");click("Apply scene");await(()->field("sceneComposer")==null&&model.value("wallpaper_source")==3,"Edited scene was not applied");LayeredScene.Document saved=LayeredScene.read(activity,false);check(Math.abs(saved.objects.get(0).opacity-.4f)<.01&&saved.caustics==.8f&&saved.lightSpeed==.7f,"Scene alpha or lighting did not persist");
             AtomicReference<Bitmap> first=new AtomicReference<>(),second=new AtomicReference<>();main(()->{LayerSceneView v=(LayerSceneView)field("layeredWallpaper");v.moving(false);v.lighting(true);first.set(render(v));});idle(1200);main(()->second.set(render((LayerSceneView)field("layeredWallpaper"))));check(different(first.get(),second.get())>100,"Custom caustics did not animate without tilt");first.get().recycle();second.get().recycle();
             main(()->{LayerSceneView v=(LayerSceneView)field("layeredWallpaper");v.lighting(false);first.set(render(v));});idle(300);main(()->second.set(render((LayerSceneView)field("layeredWallpaper"))));check(different(first.get(),second.get())==0,"Paused custom caustics still move");first.get().recycle();second.get().recycle();
@@ -21,6 +30,12 @@ public final class ScenesDock079Smoke {
             for(int m=0;m<4;m++){final int choice=m;main(()->{model.crystal.setMaterial(choice);AlertDialog menu=new AreaSettingsMenu(activity,model,"dock",new AreaSettingsMenu.Host(){public void page(String p){}public void setting(String id){}public void setup(){}}).show();check(menu.getWindow().getDecorView().getBackground()!=null,"Themed menu has no material");check(findIn(menu.getWindow().getDecorView(),"Dock spaces count")!=null&&findIn(menu.getWindow().getDecorView(),"Manage dock spaces")!=null,"Dock three-dot menu omitted new controls");menu.dismiss();});}
             invoke("showModes",new Class[]{});click("Remove my scene");systemClick("Cancel");check(LayeredScene.file(activity,false).exists(),"Cancel removed saved scene");click("Remove my scene");systemClick("Remove");await(()->!LayeredScene.file(activity,false).exists()&&model.value("wallpaper_source")==0,"Remove did not clear custom scene and select built-in wallpaper");
         }finally{main(()->{try{invokeDirect("closePanel",new Class[]{});model.importDesktopBackup(activity,new DesktopBackup.Prepared(before,model));model.crystal.setMaterial(material);}catch(Exception e){throw new AssertionError(e);}});LayeredScene.write(activity,previousDraft,true);}
+    }
+    private SeekBar slider(String label){
+        View v=editor().findViewWithTag("scene-slider:"+label);
+        check(v instanceof SeekBar && v.isShown() && v.isEnabled() && label.contentEquals(v.getContentDescription()),
+                "Creator slider missing or inaccessible: "+label);
+        return (SeekBar)v;
     }
     private Bitmap render(View v){Bitmap b=Bitmap.createBitmap(v.getWidth(),v.getHeight(),Bitmap.Config.ARGB_8888);v.draw(new Canvas(b));return b;}
     private int different(Bitmap a,Bitmap b){int n=0;for(int y=0;y<a.getHeight();y+=3)for(int x=0;x<a.getWidth();x+=3)if(a.getPixel(x,y)!=b.getPixel(x,y))n++;return n;}
