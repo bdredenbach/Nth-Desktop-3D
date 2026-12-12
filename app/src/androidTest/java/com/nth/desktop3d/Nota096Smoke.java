@@ -135,7 +135,7 @@ public final class Nota096Smoke extends Trial093Support {
                 public void record(JSONObject row)throws Exception{
                     row.put("networkDisconnected",disconnected).put("build",activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName)
                         .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT);
-                    log.write(row.toString());log.newLine();
+                    log.write(row.toString());log.newLine();log.flush();
                     if(!row.getString("error").isEmpty()&&misses.size()<5)misses.add(row.toString());
                 }
             },false);
@@ -531,7 +531,9 @@ public final class Nota096Smoke extends Trial093Support {
             }
             SystemClock.sleep(120);
         }
-        throw new AssertionError("Timed out waiting for " + name);
+        capture(name + "-timeout");
+        throw new AssertionError("Timed out waiting for " + name + ", selected scene=" + store.mode
+                + ", renderer=" + ((SceneSurface) field(activity,"scene")).displayedMode());
     }
     private void autoScroll(){
         ScrollView viewport=chat().findViewWithTag("nota-transcript");

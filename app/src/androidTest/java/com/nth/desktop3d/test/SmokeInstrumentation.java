@@ -144,17 +144,31 @@ public final class SmokeInstrumentation extends Instrumentation {
         else{check(proof.getString("token","").equals("same-app-kept-data"),"In-place update lost preferences");check(proof.getString("layout","").equals(data.getString("layout","")),"In-place update changed desktop layout");check(proof.getString("note","").equals(data.getString("note","")),"In-place update changed notes");boolean debug=(getTargetContext().getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;check(debug==(phase.equals("compat_discover")||phase.equals("compat_google")),"Installed mode differs from the expected release/test mode");}
         Bundle result=new Bundle();result.putString("stream","OK (in-place replacement "+phase+")\n");finish(Activity.RESULT_OK,result);
     }
-    private void assertRestoredGrid(){main(()->{
-        ViewGroup stage=(ViewGroup)find(v->v.getClass().getSimpleName().equals("DesktopView"));
-        check(stage!=null,"Desktop view missing");
-        java.util.ArrayList<View> shortcuts=new java.util.ArrayList<>();
-        collectShortcuts(stage,shortcuts);
-        check(shortcuts.size()==24,"Restored desktop lost shortcuts: "+shortcuts.size());
-        for(View tile:shortcuts){
-            check(tile.getWidth()>0&&tile.getHeight()>0,"Shortcut has no bounds");
-            check(tile.getTranslationX()>=0&&tile.getTranslationY()>=0,"Shortcut has negative position");
-        }
-    });}
+    private void assertRestoredGrid(){
+        // App discovery can replace the initial tiles between the first draw and this check.
+        long deadline=SystemClock.uptimeMillis()+15000;
+        AtomicReference<String> pending=new AtomicReference<>();
+        do {
+            main(()->{
+                ViewGroup stage=(ViewGroup)find(v->v.getClass().getSimpleName().equals("DesktopView"));
+                java.util.ArrayList<View> shortcuts=new java.util.ArrayList<>();
+                if(stage!=null) collectShortcuts(stage,shortcuts);
+                pending.set("Restored desktop has "+shortcuts.size()+" of 24 shortcuts");
+                if(shortcuts.size()!=24) return;
+                for(View tile:shortcuts){
+                    if(!tile.isLaidOut()||tile.isLayoutRequested()||tile.getWidth()==0||tile.getHeight()==0){
+                        pending.set("Shortcut awaiting layout: "+tile.getTag()+" "+tile.getWidth()+"x"+tile.getHeight());
+                        return;
+                    }
+                    check(tile.getTranslationX()>=0&&tile.getTranslationY()>=0,"Shortcut has negative position: "+tile.getTag());
+                }
+                pending.set(null);
+            });
+            if(pending.get()==null) return;
+            SystemClock.sleep(50);
+        } while(SystemClock.uptimeMillis()<deadline);
+        throw new AssertionError(pending.get());
+    }
     private void collectShortcuts(View view,java.util.List<View> result){
         if(view.getClass().getSimpleName().equals("IconTile"))result.add(view);
         if(view instanceof ViewGroup){

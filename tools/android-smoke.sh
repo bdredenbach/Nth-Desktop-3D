@@ -59,6 +59,7 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     fi
     timeout "$nth_timeout" adb shell am instrument -w -r "$@" com.nth.desktop3d.test/com.nth.desktop3d.test.SmokeInstrumentation > "$nth_output/instrumentation.log" 2>&1
     nth_smoke_status=$?
+    echo "Instrumentation $nth_phase process exit $nth_smoke_status"
     if [ "$nth_suite" = scene_saver ]; then
         adb shell cmd power set-mode 0
         adb shell dumpsys battery reset
@@ -90,6 +91,11 @@ if [ "$nth_suite" = nota ]; then
 fi
 timeout 15s adb pull /sdcard/Android/data/com.nth.desktop3d/files/verification "$nth_output/screenshots" 2>/dev/null || true
 timeout 15s adb pull /sdcard/Android/media/com.nth.desktop3d/additional_test_output "$nth_output/screenshots" 2>/dev/null || true
+if [ "$nth_smoke_status" -ne 0 ]; then
+    timeout 8s adb shell dumpsys activity lastanr > "$nth_output/last-anr.txt" 2>&1 || true
+    timeout 15s adb shell dumpsys activity exit-info com.nth.desktop3d > "$nth_output/exit-info.txt" 2>&1 || true
+    timeout 15s adb shell dumpsys dropbox --print data_app_anr > "$nth_output/app-anr-traces.txt" 2>&1 || true
+fi
 if [ "$nth_smoke_status" -ne 0 ]; then timeout 10s adb exec-out screencap -p > "$nth_output/screenshots/timeout-or-failure.png" || true; fi
 timeout 15s adb logcat -d > "$nth_output/logcat-tail.txt" || true
 if [ "$nth_smoke_status" -ne 0 ]; then

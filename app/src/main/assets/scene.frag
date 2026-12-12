@@ -3,7 +3,11 @@ uniform vec2 resolution;
 uniform vec2 tilt;
 uniform float clockTime;
 uniform float motion;
+#ifdef SCENE
+const float mode = float(SCENE);
+#else
 uniform float mode;
+#endif
 uniform float fishCount;
 uniform float fishSpeed;
 uniform float rippleEnabled;

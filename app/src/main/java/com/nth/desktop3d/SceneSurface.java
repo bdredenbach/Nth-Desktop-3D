@@ -28,16 +28,16 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     private final float[] oilTaps = new float[12];
     private final long start = SystemClock.uptimeMillis();
     private final FloatBuffer quad = buffer(new float[]{-1,-1,1,-1,-1,1,1,1});
-    private int program, width, height;
+    private final int[] scenePrograms = new int[SceneCatalog.RAIN];
+    private int activeBaseMode=-1, program, width, height;
     private final float[] touchData = {0,0,-100, 0,0,-100, 0,0,-100, 0,0,-100};
     private int touchIndex;
     private volatile int sceneMode, count = 5;
     private volatile float tiltX, tiltY, strength = .5f, speed = .6f, crystalDepth = .60f, crystalMotion = .35f, waterLight=.75f;
     private volatile boolean crystalParallax = true, crystalShadows = true;
     private volatile boolean ambient = true, reduced, ripple = true, shadows = true;
-    private int aPosition, uResolution, uTilt, uTime, uMotion, uMode, uCount, uSpeed, uRipple, uShadow, uTouches, uWaterLight;
+    private int aPosition, uResolution, uTilt, uTime, uMotion, uCount, uSpeed, uRipple, uShadow, uTouches, uWaterLight;
     private final int[] sceneTextures=new int[8];
-    private final int[] sceneUniforms=new int[8];
     // GLES2 guarantees eight fragment samplers. Swap four unused materials on the GL
     // thread instead of requiring twelve samplers or retaining all decoded bitmaps.
     private static final int SPATIAL_BANK=2, GRAVITY_BANK=3;
@@ -108,18 +108,13 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
         java.util.Arrays.fill(naturePrograms, null);
         dew=null;
-        program=link(QUAD_VERTEX,fragment);
-        aPosition=GLES20.glGetAttribLocation(program,"position");
-        uResolution=GLES20.glGetUniformLocation(program,"resolution");uTilt=GLES20.glGetUniformLocation(program,"tilt");uTime=GLES20.glGetUniformLocation(program,"clockTime");
-        uMotion=GLES20.glGetUniformLocation(program,"motion");uMode=GLES20.glGetUniformLocation(program,"mode");uCount=GLES20.glGetUniformLocation(program,"fishCount");
-        uSpeed=GLES20.glGetUniformLocation(program,"fishSpeed");uRipple=GLES20.glGetUniformLocation(program,"rippleEnabled");uShadow=GLES20.glGetUniformLocation(program,"shadowEnabled");uTouches=GLES20.glGetUniformLocation(program,"touches");
-        uWaterLight=GLES20.glGetUniformLocation(program,"waterLight");
-        String[] names={"pondBed","koiFish","reefWater","jellyfish","glassSky","focusCity","iceMaterial","lavaMaterial"};
+        // Program handles are only valid for the current EGL context.
+        java.util.Arrays.fill(scenePrograms,0);
+        activeBaseMode=-1;
         int[] images={R.drawable.pond_bed,R.drawable.koi_fish,R.drawable.reef_water,0,0,R.drawable.focus_city,0,0};
         GLES20.glGenTextures(8,sceneTextures,0);
         textureBank=-1;
         for(int i=0;i<8;i++){
-            sceneUniforms[i]=GLES20.glGetUniformLocation(program,names[i]);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[i]);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
@@ -128,6 +123,22 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             if(images[i]!=0)uploadTexture(i,images[i]);
             else GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,null);
         }
+    }
+    private void selectBaseProgram(int mode) {
+        if (mode==activeBaseMode) return;
+        if (scenePrograms[mode]==0) {
+            scenePrograms[mode]=link(QUAD_VERTEX,"#define SCENE " + mode + "\n" + fragment);
+        }
+        activeBaseMode=mode;
+        program=scenePrograms[mode];
+        aPosition=GLES20.glGetAttribLocation(program,"position");
+        uResolution=GLES20.glGetUniformLocation(program,"resolution");uTilt=GLES20.glGetUniformLocation(program,"tilt");uTime=GLES20.glGetUniformLocation(program,"clockTime");
+        uMotion=GLES20.glGetUniformLocation(program,"motion");uCount=GLES20.glGetUniformLocation(program,"fishCount");
+        uSpeed=GLES20.glGetUniformLocation(program,"fishSpeed");uRipple=GLES20.glGetUniformLocation(program,"rippleEnabled");uShadow=GLES20.glGetUniformLocation(program,"shadowEnabled");uTouches=GLES20.glGetUniformLocation(program,"touches");
+        uWaterLight=GLES20.glGetUniformLocation(program,"waterLight");
+        String[] names={"pondBed","koiFish","reefWater","jellyfish","glassSky","focusCity","iceMaterial","lavaMaterial"};
+        GLES20.glUseProgram(program);
+        for(int i=0;i<names.length;i++) GLES20.glUniform1i(GLES20.glGetUniformLocation(program,names[i]),i);
     }
     private void uploadTexture(int unit,int resource) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[unit]);
@@ -275,10 +286,11 @@ public final class SceneSurface extends GLSurfaceView implements GLSurfaceView.R
             lastSpatialFrame=t;
         }
         selectTextureBank(selectedMode);
+        selectBaseProgram(selectedMode);
         GLES20.glUseProgram(program);quad.position(0);GLES20.glEnableVertexAttribArray(aPosition);GLES20.glVertexAttribPointer(aPosition,2,GLES20.GL_FLOAT,false,0,quad);
-        for(int i=0;i<8;i++){GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[i]);GLES20.glUniform1i(sceneUniforms[i],i);}
+        for(int i=0;i<8;i++){GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sceneTextures[i]);}
         GLES20.glUniform2f(uResolution,width,height);GLES20.glUniform2f(uTilt,x,y);
-        GLES20.glUniform1f(uTime,selectedMode==0?spatialTime:t);GLES20.glUniform1f(uMotion,ambient?1:0);GLES20.glUniform1f(uMode,selectedMode);GLES20.glUniform1f(uCount,count);
+        GLES20.glUniform1f(uTime,selectedMode==0?spatialTime:t);GLES20.glUniform1f(uMotion,ambient?1:0);GLES20.glUniform1f(uCount,count);
         GLES20.glUniform1f(uSpeed,speed);GLES20.glUniform1f(uRipple,ripple?1:0);GLES20.glUniform1f(uShadow,shadows&&crystalShadows?1:0);
         GLES20.glUniform1f(uWaterLight,waterLight);
         synchronized(touchData){GLES20.glUniform3fv(uTouches,4,touchData,0);}

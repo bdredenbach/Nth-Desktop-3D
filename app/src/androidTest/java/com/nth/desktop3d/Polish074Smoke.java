@@ -75,6 +75,12 @@ public final class Polish074Smoke {
             View target=action==0?cell(folder.id):desktop();int[] p=position(target);float x=p[0]+(action==0?target.getWidth()/2f:Ui.dp(activity,12)),y=p[1]+(action==0?target.getHeight()/2f:Ui.dp(activity,100));
             swipe(x,y,0,Ui.dp(activity,120),false,0);
             await(()->downwardOpened(chosen),"Swipe down did not execute action "+action);
+            if(chosen==5 && field(activity,"setupGuide")!=null){
+                // Finish the optional setup flow before exercising other gestures.
+                for(int step=2;step<5;step++) click("Next");
+                click("Finish");
+                check(!store().preferences.getBoolean("setup_in_progress",false),"Setup remained active after Finish");
+            }
         }
         capture("swipe-down-opens-saved-folder");invoke("closePanel",new Class[]{});
         // A dense desktop still dispatches its assigned vertical gesture.

@@ -82,20 +82,9 @@ jobs:
         with:
           name: native-smoke-apks
           path: .
-      - name: Prepare Mesa for Android 14 and 15 graphics
-        if: contains(fromJSON('["setup_consent","workspace","polish","core","widgets","settings","anchors","cards","realism","nota_novice","nota_intermediate"]'), matrix.suite)
-        run: |
-          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > "$RUNNER_TEMP/nth-xvfb.log" 2>&1 &
-          nth_xvfb_pid=$!
-          for attempt in {1..20}; do
-            if [ -S /tmp/.X11-unix/X99 ]; then break; fi
-            kill -0 "$nth_xvfb_pid" || { cat "$RUNNER_TEMP/nth-xvfb.log"; exit 1; }
-            sleep 1
-          done
-          test -S /tmp/.X11-unix/X99
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
-          echo "NTH_AVD_GPU=host" >> "$GITHUB_ENV"
+      - name: Prepare Mesa software graphics
+        if: contains(fromJSON('["setup_consent","workspace","polish","core","widgets","settings","anchors","cards","realism","interaction","crystal","nota","nota_threads_intermediate","nota_novice","nota_intermediate"]'), matrix.suite)
+        run: bash tools/ci-mesa.sh
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -147,6 +136,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare Mesa software graphics
+        run: bash tools/ci-mesa.sh
       - name: Check phone facts and Android follow-ups
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -156,7 +147,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -skin 540x1200 -dpi-device 210 -no-window -gpu host -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: |
             test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = ${{ matrix.api }}
             adb shell dumpsys battery set level ${{ matrix.battery }}

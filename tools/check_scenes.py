@@ -121,6 +121,37 @@ for mode in range(11):
     image=Image.frombytes('RGBA',(width,height),bytes(pixels)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
     assert len(image.getcolors(width*height) or [])>100,'Scene is blank or uniform'
     image.save(out/f'mode-{mode}.png');results.append({'mode':mode,'center':image.getpixel((width//2,height//2))})
+# Compare the Android single-scene program with the original dynamic shader on the
+# same textures, clock and viewport. Detect missing samplers and lost visual detail.
+import numpy as np
+for mode in range(11):
+    use(p)
+    set_mode(mode)
+    specialized=create_program()
+    attach(specialized,shader(0x8B31,vs))
+    attach(specialized,shader(0x8B30,f'#define SCENE {mode}\n'+read_scene_shader('scene.frag')))
+    link(specialized)
+    get_program(specialized,0x8B82,C.byref(ok))
+    assert ok.value,f'Scene {mode} failed to link'
+    use(specialized)
+    for unit,name in enumerate(('pondBed','koiFish','reefWater','jellyfish','glassSky','focusCity','iceMaterial','lavaMaterial')):
+        u1i(uniform(specialized,name.encode()),unit)
+    a_scene=attribute(specialized,b'position')
+    enable(a_scene)
+    vertex(a_scene,2,0x1406,0,0,C.cast(quad,P))
+    u2(uniform(specialized,b'resolution'),width,height)
+    u3v(uniform(specialized,b'touches[0]'),4,(F*12)(0,0,-100,0,0,-100,0,0,-100,0,0,-100))
+    for name,value in [('clockTime',20),('motion',1),('fishCount',5),('fishSpeed',.6),('rippleEnabled',1),('shadowEnabled',1),('waterLight',.75)]:
+        u1(uniform(specialized,name.encode()),value)
+    draw(5,0,4);finish()
+    read(0,0,width,height,0x1908,0x1401,pixels)
+    assert error()==0
+    rendered=np.frombuffer(bytes(pixels),np.uint8).reshape(height,width,4)[::-1,:,:3].astype(int)
+    original=np.asarray(Image.open(out/f'mode-{mode}.png')).astype(int)
+    delta=np.abs(rendered-original)
+    assert delta.mean()<0.5 and np.mean(np.max(delta,axis=2)>8)<0.005, f'Scene {mode} differs from original'
+print('All eleven single-scene programs match the original reference renders.',flush=True)
+use(p)
 # New scenes must animate, freeze with ambient motion disabled, and respond to tilt.
 for mode in (0,*range(2,11)):
     def frame(time, moving, x=0, y=0):
@@ -142,7 +173,6 @@ u1(uniform(p,b'fishCount'),3);few=aquatic_frame();u1(uniform(p,b'fishCount'),7);
 u1(uniform(p,b'fishCount'),5);u1(uniform(p,b'fishSpeed'),.3);slow=aquatic_frame();u1(uniform(p,b'fishSpeed'),1.2);assert slow!=aquatic_frame(),'Fish speed does not affect rendering'
 u1(uniform(p,b'fishSpeed'),.6)
 # Isolate new light from animal movement: compare lit/unlit differences at equal times.
-import numpy as np
 def check_lakeshore():
     set_mode(0)
     u1(uniform(p,b'motion'),1)

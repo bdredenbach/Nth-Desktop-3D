@@ -10,8 +10,8 @@ import android.graphics.drawable.Drawable;
 
 /** Original, resolution-independent line icons shared by the shell. */
 final class GlyphDrawable extends Drawable {
-    private final String name;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    GlyphDrawable(String name,int color){this.name=name;p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
+    private final String name;private final int color;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    GlyphDrawable(String name,int color){this.name=name;this.color=color;p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
     @Override public void draw(Canvas c){
         c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);
         switch(name){
@@ -35,8 +35,17 @@ final class GlyphDrawable extends Drawable {
     @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);}
     @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     static final class Centered extends Drawable {
-        private final Drawable icon;private final int size;
-        Centered(Drawable icon,Context c){this.icon=icon;size=Ui.dp(c,23);}
+        private final GlyphDrawable icon;private final int size;
+        Centered(GlyphDrawable icon,Context c){this(icon,Ui.dp(c,23));}
+        private Centered(GlyphDrawable icon,int size){this.icon=icon;this.size=size;}
+        @Override public ConstantState getConstantState(){
+            String glyph=icon.name;
+            int tint=icon.color, pixels=size;
+            return new ConstantState(){
+                @Override public Drawable newDrawable(){return new Centered(new GlyphDrawable(glyph,tint),pixels);}
+                @Override public int getChangingConfigurations(){return 0;}
+            };
+        }
         @Override public void draw(Canvas c){int x=getBounds().centerX()-size/2,y=getBounds().centerY()-size/2;icon.setBounds(x,y,x+size,y+size);icon.draw(c);}
         @Override public void setAlpha(int a){icon.setAlpha(a);}
         @Override public void setColorFilter(ColorFilter f){icon.setColorFilter(f);}
