@@ -1,7 +1,7 @@
 ## Privacy policy
 
 Nth Desktop 3D • An Nth Experience
-Effective December 11, 2026
+Effective December 12, 2026
 Developer and privacy contact: An Nth Experience (Brad Redenbach), annthexperience@gmail.com. This policy covers Nth Desktop 3D, Android package com.nth.desktop3d, including its optional online features.
 
 ## Information stored on your device
@@ -19,6 +19,8 @@ Weather requests are sent to Open-Meteo's forecast and geocoding services. If yo
 ## Optional Nth Nota AI and online answers
 
 Cloud questions are off by default. Offline help and local launcher commands remain available without enabling cloud AI. When you allow cloud questions and use an online feature, the request may include your message, recent completed cloud conversation turns, time zone, relevant launcher setting values for launcher questions, and public links or search terms needed to respond. The service is hosted through Cloudflare and may use configured AI model providers such as Cloudflare Workers AI, Groq, Google Gemini, SambaNova, Anthropic and OpenAI. Search and page-reading services may receive relevant queries or public URLs; configured routes may include Tavily, Exa, Firecrawl, Context and Riveter. Provider availability and routing can change. Some current-information requests go directly to public sources, including Wikipedia, BBC, ESPN and Open-Meteo. Weather lookups are kept out of AI chat context. The app does not automatically attach your private notes, photos, cards or installed-app list to cloud requests. Do not enter passwords, private credentials or other unnecessary sensitive information. You can turn Cloud questions off in Nth Nota AI; this stops further cloud questions but does not undo previous transmissions.
+
+If you choose Report on a reply, you can review and edit the excerpt, choose a reason and add optional details. Tapping Send report sends those fields, a random report ID and your confirmation to An Nth Experience through Cloudflare for review. This action is available with cloud questions off. The report does not automatically include your question, other replies, account details or device identifiers. The service uses connection information to limit abuse and stores submitted reports in the developer’s database. When a new report is processed, reports older than 30 days are removed. Contact the privacy email below for a deletion request.
 
 ## Internet services and third-party content
 

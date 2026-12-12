@@ -26,10 +26,11 @@ that backup alongside the installable APK. This combined ZIP is PRIVATE and
 must never be published as a GitHub release or other public download.
 Only the APK, public certificate and public verification files may be shared.
 
-When a later chat needs the signing key, attach the R2 backup ZIP or the
-combined private download. Restore and reuse that key rather than generating
-another one. The APK and certificate fingerprint cannot recover a private key.
-Keep the whole backup: the JKS alone does not include its recovery passwords.
+Restore the R2 backup only on an owner-controlled signing machine. Store a second
+encrypted copy in the owner's vault and keep the recovery passwords private.
+Share the APK, its checksum or the public certificate for verification. The
+private archive, JKS and passwords must stay out of chat, tickets, CI artifacts
+and Git history.
 
 ## Build the next update
 
@@ -38,7 +39,7 @@ Keep the whole backup: the JKS alone does not include its recovery passwords.
    code 10079, use a higher version name and code of at least 10080. Local and
    CI builds read the same file, independently of workflow run numbers.
 3. Install Java 17/21 and Android SDK build tools 35.0.0, then set ANDROID_HOME.
-   A full local build also needs SDK platform 35 and Gradle dependencies.
+   A full local build also needs SDK platform 36 and Gradle dependencies.
 4. To build from source, run:
 
 ```sh
@@ -93,11 +94,16 @@ Its private key is unavailable and it is superseded by R2. Earlier development
 builds also used other certificates; the checked 0.2.76/code 10076 CI APK used:
 `fcc7e535b7e2505fab677eb85e33a8f17b8258bd8d1ac5887d7a9e061437c696`.
 
-Android cannot install R2 over those signatures. The owner authorized a
-one-time uninstall/reinstall for 0.3.2. Uninstalling removes the old launcher's
-settings, layout and widget bindings, so record any layout you want to recreate.
-A full .nthdesktop export/import is not implemented in this variant.
+The one-time reinstall in 0.3.2 applied to that historical transition. For the
+current launcher, keep the installed Home app and its backup on the Pixel.
+Compare the installed APK certificate with the distribution certificate in
+Play Console before proposing an update. Android checks the app signing
+certificate for updates. The upload certificate identifies submissions to Play.
 
-After installing R2, keep the same package and key, increase the version code,
-and install later APKs as ordinary updates. Do not uninstall or clear data for
-normal updates. Physical-device testing remains with the owner.
+Desktop export now creates `Nth-Desktop-3D-Desktop.nth3dbackup`. Verify the
+export and exercise restore on a separate device or disposable profile. Check
+desktop pages, folders, cards, saved scenes, notes and widget placements.
+Android may require new widget bindings and permission grants. A migration
+that removes the existing installation needs a separate owner decision.
+
+[Android app signing](https://developer.android.com/studio/publish/app-signing)

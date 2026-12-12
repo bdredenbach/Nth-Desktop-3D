@@ -39,8 +39,13 @@ public final class CardsShuffle092Smoke {
             main(()->{DesktopCardView view=cardView(store,"notes");check(hasText(view,"A real desktop note"),"Placed card did not render the saved note");check(button(view,"Open Nth Notes")!=null,"Placed note has no native action");button(view,"Open Nth Notes").performClick();});await(()->find(v->v instanceof EditText)!=null,"Notes editor did not open");main(()->{((EditText)find(v->v instanceof EditText)).setText("Updated from the desktop card");check((Boolean)field(field(cardView(store,"notes"),"content"),"paused"),"Covered card kept its observers active");desktop.rebuild();DesktopCardView rebuilt=cardView(store,"notes");check(rebuilt!=null&&(Boolean)field(field(rebuilt,"content"),"paused")&&!(Boolean)field(rebuilt,"active"),"A card rebuilt behind an open panel started active");invoke(activity,"closePanel");});await(()->hasText(cardView(store,"notes"),"Updated from the desktop card")&&!(Boolean)field(field(cardView(store,"notes"),"content"),"paused"),"Card did not resume and refresh after editing its note");
             main(()->check(cardView(store,"notes").performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,null),"Card menu has no accessibility long-press action"));systemClick("Refresh");
             await(()->{DesktopCardView view=cardView(store,"notes");return view!=null && view.hasWindowFocus() && view.isLaidOut() && !view.isLayoutRequested();},"Card did not regain input after Refresh");
-            int oldY=note.cellY;int cellHeight=(Integer)field(desktop,"ch");Rect bounds=new Rect();main(()->check(cardView(store,"notes").getGlobalVisibleRect(bounds),"Card has no touch bounds"));drag(bounds.centerX(),bounds.top+Ui.dp(activity,18),0,cellHeight,true);await(()->note.cellY==oldY+1,"Holding and dragging did not persist the card position");main(()->check(cardView(store,"notes").getElevation()==0,"Dragging a card re-enabled disabled shadows"));
-            main(()->{try{DesktopCardView view=cardView(store,"notes");check(view.getGlobalVisibleRect(bounds),"Moved card is off screen");}catch(Exception error){throw new AssertionError(error);}});drag(bounds.centerX(),bounds.top+Ui.dp(activity,18),0,0,true);systemClick("Resize");resizeRightEdge(desktop,note);
+            int oldY=note.cellY, cellHeight=(Integer)field(desktop,"ch");
+            holdNotesCard(store,desktop,cellHeight);
+            await(()->note.cellY==oldY+1,"Holding and dragging did not persist the card position");
+            main(()->check(cardView(store,"notes").getElevation()==0,"Dragging a card re-enabled disabled shadows"));
+            holdNotesCard(store,desktop,0);
+            systemClick("Resize");
+            resizeRightEdge(desktop,note);
             main(()->{invoke(desktop,"clearSelection");desktop.rebuild();});await(()->cardView(store,"notes")!=null,"Rebuilding lost the resized card");check(note.cardWidth==3,"Rebuilding reverted card size");capture("cards092-notes-resized");
             main(()->{invoke(activity,"showPlaceCards");button("Media controls").performClick();});await(()->cardView(store,"media")!=null,"Media card was not placed");main(()->check(button(cardView(store,"media"),"Enable media access")!=null||hasText(cardView(store,"media"),"Nothing is playing"),"Media card fabricated playback or lost its access state"));
             main(()->{desktop.changePage(1);});await(()->store.page==1&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")==null,"Leaving the desktop retained the old card view");main(()->desktop.changePage(-1));await(()->store.page==0&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")!=null,"Returning did not recreate the desktop cards");
@@ -48,6 +53,9 @@ public final class CardsShuffle092Smoke {
             main(()->{model.set("shuffle_enabled",1);SceneRandomizer controller=(SceneRandomizer)field(activity,"sceneRandomizer");controller.sync(System.currentTimeMillis());store.preferences.edit().putLong("shuffle_due",System.currentTimeMillis()-1).apply();int before=store.mode;invoke(activity,"randomizeIfDue");check(store.mode==before,"Automatic shuffle ran over an open menu");invoke(activity,"closePanel");set(activity,"shuffleHomeAfter",0L);set(desktop,"lastInteraction",0L);set(activity,"powerSave",true);invoke(activity,"randomizeIfDue");check(store.mode==before,"Battery saving did not pause automatic shuffle");});
             await(()->activity.getWindow().getDecorView().hasWindowFocus(),"Home did not regain focus");main(()->{set(activity,"powerSave",false);store.preferences.edit().putLong("shuffle_due",System.currentTimeMillis()-1).apply();int before=store.mode;invoke(activity,"randomizeIfDue");check(store.mode!=before,"Overdue automatic shuffle did not run on idle Home");int chosen=store.mode;invoke(activity,"randomizeIfDue");check(chosen==store.mode&&store.preferences.getLong("shuffle_due",0)>System.currentTimeMillis(),"Automatic shuffle replayed missed intervals");model.set("shuffle_enabled",0);});main(()->{check(activity.sceneLighting().frame().mode==store.mode,"Shuffled card lighting did not follow the scene");check((Integer)field(field(activity,"scene"),"sceneMode")==store.mode,"Shuffle did not configure the rendered scene");});SystemClock.sleep(5000);capture("cards092-shuffled-home");
             main(()->{try{DesktopBackup.Prepared saved=new DesktopBackup.Prepared(DesktopBackup.capture(activity,model),model);String id=note.id;int x=note.cellX,y=note.cellY,w=note.cardWidth;store.remove(note);desktop.rebuild();check(cardView(store,"notes")==null,"Removing a card retained its view");model.importDesktopBackup(activity,saved);LauncherStore.Item returned=card(store,"notes");check(returned.id.equals(id)&&returned.cellX==x&&returned.cellY==y&&returned.cardWidth==w,"Desktop backup lost card geometry");}catch(Exception error){throw new AssertionError(error);}});
+        }catch(AssertionError error){
+            capture("cards092-at-failure");
+            throw error;
         }finally{main(()->{try{invoke(activity,"closePanel");model.importDesktopBackup(activity,original.get());}catch(Exception error){throw new AssertionError(error);}});}
     }
     private void resizeRightEdge(DesktopView desktop,LauncherStore.Item card){
@@ -82,7 +90,40 @@ public final class CardsShuffle092Smoke {
     }
     private LauncherStore.Item card(LauncherStore store,String type){for(LauncherStore.Item item:store.pages.get(store.page))if(item.key.equals("card:"+type))return item;return null;}
     private DesktopCardView cardView(LauncherStore store,String type){LauncherStore.Item item=card(store,type);return item==null?null:(DesktopCardView)find(v->("card:"+item.id).equals(v.getTag()));}
-    private void drag(float x,float y,float dx,float dy,boolean hold){long start=SystemClock.uptimeMillis();pointer(start,MotionEvent.ACTION_DOWN,x,y);if(hold)SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+200);for(int n=1;n<=8;n++){pointer(start,MotionEvent.ACTION_MOVE,x+dx*n/8,y+dy*n/8);SystemClock.sleep(24);}pointer(start,MotionEvent.ACTION_UP,x+dx,y+dy);SystemClock.sleep(400);}
+    private void holdNotesCard(LauncherStore store,DesktopView desktop,int distance) throws Exception {
+        DrawerDragController drag=(DrawerDragController)field(activity,"drawerDrags");
+        int[] point=new int[2];
+        AtomicReference<DesktopCardView> target=new AtomicReference<>();
+        await(()->{
+            DesktopCardView view=cardView(store,"notes");
+            if(drag.active() || view==null || !view.hasWindowFocus() || !view.isLaidOut()
+                    || view.isLayoutRequested() || desktop.isLayoutRequested())return false;
+            Rect visible=new Rect();
+            if(!view.getLocalVisibleRect(visible) || visible.width()<Ui.dp(activity,48)
+                    || visible.height()<Ui.dp(activity,40))return false;
+            view.getLocationOnScreen(point);
+            point[0]+=visible.centerX();
+            point[1]+=visible.top+Ui.dp(activity,18);
+            target.set(view);
+            return true;
+        },"The placed card did not regain its full input area after the previous action");
+        java.lang.reflect.Field armed=HoldDragFrame.class.getDeclaredField("armed");
+        armed.setAccessible(true);
+        long down=SystemClock.uptimeMillis();
+        float x=point[0],y=point[1];
+        pointer(down,MotionEvent.ACTION_DOWN,x,y);
+        try{
+            await(()->{
+                try{return armed.getBoolean(target.get());}
+                catch(IllegalAccessException e){throw new AssertionError(e);}
+            },"The notes card did not recognize the stationary touchscreen hold");
+            for(int step=1;distance!=0 && step<=8;step++){
+                y=point[1]+distance*step/8f;
+                pointer(down,MotionEvent.ACTION_MOVE,x,y);
+                SystemClock.sleep(24);
+            }
+        }finally{pointer(down,MotionEvent.ACTION_UP,x,y);}
+    }
     private void pointer(long start,int action,float x,float y){MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,x,y,0);event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);try{check(test.getUiAutomation().injectInputEvent(event,true),"Touch injection failed");}finally{event.recycle();}}
     private Button button(String text){return button(activity.getWindow().getDecorView(),text);}private Button button(View root,String text){return (Button)find(root,v->v instanceof Button&&(text.contentEquals(((Button)v).getText())||text.contentEquals(Objects.toString(v.getContentDescription(),""))));}
     private boolean hasText(View root,String text){return root!=null&&find(root,v->v instanceof TextView&&((TextView)v).getText().toString().contains(text))!=null;}

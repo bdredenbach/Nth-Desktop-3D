@@ -16,6 +16,7 @@ final class LiveQuestions {
     }
     static final String GATEWAY = "https://nth-nota-free-ai.bdredenbach.workers.dev/v1/write";
     static final String CHAT = GATEWAY.replace("/write","/chat");
+    static final String REPORT = GATEWAY.replace("/write","/report");
     static final String CAPABILITIES = GATEWAY.replace("/write","/capabilities");
     static final String ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
     private static final String[][] LEAGUES = {{"football","nfl","NFL"},{"basketball","nba","NBA"},{"basketball","wnba","WNBA"},{"hockey","nhl","NHL"},{"baseball","mlb","MLB"}};

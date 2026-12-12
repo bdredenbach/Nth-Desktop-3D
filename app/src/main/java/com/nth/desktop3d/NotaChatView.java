@@ -205,7 +205,13 @@ final class NotaChatView extends LinearLayout {
         int inset=Ui.dp(c,12);
         block.setPadding(inset,inset,inset,inset);
         block.setBackground(NotaDesign.surface(c,0xC4181B24,20));
-        LinearLayout heading=Ui.row(c);heading.addView(new NotaDesign.Mark(c),new LayoutParams(Ui.dp(c,23),Ui.dp(c,23)));TextView name=label("Nth Nota AI",12,NotaDesign.ACCENT);name.setPadding(Ui.dp(c,8),0,0,0);name.setTypeface(null,Typeface.BOLD);heading.addView(name,new LayoutParams(0,-2,1));LayoutParams hp=new LayoutParams(-1,Ui.dp(c,32));hp.bottomMargin=Ui.dp(c,8);block.addView(heading,hp);
+        LinearLayout heading=Ui.row(c);heading.addView(new NotaDesign.Mark(c),new LayoutParams(Ui.dp(c,23),Ui.dp(c,23)));TextView name=label("Nth Nota AI",12,NotaDesign.ACCENT);name.setPadding(Ui.dp(c,8),0,0,0);name.setTypeface(null,Typeface.BOLD);heading.addView(name,new LayoutParams(0,-2,1));
+        if(!pendingReply){
+            Button report=NotaDesign.action(c,"Report",()->NotaReportDialog.show(c,reply.text,new LiveQuestionHttp(()->true)));
+            report.setContentDescription("Report this Nth Nota AI reply");
+            heading.addView(report,new LayoutParams(-2,Ui.dp(c,44)));
+        }
+        LayoutParams hp=new LayoutParams(-1,Ui.dp(c,pendingReply?32:44));hp.bottomMargin=Ui.dp(c,8);block.addView(heading,hp);
         if(pendingReply){answer=label(reply.text,16,NotaDesign.MUTED);answer.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);answer.setTag("nota-answer");block.addView(answer,new LayoutParams(-1,-2));}
         else{NotaReplyView prose=new NotaReplyView(c,reply.text);answer=prose.primary;answer.setTag("nota-answer");block.addView(prose,new LayoutParams(-1,-2));}
         suggestions=Ui.column(c);block.addView(suggestions);if(!reply.sources.isEmpty()){TextView sources=label("SOURCES  ·  "+reply.sources.size(),10,NotaDesign.MUTED);sources.setLetterSpacing(.12f);sources.setPadding(0,Ui.dp(c,10),0,Ui.dp(c,8));suggestions.addView(sources);int i=0;for(LiveAnswer.Source source:reply.sources){String domain=android.net.Uri.parse(source.url).getHost();Button link=NotaDesign.action(c,(++i)+"  "+source.title+"  ↗\n"+(domain==null?"Public source":domain.replaceFirst("^www\\.","")),()->open(source.url));link.setTextColor(NotaDesign.TEXT);link.setTextSize(12);link.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);link.setBackground(Ui.touch(c,NotaDesign.surface(c,0xFF20242E,12),12));link.setTag("nota-source:"+i);link.setContentDescription("Open source: "+source.title);LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=Ui.dp(c,6);suggestions.addView(link,lp);}}

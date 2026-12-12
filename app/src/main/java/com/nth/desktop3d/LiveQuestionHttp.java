@@ -30,7 +30,7 @@ final class LiveQuestionHttp implements LiveQuestions.Transport {
             current.setConnectTimeout(Math.min(8000,remaining));current.setReadTimeout(Math.min(post?55000:5000,remaining));
             current.setRequestProperty("User-Agent","NthDesktop3D (https://github.com/bdredenbach/Nth-Desktop-3D)");current.setRequestProperty("Accept",review?"text/html":"feeds.bbci.co.uk".equals(uri.getHost())?"application/rss+xml, application/xml":"application/json");
             if(post){
-                if(!url.equals(LiveQuestions.GATEWAY)&&!url.equals(LiveQuestions.CHAT))throw new IOException("Unsupported cloud endpoint");
+                if(!url.equals(LiveQuestions.GATEWAY)&&!url.equals(LiveQuestions.CHAT)&&!url.equals(LiveQuestions.REPORT))throw new IOException("Unsupported cloud endpoint");
                 byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);current.setRequestMethod("POST");current.setDoOutput(true);
                 current.setRequestProperty("Content-Type","application/json");current.setRequestProperty("Origin","https://appassets.androidplatform.net");current.setFixedLengthStreamingMode(bytes.length);
                 check();try(OutputStream out=current.getOutputStream()){check();out.write(bytes);}
