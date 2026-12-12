@@ -1,5 +1,10 @@
 ## 0.10.0 current weather in Nth Nota AI
 
+## 0.10.63 — About: legal & privacy
+
+Adds bundled offline privacy policy, An Nth Experience copyright/license, third-party notices and Apache 2.0 license in About. Includes a public HTML policy for hosting and a [Play release preparation checklist](docs/play-release-preparation.md). Signing and launcher behavior are unchanged.
+
+
 With Cloud questions enabled, ask for the weather where you are, or name a city. Nota and the weather card share Open-Meteo conditions and the card’s °F/°C preference. Reports show their local time and source. If a refresh fails, a recent report for the same place is marked as saved. Location-based lookups use approximate location, and weather replies stay out of model history.
 
 ## 0.9.9 Nth Nota AI scene background

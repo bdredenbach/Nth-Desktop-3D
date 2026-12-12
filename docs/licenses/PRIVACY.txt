@@ -1,0 +1,37 @@
+## Privacy policy
+
+Nth Desktop 3D • An Nth Experience
+Effective December 11, 2026
+Developer and privacy contact: An Nth Experience (Brad Redenbach), annthexperience@gmail.com. This policy covers Nth Desktop 3D, Android package com.nth.desktop3d, including its optional online features.
+
+## Information stored on your device
+
+The launcher stores desktop layouts, app and folder names and identifiers, shortcuts, widget placement, launcher preferences, local app-opening history used for suggestions, saved links, notes, selected photos and wallpapers, scene content, and Nth Nota AI conversation history. The launcher reads installed launchable apps to display and organize them. Motion sensor readings are used to animate scenes. These features are designed to operate locally; the launcher does not attach your app list, notes or cards to cloud AI requests. No separate Nth account is required.
+
+## Optional Android access
+
+Calendar access reads event titles and start times from calendars available to Android to display upcoming events. Notification listener access enables the media card to read active media-session information and control playback; Android's notification access is a sensitive system permission. The optional Nth gesture accessibility service performs system actions you assign, such as opening notifications, quick settings or recent apps and locking the screen. Its configuration disallows retrieval of window contents, and its event handler does not read screen content or typing. These functions are local and are not used for advertising or cloud AI context. The launcher uses Android's app/widget and uninstall interfaces to perform requested actions. Photos and other documents are chosen through Android's file selection interfaces. You can decline or revoke optional permissions in Android settings; the affected feature may stop working.
+
+## Weather and approximate location
+
+Weather requests are sent to Open-Meteo's forecast and geocoding services. If you choose a city, the city name is used to look up coordinates; if you choose device location and grant permission, approximate coordinates are used instead. Forecast requests include coordinates and service parameters. This information is used to retrieve weather and recent reports can be cached locally. The service receives ordinary connection information such as IP address. The app does not request background or precise location permission. You can choose a city instead of using device location and revoke location permission at any time. Open-Meteo's privacy information: https://open-meteo.com/en/terms.
+
+## Optional Nth Nota AI and online answers
+
+Cloud questions are off by default. Offline help and local launcher commands remain available without enabling cloud AI. When you allow cloud questions and use an online feature, the request may include your message, recent completed cloud conversation turns, time zone, relevant launcher setting values for launcher questions, and public links or search terms needed to respond. The service is hosted through Cloudflare and may use configured AI model providers such as Cloudflare Workers AI, Groq, Google Gemini, SambaNova, Anthropic and OpenAI. Search and page-reading services may receive relevant queries or public URLs; configured routes may include Tavily, Exa, Firecrawl, Context and Riveter. Provider availability and routing can change. Some current-information requests go directly to public sources, including Wikipedia, BBC, ESPN and Open-Meteo. Weather lookups are kept out of AI chat context. The app does not automatically attach your private notes, photos, cards or installed-app list to cloud requests. Do not enter passwords, private credentials or other unnecessary sensitive information. You can turn Cloud questions off in Nth Nota AI; this stops further cloud questions but does not undo previous transmissions.
+
+## Internet services and third-party content
+
+Google Discover integration communicates with the installed Google app or supported companion, where available. Google handles its own feed, account and personalization under its privacy policy (https://policies.google.com/privacy). Nth Feed retrieves public RSS or Atom feeds from selected publishers, including BBC and NASA by default. When opening an article, website, external app or widget, that service may receive connection information, use cookies or handle data according to its own policies. Third-party widgets and apps are not controlled by An Nth Experience. Internet services may receive IP addresses, request times, user-agent or other technical information necessary to operate, protect or troubleshoot their services. AI and search providers process submitted content under their applicable service terms and privacy practices. Processing may occur outside your country.
+
+## Advertising, sharing and security
+
+The current launcher has no integrated advertising SDK or advertising-ID permission. We do not use personal information to sell advertising profiles or sell user personal information. Information is sent to service providers to fulfill the online features described above and may be disclosed where required by law or to protect security and legal rights. Network requests to the supported services use HTTPS. Local app-private storage and Android permission controls help protect local information. Exported files are under your control; do not assume backups are encrypted. No method of storage or transmission is completely secure.
+
+## Backups, retention and deletion
+
+Desktop backups and scene packs are created or imported when you choose to do so. A full desktop export can include layouts, settings, notes, conversation history, selected images, saved scenes and other local configuration; it may contain app and widget identifiers. Keep backups private and delete unwanted copies yourself, including copies stored with other providers. Local information remains until removed through the applicable app feature, overwritten, or cleared through Android app storage settings or uninstall. You can delete individual Nth Nota AI conversations through Recent conversations, remove local content through its respective feature, and revoke optional access. Clearing app storage or uninstalling can remove your desktop setup; back up first if you want to keep it. Deleting a local chat or backup does not automatically delete information already transmitted to an online service. The AI gateway processes requests to provide answers and may maintain usage, quota, security and diagnostic records for service operation. External providers may retain request or diagnostic information according to their applicable policies and settings. For questions about retention or to request access, correction or deletion of information held by the developer, contact the privacy email below. Requests are handled subject to applicable law and necessary security or legal retention; we cannot erase independent third-party records directly.
+
+## Support, children and changes
+
+If you contact support, your email, message and any attachments you choose to send are used to respond and troubleshoot and are retained as needed for the request and legal obligations. Avoid sending private desktop screenshots, files or credentials unnecessarily. The launcher is a general-purpose utility, not directed specifically at children. We will update this policy when our practices change. For privacy questions, requests or concerns, email annthexperience@gmail.com.

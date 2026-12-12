@@ -1,0 +1,18 @@
+## Third-party notices
+
+The compatible ILauncherOverlay and ILauncherOverlayCallback AIDL interface definitions are from Rootless Launcher / Launcher3, revision 5605dd10845b2ed841cadaf3dddcb0205c057c60, under Apache License 2.0. Copyright (c) 2005–2008, The Android Open Source Project.
+Source: https://github.com/amirzaidi/Launcher3/tree/5605dd10845b2ed841cadaf3dddcb0205c057c60/src/com/google/android/libraries/launcherclient
+The Apache License 2.0 is available separately in this About section. The Nth launcher client and signature-scoped companion implementations are original project code interoperating with those interfaces. No Google application code or Google content is distributed in the APKs.
+
+Gravity Playground uses a log-encoded derivative of Studio Small 03 by Greg Zaal, published by Poly Haven under CC0 1.0.
+https://polyhaven.com/a/studio_small_03
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Weather data and city lookup are provided by Open-Meteo and its geocoding service. The weather card includes visible Open-Meteo attribution.
+https://open-meteo.com/en/docs
+https://open-meteo.com/en/docs/geocoding-api
+
+Overlay compatibility behavior was compared with Lawnchair's Apache-2.0 sources (16-dev LauncherClient.java, BaseClientService.java, FeedBridge.kt and OverlayCallbackImpl.kt). The Nth client remains original project code.
+https://github.com/LawnchairLauncher/lawnchair
+
+Additional online services and data handling are identified in the Privacy policy. Third-party names do not imply endorsement.

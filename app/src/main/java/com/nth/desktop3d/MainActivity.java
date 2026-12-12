@@ -1515,6 +1515,32 @@ public final class MainActivity extends Activity implements MotionController.Lis
         action(body,getString(R.string.refresh_launcher),this::refreshLauncher);
         paragraph(body,"Refresh reloads the current desktop and keeps your layout, widgets and saved scenes.");
         action(body,"Discover connection",this::showDiscoverDetails);
+        section(body,"Legal & privacy");
+        paragraph(body,"An Nth Experience · © 2026");
+        action(body,"Privacy policy",()->showLegalDocument("Privacy policy","PRIVACY.txt"));
+        action(body,"Copyright & license",()->showLegalDocument("Copyright & license","NTH-LICENSE.txt"));
+        action(body,"Third-party notices",()->showLegalDocument("Third-party notices","THIRD-PARTY.txt"));
+        action(body,"Apache License 2.0",()->showLegalDocument("Apache License 2.0","Launcher3-APACHE-2.0.txt"));
+    }
+    private void showLegalDocument(String title,String asset){
+        LinearLayout body=scrollBody(openSettingsPanel(title));
+        action(body,"Back to About",this::showAbout);
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open(asset),java.nio.charset.StandardCharsets.UTF_8))){
+            StringBuilder block=new StringBuilder();
+            String line;
+            while((line=reader.readLine())!=null){
+                if(line.startsWith("## ")||line.trim().isEmpty()){
+                    if(block.length()>0){paragraph(body,block.toString());block.setLength(0);}
+                    if(line.startsWith("## "))section(body,line.substring(3));
+                }else{
+                    if(block.length()>0)block.append('\n');
+                    block.append(line);
+                }
+            }
+            if(block.length()>0)paragraph(body,block.toString());
+        }catch(java.io.IOException error){
+            paragraph(body,"This bundled document could not be opened. Please contact annthexperience@gmail.com.");
+        }
     }
     private void refreshLauncher(){
         if(refreshingLauncher||fullRestoreRunning)return;
