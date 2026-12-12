@@ -5,6 +5,10 @@ nth_gradle() { ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx10
 nth_suite=${1:-full}
 case "$nth_suite" in workspace|polish|core|settings|widgets|crystal|interaction|anchors|realism|scene_saver|folders|presets|cards|placement|packs|drawer|adaptive|live|nota|nota_device|nota_offline|nota_novice|nota_intermediate|nota_threads_novice|nota_threads_intermediate|setup_consent|full) ;; *) exit 2 ;; esac
 nth_output="app/build/native-verification/$nth_suite"
+nth_capture_dir=
+case "$nth_suite" in
+    nota|crystal|cards|folders|adaptive) nth_capture_dir="files/$nth_suite-ui-captures" ;;
+esac
 mkdir -p "$nth_output"
 adb shell wm size 540x1200
 adb shell wm density 210
@@ -50,9 +54,9 @@ if [ "$nth_smoke_status" -eq 0 ]; then
     if [ "$nth_suite" = full ]; then nth_timeout=14m; fi
     # Run the same test component against the debug target. Keep Gradle and UTP out of the running AVD.
     set -- -e phase "$nth_phase"
-    if [ "$nth_suite" = nota ]; then
+    if [ -n "$nth_capture_dir" ]; then
         # Keep UI evidence accessible even on images with restricted shared storage.
-        set -- "$@" -e additionalTestOutputDir /data/user/0/com.nth.desktop3d/files/nota-ui-captures
+        set -- "$@" -e additionalTestOutputDir "/data/user/0/com.nth.desktop3d/$nth_capture_dir"
     fi
     if [ "$nth_suite" = scene_saver ]; then
         adb shell dumpsys battery unplug && adb shell cmd power set-mode 1 || exit 1
@@ -85,8 +89,8 @@ for nth_directory in app/build/reports/androidTests app/build/outputs/androidTes
     if [ -d "$nth_directory" ]; then cp -R "$nth_directory" "$nth_output/"; fi
 done
 mkdir -p "$nth_output/screenshots"
-if [ "$nth_suite" = nota ]; then
-    adb exec-out run-as com.nth.desktop3d tar -C files/nota-ui-captures -cf - . |
+if [ -n "$nth_capture_dir" ]; then
+    adb exec-out run-as com.nth.desktop3d tar -C "$nth_capture_dir" -cf - . |
         tar -C "$nth_output/screenshots" -xf - || true
 fi
 timeout 15s adb pull /sdcard/Android/data/com.nth.desktop3d/files/verification "$nth_output/screenshots" 2>/dev/null || true

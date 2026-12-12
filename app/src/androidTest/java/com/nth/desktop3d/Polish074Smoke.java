@@ -85,8 +85,28 @@ public final class Polish074Smoke {
         capture("swipe-down-opens-saved-folder");invoke("closePanel",new Class[]{});
         // A dense desktop still dispatches its assigned vertical gesture.
         main(()->{store().preferences.edit().putInt("grid_row_dp",144).putInt("gesture_down",1).remove("gesture_down_target").apply();store().pages.get(store().page).clear();for(int i=0;i<60;i++)store().pages.get(store().page).add(new LauncherStore.Item("builtin:notes","Shortcut "+i));store().save();desktop().rebuild();});idle(400);
-        int[] p=position(desktop());check(!desktop().canScrollVertically(1)&&!desktop().canScrollVertically(-1),"Dense desktop is scrollable");
-        long start=SystemClock.uptimeMillis();float x=p[0]+Ui.dp(activity,8),y=p[1]+Ui.dp(activity,140);pointer(start,0,x,y);for(int i=1;i<=24;i++){pointer(start,2,x,y+Ui.dp(activity,120)*i/24f);idle(16);}pointer(start,1,x,y+Ui.dp(activity,120));await(()->downwardOpened(1),"A gradual downward swipe at the top of a populated desktop was lost to scrolling");invoke("closePanel",new Class[]{});
+        await(()->desktop().hasWindowFocus() && !desktop().isLayoutRequested()
+                && desktop().isShown() && field(activity,"overlay")==null
+                && store().pages.get(store().page).size()==60
+                && store().pages.get(store().page).stream().allMatch(item->{
+                    View tile=cell(item.id);
+                    return tile!=null && tile.isLaidOut() && tile.getWidth()>0 && tile.getHeight()>0;
+                }),"The populated desktop did not finish layout");
+        int[] p=position(desktop());
+        check(!desktop().canScrollVertically(1)&&!desktop().canScrollVertically(-1),"Dense desktop is scrollable");
+        float x=p[0]+Ui.dp(activity,8),y=p[1]+Ui.dp(activity,140);
+        // Waiting for the main queue after every 5 dp move can turn a swipe into
+        // a stationary long press on a software GPU. Pace input independently of frames.
+        long start=SystemClock.uptimeMillis();
+        pointer(start,MotionEvent.ACTION_DOWN,x,y,false);
+        for(int i=1;i<=24;i++){
+            long remaining=start+16L*i-SystemClock.uptimeMillis();
+            if(remaining>0)SystemClock.sleep(remaining);
+            pointer(start,MotionEvent.ACTION_MOVE,x,y+Ui.dp(activity,120)*i/24f,false);
+        }
+        pointer(start,MotionEvent.ACTION_UP,x,y+Ui.dp(activity,120));
+        await(()->downwardOpened(1),"A gradual downward swipe on the populated desktop did not open Settings");
+        invoke("closePanel",new Class[]{});
     }
     private boolean downwardOpened(int action){switch(action){case 0:return field(activity,"appsAdapter")!=null;case 1:return field(activity,"settingsStudio")!=null&&"root".equals(((SettingsStudio)field(activity,"settingsStudio")).page());case 2:return field(activity,"settingsStudio")!=null&&"nota".equals(((SettingsStudio)field(activity,"settingsStudio")).page());case 3:return find(v->v instanceof Button&&"Internet".contentEquals(((Button)v).getText()))!=null;case 5:return GestureAccess.available()||field(activity,"setupGuide")!=null&&((SetupGuide)field(activity,"setupGuide")).step()==2;case 14:return field(activity,"desktopManager")!=null;case 15:return find(v->v instanceof SceneCard)!=null;case 16:return find(v->v instanceof Button&&"=".contentEquals(((Button)v).getText()))!=null;case 17:return find(v->"folder".equals(v.getTag()))!=null;default:return false;}}
     private LauncherStore store(){return (LauncherStore)field(activity,"store");}private DesktopView desktop(){return (DesktopView)field(activity,"desktop");}
@@ -96,7 +116,16 @@ public final class Polish074Smoke {
     private void systemClick(String text){long until=SystemClock.uptimeMillis()+5000;while(SystemClock.uptimeMillis()<until){android.view.accessibility.AccessibilityNodeInfo root=test.getUiAutomation().getRootInActiveWindow();if(root!=null)for(android.view.accessibility.AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByText(text))if(android.text.TextUtils.equals(text,n.getText())){android.graphics.Rect r=new android.graphics.Rect();n.getBoundsInScreen(r);pointer(SystemClock.uptimeMillis(),0,r.centerX(),r.centerY());pointer(SystemClock.uptimeMillis(),1,r.centerX(),r.centerY());idle(200);return;}idle(100);}throw new AssertionError("Example row missing");}
     private int[] position(View view){check(view!=null,"Gesture target missing");AtomicReference<int[]> p=new AtomicReference<>();main(()->{int[] v=new int[2];view.getLocationOnScreen(v);p.set(v);});return p.get();}
     private void swipe(float x,float y,float dx,float dy,boolean hold,long edgeWait){long start=SystemClock.uptimeMillis();pointer(start,0,x,y);if(hold)idle(android.view.ViewConfiguration.getLongPressTimeout()+150);for(int i=1;i<=10;i++){pointer(start,2,x+dx*i/10,y+dy*i/10);idle(40);}if(edgeWait>0){idle(edgeWait);pointer(start,2,x+dx-70,y+dy);idle(80);}pointer(start,1,x+dx-(edgeWait>0?70:0),y+dy);idle(350);}
-    private void pointer(long start,int action,float x,float y){MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,x,y,0);event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);test.getUiAutomation().injectInputEvent(event,true);event.recycle();}
+    private void pointer(long start,int action,float x,float y){
+        pointer(start,action,x,y,true);
+    }
+    private void pointer(long start,int action,float x,float y,boolean synchronous){
+        MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,x,y,0);
+        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        try{
+            check(test.getUiAutomation().injectInputEvent(event,synchronous),"Android rejected touch action "+action);
+        }finally{event.recycle();}
+    }
     private void twoFinger(float x,float y,float x2,float y2,float dy){long start=SystemClock.uptimeMillis();pointer(start,0,x,y);multi(start,MotionEvent.ACTION_POINTER_DOWN|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),x,y,x2,y2);for(int i=1;i<=8;i++){multi(start,2,x,y+dy*i/8,x2,y2+dy*i/8);idle(40);}multi(start,MotionEvent.ACTION_POINTER_UP|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),x,y+dy,x2,y2+dy);pointer(start,1,x,y+dy);idle(400);}
     private void multi(long start,int action,float x,float y,float x2,float y2){MotionEvent.PointerProperties[] pp={new MotionEvent.PointerProperties(),new MotionEvent.PointerProperties()};MotionEvent.PointerCoords[] cc={new MotionEvent.PointerCoords(),new MotionEvent.PointerCoords()};for(int i=0;i<2;i++){pp[i].id=i;pp[i].toolType=MotionEvent.TOOL_TYPE_FINGER;cc[i].x=i==0?x:x2;cc[i].y=i==0?y:y2;cc[i].pressure=cc[i].size=1;}MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,2,pp,cc,0,0,1,1,0,0,android.view.InputDevice.SOURCE_TOUCHSCREEN,0);test.getUiAutomation().injectInputEvent(event,true);event.recycle();}
     private interface Match{boolean matches(View v);}private View find(Match m){return find(activity.getWindow().getDecorView(),m);}private View find(View v,Match m){if(v.getVisibility()!=View.VISIBLE)return null;if(m.matches(v))return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View found=find(((ViewGroup)v).getChildAt(i),m);if(found!=null)return found;}return null;}
