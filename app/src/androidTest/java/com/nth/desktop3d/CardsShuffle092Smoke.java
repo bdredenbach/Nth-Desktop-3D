@@ -40,7 +40,7 @@ public final class CardsShuffle092Smoke {
             main(()->check(cardView(store,"notes").performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,null),"Card menu has no accessibility long-press action"));systemClick("Refresh");
             await(()->{DesktopCardView view=cardView(store,"notes");return view!=null && view.hasWindowFocus() && view.isLaidOut() && !view.isLayoutRequested();},"Card did not regain input after Refresh");
             int oldY=note.cellY;int cellHeight=(Integer)field(desktop,"ch");Rect bounds=new Rect();main(()->check(cardView(store,"notes").getGlobalVisibleRect(bounds),"Card has no touch bounds"));drag(bounds.centerX(),bounds.top+Ui.dp(activity,18),0,cellHeight,true);await(()->note.cellY==oldY+1,"Holding and dragging did not persist the card position");main(()->check(cardView(store,"notes").getElevation()==0,"Dragging a card re-enabled disabled shadows"));
-            main(()->{try{DesktopCardView view=cardView(store,"notes");check(view.getGlobalVisibleRect(bounds),"Moved card is off screen");}catch(Exception error){throw new AssertionError(error);}});drag(bounds.centerX(),bounds.top+Ui.dp(activity,18),0,0,true);systemClick("Resize");WorkspaceFrame workspace=(WorkspaceFrame)field(desktop,"workspace");await(()->workspace.resizing() && workspace.hasWindowFocus() && !workspace.isLayoutRequested(),"Card resize frame did not regain input after the menu closed");RectF selection=(RectF)field(workspace,"selection");int[] origin=new int[2];main(()->workspace.getLocationOnScreen(origin));int oldWidth=note.cardWidth;drag(origin[0]+selection.right-3,origin[1]+selection.centerY(),(Integer)field(desktop,"cw"),0,false);await(()->note.cardWidth==oldWidth+1,"Native edge resize did not save the card span");
+            main(()->{try{DesktopCardView view=cardView(store,"notes");check(view.getGlobalVisibleRect(bounds),"Moved card is off screen");}catch(Exception error){throw new AssertionError(error);}});drag(bounds.centerX(),bounds.top+Ui.dp(activity,18),0,0,true);systemClick("Resize");resizeRightEdge(desktop,note);
             main(()->{invoke(desktop,"clearSelection");desktop.rebuild();});await(()->cardView(store,"notes")!=null,"Rebuilding lost the resized card");check(note.cardWidth==3,"Rebuilding reverted card size");capture("cards092-notes-resized");
             main(()->{invoke(activity,"showPlaceCards");button("Media controls").performClick();});await(()->cardView(store,"media")!=null,"Media card was not placed");main(()->check(button(cardView(store,"media"),"Enable media access")!=null||hasText(cardView(store,"media"),"Nothing is playing"),"Media card fabricated playback or lost its access state"));
             main(()->{desktop.changePage(1);});await(()->store.page==1&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")==null,"Leaving the desktop retained the old card view");main(()->desktop.changePage(-1));await(()->store.page==0&&!(Boolean)field(desktop,"animating")&&cardView(store,"notes")!=null,"Returning did not recreate the desktop cards");
@@ -49,6 +49,36 @@ public final class CardsShuffle092Smoke {
             await(()->activity.getWindow().getDecorView().hasWindowFocus(),"Home did not regain focus");main(()->{set(activity,"powerSave",false);store.preferences.edit().putLong("shuffle_due",System.currentTimeMillis()-1).apply();int before=store.mode;invoke(activity,"randomizeIfDue");check(store.mode!=before,"Overdue automatic shuffle did not run on idle Home");int chosen=store.mode;invoke(activity,"randomizeIfDue");check(chosen==store.mode&&store.preferences.getLong("shuffle_due",0)>System.currentTimeMillis(),"Automatic shuffle replayed missed intervals");model.set("shuffle_enabled",0);});main(()->{check(activity.sceneLighting().frame().mode==store.mode,"Shuffled card lighting did not follow the scene");check((Integer)field(field(activity,"scene"),"sceneMode")==store.mode,"Shuffle did not configure the rendered scene");});SystemClock.sleep(5000);capture("cards092-shuffled-home");
             main(()->{try{DesktopBackup.Prepared saved=new DesktopBackup.Prepared(DesktopBackup.capture(activity,model),model);String id=note.id;int x=note.cellX,y=note.cellY,w=note.cardWidth;store.remove(note);desktop.rebuild();check(cardView(store,"notes")==null,"Removing a card retained its view");model.importDesktopBackup(activity,saved);LauncherStore.Item returned=card(store,"notes");check(returned.id.equals(id)&&returned.cellX==x&&returned.cellY==y&&returned.cardWidth==w,"Desktop backup lost card geometry");}catch(Exception error){throw new AssertionError(error);}});
         }finally{main(()->{try{invoke(activity,"closePanel");model.importDesktopBackup(activity,original.get());}catch(Exception error){throw new AssertionError(error);}});}
+    }
+    private void resizeRightEdge(DesktopView desktop,LauncherStore.Item card){
+        WorkspaceFrame workspace=(WorkspaceFrame)field(desktop,"workspace");
+        await(()->workspace.resizing() && workspace.hasWindowFocus() && !workspace.isLayoutRequested()
+                && !desktop.isLayoutRequested(),"Card resize frame did not regain input");
+        test.waitForIdleSync();
+        float[] handle=new float[3];
+        main(()->{
+            RectF selection=(RectF)field(workspace,"selection");
+            int[] origin=new int[2];
+            workspace.getLocationOnScreen(origin);
+            handle[0]=origin[0]+selection.right-3;
+            handle[1]=origin[1]+selection.centerY();
+            handle[2]=(Integer)field(desktop,"cw");
+            check(selection.right+handle[2]<=workspace.getWidth()+1,"No space to expand the card to the right");
+        });
+        int oldWidth=card.cardWidth;
+        float x=handle[0],y=handle[1],dx=handle[2];
+        long down=SystemClock.uptimeMillis();
+        pointer(down,MotionEvent.ACTION_DOWN,x,y);
+        try{
+            await(()->(Integer)field(workspace,"edge")==2,"Pointer down did not select the card's right resize edge");
+            for(int i=1;i<=8;i++){
+                pointer(down,MotionEvent.ACTION_MOVE,x+dx*i/8,y);
+                SystemClock.sleep(24);
+            }
+        }finally{
+            pointer(down,MotionEvent.ACTION_UP,x+dx,y);
+        }
+        await(()->card.cardWidth==oldWidth+1,"Native edge resize did not save the card span");
     }
     private LauncherStore.Item card(LauncherStore store,String type){for(LauncherStore.Item item:store.pages.get(store.page))if(item.key.equals("card:"+type))return item;return null;}
     private DesktopCardView cardView(LauncherStore store,String type){LauncherStore.Item item=card(store,type);return item==null?null:(DesktopCardView)find(v->("card:"+item.id).equals(v.getTag()));}

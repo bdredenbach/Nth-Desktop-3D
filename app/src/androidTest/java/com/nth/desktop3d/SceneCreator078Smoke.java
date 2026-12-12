@@ -25,7 +25,7 @@ public final class SceneCreator078Smoke {
             main(()->{LayeredScene.Document d=editor().document;LayeredScene.ObjectLayer o=d.objects.get(2);check(o.image!=null,"Cutout bytes missing");Bitmap b=BitmapFactory.decodeByteArray(o.image,0,o.image.length);try{check(Color.alpha(b.getPixel(0,0))==0&&Color.alpha(b.getPixel(b.getWidth()/2,b.getHeight()/2))>240,"Foreground transparency was flattened");}finally{b.recycle();}editor().preview.layout(0,0,150,290);long now=SystemClock.uptimeMillis();float x=o.x*150,y=o.y*290;for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP}){MotionEvent e=MotionEvent.obtain(now,SystemClock.uptimeMillis(),action,action==MotionEvent.ACTION_DOWN?x:110,action==MotionEvent.ACTION_DOWN?y:110,0);editor().preview.onTouchEvent(e);e.recycle();}check(o.x>.65f&&o.y<.45f,"Object drag did not update placement");editor().persistNow();});capture("creator-2-layered-objects");
             invoke("closePanel",new Class[]{});invoke("showSceneCreator",new Class[]{});await(()->field("sceneComposer")!=null&&editor().document.objects.size()==3,"Closing creator lost its draft");check(model.value("wallpaper_source")!=3,"Closing a draft applied the wallpaper");main(()->editor().step(2));
             main(()->{LayerSceneView view=editor().preview;view.moving(true);check(view.offset(1,.9f,100)>view.offset(1,.1f,100)*5,"Layers did not have independent depth");view.moving(false);check(view.offset(1,.9f,100)==0,"Reduced motion retained scene movement");view.moving(true);view.tilt(.8f,-.4f);});capture("creator-3-depth-preview");click("Next");
-            main(()->{((EditText)find("Scene name")).setText("Test gallery scene");((EditText)find("Description (optional)")).setText("");});
+            main(()->{editorField("Scene name").setText("Test gallery scene");editorField("Description (optional)").setText("");});
             click("Take scene photo");SceneCover camera=(SceneCover)getEditorField("camera");
             await(()->camera.isShowing()&&find(camera.getWindow().getDecorView(),"Capture scene photo")!=null,"Camera did not open");
             main(()->find(camera.getWindow().getDecorView(),"Capture scene photo").performClick());
@@ -41,6 +41,14 @@ public final class SceneCreator078Smoke {
         }finally{
             main(()->{try{invokeDirect("closePanel",new Class[]{});model.importDesktopBackup(activity,new DesktopBackup.Prepared(before,model));}catch(Exception e){throw new AssertionError(e);}});LayeredScene.write(activity,previousDraft,true);picture.delete();cutout.delete();
         }
+    }
+    private EditText editorField(String label){
+        java.util.ArrayList<View> matches=new java.util.ArrayList<>();
+        editor().findViewsWithText(matches,label,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        for(View v:matches){
+            if(v instanceof EditText && v.isShown() && v.isEnabled() && label.contentEquals(v.getContentDescription()))return (EditText)v;
+        }
+        throw new AssertionError("Missing editable scene field: "+label);
     }
     private SceneComposer editor(){return (SceneComposer)field("sceneComposer");}
     private void writePicture(File file,boolean alpha)throws Exception {Bitmap b=Bitmap.createBitmap(96,160,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(alpha?Color.TRANSPARENT:0xFF123B58);Paint p=new Paint(3);p.setColor(alpha?0xFF8AF4DE:0xFF3A7493);c.drawCircle(48,80,30,p);try(FileOutputStream out=new FileOutputStream(file)){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}

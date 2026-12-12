@@ -79,12 +79,17 @@ public final class DockFolderMoveSmoke extends Trial093Support {
         DrawerDragController drag = (DrawerDragController) field(activity, "drawerDrags");
         await(() -> desktop.findViewWithTag("shortcut:" + folder.id) != null &&
                 desktop.findViewWithTag("shortcut:" + folder.id).isLaidOut(), "Desktop folder failed to lay out");
-        Rect source = rect(desktop.findViewWithTag("shortcut:" + folder.id));
+        View tile = desktop.findViewWithTag("shortcut:" + folder.id);
+        await(() -> tile.isShown() && tile.hasWindowFocus() && !tile.isLayoutRequested()
+                && !desktop.isLayoutRequested(), "Folder did not regain input after dock update");
+        Rect source = rect(tile);
         Rect destination = rect(activity.folderDock().getChildAt(slot));
         int x = source.centerX(), y = source.centerY();
         long down = SystemClock.uptimeMillis();
         pointer(down, MotionEvent.ACTION_DOWN, x, y);
-        SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 180);
+        await(tile::isPressed, "Pointer down did not reach the folder before drag to space " + slot);
+        SystemClock.sleep(ViewConfiguration.getLongPressTimeout());
+        main(() -> {}); // Deliver the tile's scheduled hold before moving the finger.
         pointer(down, MotionEvent.ACTION_MOVE, x + Ui.dp(activity, 18), y);
         await(drag::tracking, "Long-press and move did not start the folder drag");
         move(down, x + Ui.dp(activity, 18), y, destination.centerX(), destination.centerY());

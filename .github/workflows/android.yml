@@ -97,7 +97,7 @@ jobs:
           name: native-smoke-apks
           path: .
       - name: Prepare Mesa software graphics
-        if: contains(fromJSON('["setup_consent","workspace","polish","core","widgets","settings","anchors","cards","realism","interaction","crystal","nota","nota_threads_intermediate","nota_novice","nota_intermediate"]'), matrix.suite)
+        if: contains(fromJSON('["setup_consent","workspace","polish","core","widgets","settings","anchors","cards","realism","interaction","crystal","folders","nota","nota_threads_novice","nota_threads_intermediate","nota_novice","nota_intermediate"]'), matrix.suite)
         run: bash tools/ci-mesa.sh
       - name: Enable KVM for Android emulator
         run: |
