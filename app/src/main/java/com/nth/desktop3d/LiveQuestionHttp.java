@@ -28,6 +28,8 @@ final class LiveQuestionHttp implements LiveQuestions.Transport {
             check();current.setInstanceFollowRedirects(false);current.setUseCaches(false);
             current.setConnectTimeout(Math.min(8000,remaining));current.setReadTimeout(Math.min(post?55000:5000,remaining));
             current.setRequestProperty("User-Agent","NthDesktop3D (https://github.com/bdredenbach/Nth-Desktop-3D)");current.setRequestProperty("Accept",("globalvoices.org".equals(uri.getHost())||"www.eff.org".equals(uri.getHost()))?"application/rss+xml, application/xml":"application/json");
+            if("nth-nota-free-ai.bdredenbach.workers.dev".equals(uri.getHost()))
+                current.setRequestProperty("X-Nth-Client","com.nth.desktop3d");
             if(post){
                 if(!url.equals(LiveQuestions.GATEWAY)&&!url.equals(LiveQuestions.CHAT)&&!url.equals(LiveQuestions.REPORT)&&!url.equals(CurrentWeather.ENDPOINT))throw new IOException("Unsupported cloud endpoint");
                 byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);current.setRequestMethod("POST");current.setDoOutput(true);

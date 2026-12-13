@@ -124,7 +124,11 @@ final class SettingsStudio extends LinearLayout {
     private void control(SettingsModel.Spec s){control(s,body);}
     private void control(SettingsModel.Spec s,LinearLayout parent){
         LinearLayout card=Ui.column(getContext());card.setTag("setting:"+s.id);card.setPadding(0,Ui.dp(getContext(),8),0,Ui.dp(getContext(),12));parent.addView(card,new LayoutParams(-1,-2));
-        if(s.toggle){Switch toggle=new Switch(getContext());OptionStyle.toggle(toggle);toggle.setText(s.title);toggle.setTextSize(15);toggle.setTextColor(Ui.TEXT);toggle.setMinHeight(Ui.dp(getContext(),48));toggle.setChecked(s.get.getAsInt()==1);toggle.setOnCheckedChangeListener((button,value)->{model.set(s.id,value?1:0);preview.refresh();if(s.id.equals("cloud_ai")&&!value)pause();});card.addView(toggle,new LayoutParams(-1,-2));}
+        if(s.toggle){Switch toggle=new Switch(getContext());OptionStyle.toggle(toggle);toggle.setText(s.title);toggle.setTextSize(15);toggle.setTextColor(Ui.TEXT);toggle.setMinHeight(Ui.dp(getContext(),48));toggle.setChecked(s.get.getAsInt()==1);toggle.setOnCheckedChangeListener((button,value)->{if(s.id.equals("cloud_ai")){
+            NotaCloudAccess.changed(button,value,model.store.preferences,allowed->{
+                model.set(s.id,allowed?1:0);preview.refresh();if(!allowed)pause();
+            });
+        }else {model.set(s.id,value?1:0);preview.refresh();}});card.addView(toggle,new LayoutParams(-1,-2));}
         else if(s.options!=null){Button option=OptionStyle.row(getContext(),s.title+"  ·  "+s.value(),()->choice(s));option.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);card.addView(option,new LayoutParams(-1,-2));}
         else{
             TextView label=Ui.text(getContext(),s.title+"  ·  "+s.value(),15,Ui.TEXT);label.setTypeface(null,Typeface.BOLD);card.addView(label);
@@ -616,6 +620,11 @@ final class SettingsStudio extends LinearLayout {
         chat.progress("Thinking about your question");
         cloud.ask(text,context,history,searchAlways,stage->{if(chat!=null)chat.progress(stage);},result->{
             if(chat==null)return;
+            if(NotaCloudAccess.teen(model.store.preferences)){
+                chat.finish(result,false);
+                syncChat();
+                return;
+            }
             LiveAnswer answer=starter==null?result:starter.complete(result,model);
             if(answer.searchFallback){
                 String remembered=chat.recalledName(text);

@@ -19,19 +19,23 @@ final class NotaSettingsClient {
     NotaSettingsClient(SharedPreferences preferences,Runnable revoked){this(preferences,revoked,LiveQuestionHttp::new,Clock.systemDefaultZone());}
     NotaSettingsClient(SharedPreferences preferences,Runnable revoked,Factory factory,Clock clock){
         this.preferences=preferences;this.factory=factory;this.clock=clock;
-        consent=(values,key)->{if("cloud_ai".equals(key)&&!enabled()){cancel();handler.post(()->{if(!closed&&!enabled())revoked.run();});}};
+        consent=(values,key)->{if(("cloud_ai".equals(key)||NotaCloudAccess.CONSENT.equals(key)||NotaCloudAccess.GROUP.equals(key))&&!enabled()){cancel();handler.post(()->{if(!closed&&!enabled())revoked.run();});}};
         preferences.registerOnSharedPreferenceChangeListener(consent);
     }
-    private boolean enabled(){return preferences.getBoolean("cloud_ai",false);}
+    private boolean enabled(){return NotaCloudAccess.enabled(preferences);}
     void cancel(){generation++;LiveQuestions.Transport current=transport;if(current!=null)current.cancel();}
     private interface Lookup {
         LiveAnswer run(LiveQuestions.Transport transport, BooleanSupplier allowed) throws Exception;
     }
     void ask(String question,String settings,Consumer<LiveAnswer> result) {
-        submit((transport,allowed)->new LiveQuestions(clock).answer(question,settings,transport,allowed),result);
+        submit((transport,allowed)->NotaCloudAccess.teen(preferences)
+                ? NotaTeenHelp.answer(question,transport,allowed)
+                : new LiveQuestions(clock).answer(question,settings,transport,allowed),result);
     }
     void ask(String question,String settings,org.json.JSONArray history,boolean alwaysSearch,Consumer<String> progress,Consumer<LiveAnswer> result) {
-        submit((transport,allowed)->new LiveQuestions(clock).converse(question,settings,history,alwaysSearch,transport,allowed,
+        submit((transport,allowed)->NotaCloudAccess.teen(preferences)
+                ? NotaTeenHelp.answer(question,transport,allowed)
+                : new LiveQuestions(clock).converse(question,settings,history,alwaysSearch,transport,allowed,
                 stage->handler.post(()->{if(allowed.getAsBoolean()) progress.accept(stage);})),result);
     }
     void weather(CurrentWeather.Place place, BooleanSupplier locationAllowed, Consumer<LiveAnswer> result) {
@@ -49,7 +53,9 @@ final class NotaSettingsClient {
     private void submit(Lookup lookup, Consumer<LiveAnswer> result) {
         cancel();if(closed)return;final int request=generation;
         if(!enabled()){handler.post(()->{if(!closed&&request==generation)result.accept(LiveAnswer.plain("Turn on Cloud questions for Nth Nota AI to ask online questions. Local launcher commands still work.","Cloud questions off"));});return;}
-        BooleanSupplier allowed=()->!closed&&request==generation&&enabled();
+        int audience=preferences.getInt(NotaCloudAccess.GROUP,0);
+        BooleanSupplier allowed=()->!closed&&request==generation&&enabled()
+                && preferences.getInt(NotaCloudAccess.GROUP,0)==audience;
         executor.execute(()->{
             LiveQuestions.Transport current=null;LiveAnswer reply;
             try{

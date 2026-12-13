@@ -15,7 +15,7 @@ public final class LiveQuestions095Smoke extends Trial093Support {
     private static final Clock CLOCK=Clock.fixed(Instant.parse("2026-11-17T02:00:00Z"),ZoneId.of("America/New_York"));
     private static final String FACT="A rainbow is caused by reflection and refraction of sunlight in water droplets.";
     public LiveQuestions095Smoke(Instrumentation test,MainActivity activity,String output){super(test,activity,output);}
-    public void run()throws Exception{snapshot();boolean consent=store.preferences.getBoolean("cloud_ai",false);try{engine();consent();ui();}finally{main(()->store.preferences.edit().putBoolean("cloud_ai",consent).apply());restore();}}
+    public void run()throws Exception{snapshot();boolean consent=store.preferences.getBoolean("cloud_ai",false);try{engine();consent();ui();ageChoice();}finally{main(()->store.preferences.edit().putBoolean("cloud_ai",consent).apply());restore();}}
     private static final String SCHEDULE="https://example.org/bills/schedule";
     private static final String MATCH="Buffalo Bills play Verified Opponent on November 22, 2026 at 1:00 PM EST.";
     private static String result(String text, String title, String url, boolean searched)throws Exception{
@@ -126,7 +126,36 @@ public final class LiveQuestions095Smoke extends Trial093Support {
         SharedPreferences prefs=activity.getSharedPreferences("live095-fixture",0);main(()->prefs.edit().clear().apply());AtomicInteger factories=new AtomicInteger();AtomicReference<LiveAnswer> result=new AtomicReference<>();
         NotaSettingsClient off=new NotaSettingsClient(prefs,()->{},allowed->{factories.incrementAndGet();try{return new Fake();}catch(Exception e){throw new AssertionError(e);}},CLOCK);
         try{main(()->off.ask("Who do the Bills play next?","",result::set));await(()->result.get()!=null,"Disabled-cloud explanation missing");check(factories.get()==0,"Cloud-off created a network transport");}finally{main(off::close);}
-        main(()->prefs.edit().putBoolean("cloud_ai",true).apply());Fake blocked=new Fake();blocked.block=true;AtomicBoolean revoked=new AtomicBoolean(),delivered=new AtomicBoolean();
+        for(int group:new int[]{0,NotaCloudAccess.CHILD}){
+            main(()->prefs.edit().putInt(NotaCloudAccess.GROUP,group).putBoolean(NotaCloudAccess.CONSENT,true).putBoolean("cloud_ai",true).apply());
+            result.set(null);
+            NotaSettingsClient denied=new NotaSettingsClient(prefs,()->{},allowed->{factories.incrementAndGet();return null;},CLOCK);
+            try{main(()->denied.ask("Explain rainbows","",result::set));await(()->result.get()!=null,"Missing restricted response");
+                check(factories.get()==0,"Unknown age or child reached a transport");}finally{main(denied::close);}
+        }
+        main(()->prefs.edit().putInt(NotaCloudAccess.GROUP,NotaCloudAccess.TEEN).apply());
+        Fake teen=new Fake();
+        teen.generated=new JSONObject().put("text","Sunlight splits into colors in water droplets.").toString();
+        NotaSettingsClient guarded=new NotaSettingsClient(prefs,()->{},allowed->teen,CLOCK);
+        try{
+            result.set(null);
+            JSONArray privateHistory=new JSONArray().put("PRIVATE_SENTINEL");
+            main(()->guarded.ask("Explain rainbows PRIVATE_SENTINEL","PRIVATE_SETTINGS",privateHistory,true,stage->{},result::set));
+            await(()->result.get()!=null,"No teen answer");
+            check(result.get().text.contains("Sunlight") && teen.gets.get()==0 && teen.posts.get()==1
+                && !teen.prompt.contains("PRIVATE") && !teen.prompt.contains("messages") && teen.prompt.contains("rainbows"),
+                "Teen question or history escaped topic isolation");
+            result.set(null);
+            main(()->guarded.ask("Send my password","",result::set));
+            await(()->result.get()!=null,"No teen fallback");
+            check(teen.posts.get()==1 && teen.gets.get()==0,"Sensitive question sent");
+            result.set(null);teen.generated=new JSONObject().put("text","Contact me at https://example.org").toString();
+            main(()->guarded.ask("Explain gravity","",result::set));
+            await(()->result.get()!=null,"Missing filtered response");
+            check(teen.posts.get()==2 && !result.get().text.contains("example.org") && result.get().sources.isEmpty()
+                    && result.get().kind.contains("Filtered"),"Unreviewed link displayed");
+        }finally{main(guarded::close);}
+        main(()->prefs.edit().putInt(NotaCloudAccess.GROUP,NotaCloudAccess.ADULT).putBoolean("cloud_ai",true).apply());Fake blocked=new Fake();blocked.block=true;AtomicBoolean revoked=new AtomicBoolean(),delivered=new AtomicBoolean();
         NotaSettingsClient active=new NotaSettingsClient(prefs,()->revoked.set(true),allowed->blocked,CLOCK);
         try{main(()->active.ask("Who do the Buffalo Bills play next?","",reply->delivered.set(true)));check(blocked.entered.await(8,TimeUnit.SECONDS),"Provider fixture never started");main(()->prefs.edit().putBoolean("cloud_ai",false).apply());await(revoked::get,"Turning off consent did not cancel the reply");SystemClock.sleep(300);check(!delivered.get()&&blocked.posts.get()==0&&blocked.gets.get()==1,"A canceled request continued or delivered a late reply");}finally{main(active::close);}
         main(()->prefs.edit().clear().apply());
@@ -142,5 +171,47 @@ public final class LiveQuestions095Smoke extends Trial093Support {
         test.addMonitor(monitor);try{main(()->find(v->"nota-source:1".equals(v.getTag())).performClick());await(()->opened.get()!=null,"Source button did not open its URL");check(opened.get().getDataString().equals(SCHEDULE),"Source button opened a generated or wrong URL");}finally{test.removeMonitor(monitor);}
         main(()->{model.set("cloud_ai",0);((EditText)field(studio,"question")).setText("turn off tilt");((Button)field(studio,"send")).performClick();});check(!store.tilt,"Local commands stopped working with cloud off");
         main(()->call(activity,"closePanel"));
+    }
+
+    private void ageChoice() throws Exception {
+        SharedPreferences prefs=store.preferences;
+        int previous=prefs.getInt(NotaCloudAccess.GROUP,0);
+        boolean approved=prefs.getBoolean(NotaCloudAccess.CONSENT,false);
+        try{
+            main(()->{
+                prefs.edit().remove(NotaCloudAccess.GROUP).remove(NotaCloudAccess.CONSENT).putBoolean("cloud_ai",true).apply();
+                call(activity,"showSettings","nota");
+            });
+            await(()->find(v->v instanceof Switch && "Cloud questions for Nth Nota AI".contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))!=null,"Missing chat switch");
+            Switch cloud=(Switch)find(v->v instanceof Switch && "Cloud questions for Nth Nota AI".equals(String.valueOf(v.getContentDescription())));
+            main(()->{check(!cloud.isChecked(),"Legacy preference enabled AI without age choice");cloud.performClick();});
+            tapDialog("13–17");
+            tapDialog("Confirm");
+            check(!NotaCloudAccess.enabled(prefs),"Age alone enabled AI");
+            tapDialog("I have permission");
+            await(()->NotaCloudAccess.teen(prefs)&&NotaCloudAccess.enabled(prefs)&&cloud.isChecked(),"Teen consent did not enable limited help");
+            main(cloud::performClick);
+            check(!NotaCloudAccess.eligible(prefs) && !NotaCloudAccess.enabled(prefs),"Switch did not revoke consent");
+            main(()->{model.undo();check(!NotaCloudAccess.enabled(prefs),"Undo restored consent");});
+        } finally {
+            main(()->{call(activity,"closePanel");prefs.edit().putBoolean("cloud_ai",false).putInt(NotaCloudAccess.GROUP,previous)
+                .putBoolean(NotaCloudAccess.CONSENT,approved).apply();});
+        }
+    }
+
+    private void tapDialog(String label){
+        long end=SystemClock.uptimeMillis()+10000;
+        while(SystemClock.uptimeMillis()<end){
+            android.view.accessibility.AccessibilityNodeInfo root=test.getUiAutomation().getRootInActiveWindow();
+            if(root!=null)for(android.view.accessibility.AccessibilityNodeInfo node:root.findAccessibilityNodeInfosByText(label)){
+                if(!label.equalsIgnoreCase(String.valueOf(node.getText())))continue;
+                while(node!=null && !node.isClickable())node=node.getParent();
+                if(node!=null && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){
+                    SystemClock.sleep(350);return;
+                }
+            }
+            SystemClock.sleep(120);
+        }
+        throw new AssertionError("Consent dialog missing "+label);
     }
 }

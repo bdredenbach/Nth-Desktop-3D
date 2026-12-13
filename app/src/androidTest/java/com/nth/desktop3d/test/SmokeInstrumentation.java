@@ -69,6 +69,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             restored.page=0;restored.mode=0;
             while(restored.pages.get(0).size()<24)restored.pages.get(0).add(new com.nth.desktop3d.LauncherStore.Item("builtin:notes","Restored "+restored.pages.get(0).size()));
             restored.preferences.edit().putBoolean("appsSeeded",true).putBoolean("welcomed",true).commit();restored.save();
+            // These existing integration suites simulate a consenting adult on a test profile.
+            // The live suite separately verifies unknown, child, teen and revoked states.
+            if(phase.startsWith("nota")||phase.equals("live"))
+                restored.preferences.edit().putInt("nota_cloud_audience_v1",3).putBoolean("nota_cloud_consent_v1",true).commit();
             activity=launchDesktop();
             if(phase.equals("backup_ui")){
                 new com.nth.desktop3d.Crystal075Smoke(this,activity,outputDirectory).drawer();

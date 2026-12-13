@@ -33,7 +33,7 @@ Use a clean test profile on the final build. Open the launcher, show the setup a
 
 ## 1.0.0 review draft
 
-Use package `com.nth.desktop3d`, version code 10189, Tools category and the
+Use package `com.nth.desktop3d`, version code 10190, Tools category and the
 [public privacy policy](https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html).
 The application targets API 36. Confirm the paid price and distribution regions
 separately before rollout. These notes do not submit any Play Console forms.
@@ -43,7 +43,7 @@ separately before rollout. These notes do not submit any Play Console forms.
 - **Accessibility.** Declare the service and its optional global actions. The service is not an accessibility tool. Record the walkthrough above and show the entire disclosure before the Android settings screen.
 - **Sensitive access.** Include the optional approximate weather location, calendar and media access in the review. Uninstall uses Android confirmation. The launcher queries launchable apps and widget providers, without QUERY_ALL_PACKAGES. Review the merged manifest for changes.
 - **AI responses.** Show the in-app Report action, reason selection and editable excerpt. A synthetic report was received once and matched its receipt. Do not reuse that submission for a new test. Review provider terms and complete the content rating questionnaire for web content, optional generated answers and third-party links.
-- **Audience.** Confirm the actual intended ages and territories before selecting Play restrictions. Check the [Gemini terms](https://ai.google.dev/gemini-api/terms) and the other providers against that choice.
+- **Audience.** The launcher is available to a general audience. Desktop requests exclude Gemini. Review Families requirements if targeting children, including third-party services, reports, location, gestures and news. The local age choice and permission confirmation are self-reported. They do not verify identity, legal consent or Family Link status.
 - **Data safety.** Review the table above against actual contracts and enabled endpoints. Avoid claims of ephemeral processing or no sharing until verified. Users can delete local chats, clear app storage and contact support for submitted reports.
 
 ### Build and release checks

@@ -28,7 +28,7 @@ final class NotaWeather {
         location=new WeatherLocation(activity);
     }
     boolean waitingPermission() { return waitingPermission; }
-    private boolean active() { return !closed && chat.busy() && preferences.getBoolean("cloud_ai",false); }
+    private boolean active() { return !closed && chat.busy() && NotaCloudAccess.enabled(preferences); }
     void start(String city) {
         if (!preferences.getBoolean("weatherapi_nota_consent", false)) {
             chat.progress(CurrentWeather.DISCLOSURE);

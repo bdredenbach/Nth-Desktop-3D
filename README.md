@@ -10,7 +10,7 @@ The weather card and Nth Nota AI use WeatherAPI.com through the launcher's weath
 
 ## Opt-in live questions
 
-Enable **Cloud questions for Nth Nota AI** in Settings → Search & Nth Nota AI or on the Ask Nota page. Upcoming games and measured battery tests use Nota web search and require sources. Scoped news uses Global Voices and the Electronic Frontier Foundation. Nth Feed also includes NASA and supports custom feeds and bookmarks. The switch starts off. Turning it off cancels any pending cloud response. Local commands remain available offline. See [live questions](docs/live-questions-095.md) for coverage, privacy and tests.
+Enable **Cloud questions for Nth Nota AI** in Settings → Search & Nth Nota AI or on the Ask Nota page. Cloud AI is off by default. Under 13, help stays offline. Ages 13–17 have a limited set of educational questions with permission confirmation. Adult questions about upcoming games and measured battery tests use Nota web search and require sources. Scoped news uses Global Voices and the Electronic Frontier Foundation. Nth Feed also includes NASA and supports custom feeds and bookmarks. The switch starts off. Turning it off cancels any pending cloud response. Local commands remain available offline. See [live questions](docs/live-questions-095.md) for coverage, privacy and tests.
 
 ## 0.9.9 Nth Nota AI scene background
 

@@ -59,7 +59,9 @@ final class SettingsModel {
             bool(section.setting,"drawer",section.title,"Show in drawer search. "+section.description,false,false);
         bool("search_folders","search","Search folders","Include matching desktop folders in app searches.",true,false);
         bool("search_keyboard","search","Open search keyboard","Focus the app search field when the drawer opens.",false,false);
-        bool("cloud_ai","search","Cloud questions for Nth Nota AI","Allow conversations and online questions. Your message and recent cloud conversation turns go to Nth Nota AI's service. Public sources or the configured search provider may receive search terms. Launcher questions can include current setting values. Notes and app lists are not attached. Local commands work offline.",false,false);
+        add("cloud_ai","search","Cloud questions for Nth Nota AI","Optional. Adults can send questions and recent conversations. Teen help uses standard topics without sending your words. Under 13, AI stays offline.",0,1,1,null,true,false,
+            ()->NotaCloudAccess.enabled(store.preferences)?1:0,
+            value->store.preferences.edit().putBoolean("cloud_ai",value==1 && NotaCloudAccess.eligible(store.preferences)).apply());
         bool("cards_in_search","cards","Cards in app search","Show matching cards in app search results.",true,false);
         for(String[] type:CrystalCards.TYPES)bool("card_"+type[0],"cards",type[1],"Show this card in the Cards panel. Placed desktop cards stay until removed.",true,false);
         enumeration("wallpaper_source","wallpaper","Wallpaper source","Use a 3D scene, your own photo, Android wallpaper, or your layered scene.",new String[]{"3D scene","Photo","Android wallpaper","My layered scene"},0,true);
@@ -166,6 +168,11 @@ final class SettingsModel {
 
     String set(String id,int value){Spec s=specs.get(id);if(s==null)return "That setting is not available.";if(value<s.min||value>s.max)return s.title+" must be between "+s.min+" and "+s.max+".";
         int old=s.get.getAsInt();int previousRows=store.preferences.getInt("grid_rows",0);if(old==value&&!(id.equals("grid_row_dp")&&previousRows!=0))return s.title+" is already "+s.value()+".";
+        // An Undo from the settings history must never re-enable an online service.
+        if(id.equals("cloud_ai")){
+            s.put.accept(value);undo=null;changed.apply(false);
+            return s.title+" set to "+s.value()+".";
+        }
         Runnable layout=layoutUndo();Runnable before=()->{s.put.accept(old);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",previousRows).apply();layout.run();store.save();changed.apply(true);};if(gesture&&gestureUndo==null)gestureUndo=before;s.put.accept(value);if(id.equals("grid_row_dp"))store.preferences.edit().putInt("grid_rows",0).apply();store.save();if(gesture&&s.rebuild)pendingRebuild=true;changed.apply(s.rebuild&&!gesture);undo=gesture?gestureUndo:before;lastChange=s.title+" set to "+s.value()+".";return lastChange;
     }
     String restoreDiscoverSwipe() {
