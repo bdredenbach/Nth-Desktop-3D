@@ -33,7 +33,7 @@ final class ScheduleReview {
         if(answer.searchFallback || !"Web sources".equals(answer.kind) || answer.sources.isEmpty())return false;
         String text=" "+LiveQuestionPolicy.words(answer.text)+" ";
         if(text.matches(".*\\b(cancelled|canceled|postponed|suspended|completed|final score)\\b.*"))return false;
-        Matcher date=DATE.matcher(answer.text);
+        Matcher date=DATE.matcher(answer.text.replaceAll("(?i)\\b([a-z]{3})\\.(?=\\s+[0-9])","$1"));
         if(!date.find())return false;
         LocalDate day=null;
         String isoOrEnglish=date.group().replace(",","").replaceAll("\\s+"," ");
@@ -44,11 +44,15 @@ final class ScheduleReview {
         StringBuilder details=new StringBuilder();
         for(LiveAnswer.Source source:answer.sources)details.append(' ').append(source.title)
                 .append(' ').append(source.url).append(' ').append(source.detail);
-        String cited=LiveQuestionPolicy.words(details.toString());
+        // A shared city alone cannot identify the requested club. Keep the team
+        // nickname (e.g. Bills in Buffalo Bills) when the question gives one.
+        String team="";
         for(String token:LiveQuestionPolicy.words(question).split(" ")){
-            if(token.length()<3 || token.matches("who|what|when|where|the|are|and|does|their|will|next|game|games|play|plays|playing|match|opponent|upcoming|schedule|again|against|for|which|show|tell|time|please|nfl|nba|wnba|mlb|nhl"))continue;
-            if(text.contains(" "+token+" ") && cited.contains(token))return true;
+            if(token.length()<3 || token.matches("who|whom|what|when|where|how|the|are|and|does|their|will|next|game|games|play|plays|playing|match|opponent|upcoming|schedule|again|against|for|which|show|tell|time|please|nfl|nba|wnba|mlb|nhl"
+                    +"|this|week|weekend|today|tonight|tomorrow|home|away|season|regular|preseason|postseason|playoffs|playoff|kickoff|date|start|starts|team|football|baseball|basketball|hockey|local|eastern|central|pacific|est|edt|with|channel"))continue;
+            team=token;
         }
-        return false;
+        String cited=" "+LiveQuestionPolicy.words(details.toString())+" ";
+        return !team.isEmpty() && text.contains(" "+team+" ") && cited.contains(" "+team+" ");
     }
 }

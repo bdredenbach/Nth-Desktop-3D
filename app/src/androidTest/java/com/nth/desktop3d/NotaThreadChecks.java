@@ -99,8 +99,7 @@ public final class NotaThreadChecks {
             if(!remote && (last.answer.searchFallback || answer.equals(NotaOfflineHelp.offlineLimit(question))))
                 problem+="fallback instead of a launcher answer; ";
             if(!last.question.equals(question))problem+="wrong transcript; ";
-            boolean originalReview=review&&"Published battery test".equals(last.answer.kind);
-            if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online&&!originalReview))problem+="wrong cloud route; ";
+            if((gets>before)!=(remote&&online)||(posts>beforePosts)!=(remote&&online))problem+="wrong cloud route; ";
             if(remote&&online){
                 if(posts>beforePosts){
                     JSONObject request=new JSONObject(payload);
@@ -124,7 +123,7 @@ public final class NotaThreadChecks {
                     if(question.contains("single sentence")&&answer.trim().split("[.!?]\\s+").length!=1)problem+="missed one-sentence request; ";
                 }
                 if(question.contains("title that includes its name")&&!answer.toLowerCase(java.util.Locale.ROOT).contains("copper finch"))problem+="missing requested title name; ";
-                if(review && (!LiveQuestionPolicy.hasBatteryTestConditions(answer) || last.answer.sources.isEmpty()))problem+="missing measured review; ";
+                if(review && !PixelBatteryReview.supported(PixelBatteryReview.model(question),last.answer))problem+="missing measured review; ";
                 if(release && (!answer.matches("(?is).*Android\\s+[0-9]+.*") || last.answer.sources.isEmpty()))problem+="missing sourced Android release; ";
                 if(last.cloud&&!last.answer.searchFallback){
                     expectedHistory.add(question);expectedHistory.add(answer);

@@ -154,3 +154,27 @@ Schedule and battery test questions now use consented Nota web search. Check the
 The [0.10.70 run](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49041516744)
 passed 27 of 28 jobs. The updated attribution test checks all rendered paragraphs
 and verifies that the exact article URL survives a conversation reload.
+
+## 0.10.72 pre-signing verification
+
+The Android tests cover wrong-team citations within the same city, abbreviated
+dates and natural battery test phrasing. Invalid links are constructed before
+JSON serialization so that Android's slash escaping cannot mask the case.
+The widget test waits for a real long press on the bound view before moving it.
+Both half-cell offsets, widget span and restored positions are still required.
+
+Before signing, validate the exact unsigned AAB with tools/verify-play-bundle.py.
+Record its SHA-256 and the approved upload certificate SHA-256 independently.
+After authorized signing, use JDK 17 or newer on a trusted machine with the two
+bundles and the recorded hashes. No keystore is required for verification.
+
+```sh
+java tools/VerifyUpload.java "$UNSIGNED_AAB" "$SIGNED_AAB" "$REVIEWED_SHA256" "$UPLOAD_CERT_SHA256"
+java -jar "$BUNDLETOOL" validate --bundle="$SIGNED_AAB"
+```
+
+The first command rejects changed payloads, missing or additional files, invalid
+signatures and an unexpected signer. Preserve both hashes with the commit.
+Use a private destination for signed output. Public repository artifacts are
+unsuitable for a private release candidate. Signing and publishing are separate
+decisions. No upload key material belongs in this repository.

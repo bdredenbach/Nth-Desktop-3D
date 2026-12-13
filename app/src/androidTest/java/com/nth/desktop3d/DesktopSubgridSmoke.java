@@ -7,7 +7,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
+import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
 
 /** Drag a bound widget by half a cell and round-trip its position alongside an app and folder. */
@@ -35,12 +35,26 @@ public final class DesktopSubgridSmoke extends Trial093Support {
                         .putInt("widget_span_x_"+widgetId,2).putInt("widget_span_y_"+widgetId,1).apply();
                 model.applyDesktopGrid(5,6,true);
             });
-            await(()->hostedWidget()!=null && hostedWidget().getWidth()>0,"Bound widget is unavailable");
-            LauncherWidgetView widget=hostedWidget();
-            long down=SystemClock.uptimeMillis();
-            main(()->touch(widget,down,MotionEvent.ACTION_DOWN,10,10));
-            SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+150);
+            // Widget binding and the initial grid rebuild can replace the host view.
+            // Start on a settled view and wait for its actual long-press callback.
+            AtomicReference<LauncherWidgetView> target=new AtomicReference<>();
+            long[] downTime={0};
+            await(()->{
+                LauncherWidgetView current=hostedWidget();
+                if(current==null || !current.isAttachedToWindow() || !current.isLaidOut()
+                        || current.isLayoutRequested() || current.getWidth()==0 || current.getHeight()==0
+                        || desktop.isLayoutRequested() || (int)field(desktop,"ch")<=0)return false;
+                if(target.get()!=current){
+                    target.set(current);
+                    downTime[0]=SystemClock.uptimeMillis();
+                    touch(current,downTime[0],MotionEvent.ACTION_DOWN,10,10);
+                }
+                return (boolean)field(current,"armed");
+            },"Bound widget never registered a long press");
             main(()->{
+                LauncherWidgetView widget=target.get();
+                check(widget==hostedWidget() && widget.isAttachedToWindow(),"Widget detached during drag");
+                long down=downTime[0];
                 float x=10+desktop.getWidth()/10f,y=10+(int)field(desktop,"ch")/2f;
                 touch(widget,down,MotionEvent.ACTION_MOVE,x,y);touch(widget,down,MotionEvent.ACTION_UP,x,y);
                 check(store.preferences.getInt("widget_half_x_"+widgetId,0)==1 && store.preferences.getInt("widget_half_y_"+widgetId,0)==1,"Widget failed to snap halfway");

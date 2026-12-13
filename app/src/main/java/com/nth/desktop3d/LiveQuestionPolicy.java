@@ -23,7 +23,7 @@ final class LiveQuestionPolicy {
         String q=words(question);
         return !q.matches("^(?:write|draft|summari[sz]e|rewrite|explain how to improve|how (?:can|do) i improve)\\b.*")
             && q.matches(".*\\b(?:review|test|benchmark)s?\\b.*")
-            && q.matches(".*\\b(?:battery life|battery lasted|battery last|battery runtime)\\b.*");
+            && q.matches(".*\\b(?:battery life|battery lasted|battery last|battery runtime|battery (?:drain )?(?:tests?|benchmarks?))\\b.*");
     }
     static boolean hasBatteryDuration(String reply) {
         return reply.toLowerCase(Locale.ROOT).matches("(?s).*\\b(?:[0-9]+(?:[.,][0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|half a|a full)\\s*[-– ]?\\s*(?:hours?|hrs?|h|minutes?|mins?|days?)\\b.*")

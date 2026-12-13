@@ -70,20 +70,36 @@ public final class LiveQuestions095Smoke extends Trial093Support {
             Fake provider=new Fake();provider.search=bad;
             check(engine.answer(bills,"",provider,()->true).searchFallback,"Unsourced schedule accepted");
         }
+        Fake sameCity=new Fake();
+        sameCity.search=result("The Buffalo Sabres play on 2026-11-22.","Buffalo Sabres schedule","https://example.org/sabres",true);
+        check(engine.answer(bills,"",sameCity,()->true).searchFallback,"Another team in the same city was accepted");
+        sameCity.search=result(MATCH,"Buffalo Sabres schedule","https://example.org/sabres",true);
+        check(engine.answer(bills,"",sameCity,()->true).searchFallback,"Wrong club cited for the answer");
+        Fake abbreviated=new Fake();
+        abbreviated.search=result(MATCH.replace("November","Nov."),"Buffalo Bills schedule",SCHEDULE,true);
+        check(!engine.answer("Who do the Buffalo Bills play next week?", "",abbreviated,()->true).searchFallback,
+                "Valid dated schedule rejected");
         Fake ambiguous=new Fake();
         LiveAnswer clarify=engine.answer("Who do the Giants play next?","",ambiguous,()->true);
         check(clarify.searchFallback&&clarify.text.contains("New York Giants")&&clarify.text.contains("San Francisco Giants")
                 && ambiguous.posts.get()==0,"An ambiguous team was guessed");
         String phone="What battery life did a Pixel 10 review measure?";
-        String valid=result("Pixel 10 lasted 12 hours browsing.","Pixel 10 review","https://example.org/review",true);
+        String measurement="Pixel 10 lasted 12 hours browsing.",title="Pixel 10 review",url="https://example.org/review";
+        String valid=result(measurement,title,url,true);
         Fake review=new Fake();review.search=valid;
         check(engine.answer(phone,"PRIVATE_SETTINGS_SENTINEL",review,()->true).text.contains("12 hours browsing")
                 && review.posts.get()==1,"Sourced measured review missing");
+        Fake natural=new Fake();
+        natural.search=result("Pixel 10 Pro lasted 12 hours browsing.","Pixel 10 Pro review","https://example.org/review",true);
+        check(engine.answer("How long did the Pixel 10 last in a battery test?","",natural,()->true).searchFallback
+                && natural.posts.get()==2,"Natural-language battery question bypassed model verification");
         Fake retry=new Fake();retry.search=result("Pixel 10 lasted 12 hours.","Pixel 10 review","https://example.org/review",true);
         retry.second=valid;
         check(engine.answer(phone,"",retry,()->true).sources.size()==1 && retry.posts.get()==2,"Measured retry missing");
-        for(String bad:new String[]{valid.replace("Pixel 10 review","Pixel 10 Pro review"),valid.replace("browsing",""),
-                valid.replace("https://","http://"),valid.replace("true","false")}){
+        for(String bad:new String[]{result(measurement,"Pixel 10 Pro review",url,true),
+                result("Pixel 10 lasted 12 hours.",title,url,true),
+                result(measurement,title,"http://example.org/review",true),
+                result(measurement,title,null,true),result(measurement,title,url,false)}){
             Fake provider=new Fake();provider.search=bad;
             LiveAnswer denied=engine.answer(phone,"",provider,()->true);
             check(denied.searchFallback && !denied.text.contains("12 hours") && provider.posts.get()==2,

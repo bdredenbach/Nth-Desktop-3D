@@ -303,7 +303,11 @@ public final class Nota096Smoke extends Trial093Support {
                         NotaConversation.Chat current=new NotaConversation(saved.getString("document","")).current();
                         check(current.turns.size()==1,"Unexpected history for "+question);
                         LiveAnswer answer=current.turns.get(0).answer;
-                        boolean matched=remote ? (LiveQuestionPolicy.measuredBatteryReview(question)
+                        // The generic fixture returns rainbow science, never a schedule or review.
+                        boolean matched=remote ? (LiveQuestionPolicy.nextGame(question)
+                            ? answer.searchFallback && answer.sources.isEmpty() && answer.text.contains("dated schedule")
+                                && "search".equals(new JSONObject(fake.payload).optString("mode"))
+                            : LiveQuestionPolicy.measuredBatteryReview(question)
                             ? answer.searchFallback&&answer.text.contains("measured battery runtime") : LiveQuestionPolicy.latestAndroidRelease(question)
                                 ? answer.searchFallback && answer.text.contains("verify the latest stable Android release")
                                 : answer.text.equals(fixture))
