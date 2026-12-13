@@ -40,11 +40,14 @@ final class LiveQuestions {
         String reviewedModel = measuredReview ? PixelBatteryReview.model(question) : null;
         boolean search = alwaysSearch || release || measuredReview || schedule;
         JSONObject capabilities=null;
-        try{capabilities=new JSONObject(transport.get(CAPABILITIES));}catch(CancellationException canceled){throw canceled;}catch(Exception olderGateway){check(allowed);}
+        try{capabilities=new JSONObject(transport.get(CAPABILITIES));}catch(CancellationException canceled){throw canceled;}catch(Exception olderGateway){}
+        // Consent can change while the capabilities request is in flight.
+        check(allowed);
         if((capabilities!=null&&capabilities.optInt("chatVersion")==1) || (capabilities==null && release)){
             progress.accept(search?"Looking for sources":"Thinking · checking whether web sources would help");
             JSONObject payload=new JSONObject().put("question",question).put("messages",history).put("mode",search?"search":"auto").put("timezone",clock.getZone().getId()).put("consentAccepted",true);
             if(!schedule && !measuredReview && LiveQuestionPolicy.settings(question,settings))payload.put("launcherContext",LiveQuestionPolicy.limit(settings,11000));
+            check(allowed);
             JSONObject response=new JSONObject(transport.post(CHAT,payload.toString()));check(allowed);
             LiveAnswer answer=readChat(response);
             if(schedule){

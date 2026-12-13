@@ -105,6 +105,16 @@ public final class LiveQuestions095Smoke extends Trial093Support {
             check(denied.searchFallback && !denied.text.contains("12 hours") && provider.posts.get()==2,
                     "Unverified measurement shown or retry count changed");
         }
+        for(String input:new String[]{bills,phone}){
+            Fake canceled=new Fake();
+            AtomicBoolean permitted=new AtomicBoolean(true);
+            try{
+                engine.converse(input,"",new JSONArray(),false,canceled,permitted::get,stage->permitted.set(false));
+                throw new AssertionError("Canceled search returned a reply");
+            }catch(CancellationException expected){
+                check(canceled.gets.get()==1 && canceled.posts.get()==0,"Question sent after consent was withdrawn");
+            }
+        }
         Fake facts=new Fake();LiveAnswer grounded=engine.answer("What causes a rainbow?","PRIVATE_SETTINGS_SENTINEL",facts,()->true);check(grounded.kind.equals("Source-grounded AI")&&grounded.sources.size()==1,"Source-backed answer failed");
         check(!facts.prompt.contains("PRIVATE_SETTINGS_SENTINEL")&&new JSONObject(facts.prompt).getString("task").equals("summarize"),"General questions leaked settings or used brainstorming mode");
         LiveAnswer invalid=LiveQuestions.grounded("{\"answer\":\"An unsupported claim\",\"uncertain\":false,\"citations\":[{\"source\":1,\"quote\":\"These words are absent from the source\"}]}",grounded.sources,CLOCK.millis());check(invalid.searchFallback&&!invalid.text.contains("unsupported claim"),"Fabricated supporting quote was displayed");
