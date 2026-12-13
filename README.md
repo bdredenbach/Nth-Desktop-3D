@@ -1,11 +1,16 @@
-## 0.10.0 current weather in Nth Nota AI
+# Nth Desktop 3D
 
-## 0.10.63 — About: legal & privacy
+## Google Play preparation
 
-Adds bundled offline privacy policy, An Nth Experience copyright/license, third-party notices and Apache 2.0 license in About. Includes a public HTML policy for hosting and a [Play release preparation checklist](docs/play-release-preparation.md). Signing and launcher behavior are unchanged.
+About → Legal & privacy includes the offline [privacy policy](https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html), the An Nth Experience license and [third-party notices](docs/licenses/THIRD-PARTY.txt). See the [release checklist](docs/play-release-preparation.md) and [Play Console worksheet](docs/play-console-review.md).
 
+## Current weather
 
-With Cloud questions enabled, ask for the weather where you are, or name a city. Nota and the weather card share Open-Meteo conditions and the card’s °F/°C preference. Reports show their local time and source. If a refresh fails, a recent report for the same place is marked as saved. Location-based lookups use approximate location, and weather replies stay out of model history.
+The weather card and Nth Nota AI use WeatherAPI.com through the launcher's weather service. Each asks for consent before its first lookup. With Cloud questions enabled, ask Nota for conditions in a city or use approximate location. The card and Nota share the °F/°C preference. Reports show their local time and source. If a refresh fails, a recent report for the same place is marked as saved. Weather replies stay out of model history.
+
+## Opt-in live questions
+
+Enable **Cloud questions for Nth Nota AI** in Settings → Search & Nth Nota AI or on the Ask Nota page. Upcoming games and measured battery tests use Nota web search and require sources. Scoped news uses Global Voices and the Electronic Frontier Foundation. Nth Feed also includes NASA and supports custom feeds and bookmarks. The switch starts off. Turning it off cancels any pending cloud response. Local commands remain available offline. See [live questions](docs/live-questions-095.md) for coverage, privacy and tests.
 
 ## 0.9.9 Nth Nota AI scene background
 
@@ -22,10 +27,6 @@ The launcher assistant now has its own graphite conversation studio, original Nt
 ## 0.9.6 Nth Nota conversation trial
 
 Ask Nth Nota now has a dedicated glass chat interface with saved conversations, follow-up context, draft-only suggestions, a fixed composer, Stop, Copy and source links. Explicit launcher commands stay local. The client supports the paired conversation/search gateway and remains compatible with the existing writing service. Full web search requires a separately configured provider and remains off by default. See [conversation trial and validation status](docs/nota-conversations-096.md).
-
-## 0.9.5 opt-in live questions
-
-Enable **Cloud questions for Nth Nota AI** in Settings → Search & Nth Nota AI (or on the Ask Nota page), then send a question. Next-game questions use current ESPN schedules for NFL/NBA/WNBA/NHL/MLB teams; factual answers retrieve Wikipedia excerpts and show checked source links. Unsupported or unavailable live facts get an honest fallback and a manual web-search button. The toggle starts off, turning it off cancels a request, and local commands remain offline. See [live questions](docs/live-questions-095.md) for coverage, privacy and tests.
 
 ## 0.9.4 responsive cards and unified search trial
 

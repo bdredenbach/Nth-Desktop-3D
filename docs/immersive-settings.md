@@ -49,7 +49,7 @@ shortcut/widget grid placement, rather than merely changing the grid count back.
 A continuous slider drag is one undoable change and defers desktop reconstruction
 until release while the preview updates immediately.
 
-Cloud questions default off. In 0.9.5 the existing switch also enables live schedules and source-grounded factual questions; see [coverage, privacy and checks](live-questions-095.md). Wikipedia/ESPN receive the relevant public lookup; the existing Nth Nota gateway receives the question and source excerpts. Only launcher-settings questions include current setting values. No provider keys or paid service are added. Source buttons open only when tapped. Unsupported facts and outages are reported without a guessed current answer. Local commands remain usable offline. Replies cannot execute commands. Turning the toggle off, Stop, navigation, pause and disposal cancel outstanding requests/delivery and discard late replies.
+Cloud questions default off. The Nth Nota gateway handles optional web searches, including game schedules and published battery tests. Public lookups also include Wikipedia and dated news feeds. See [coverage and checks](live-questions-095.md) and the [privacy policy](privacy.html). Only launcher-settings questions include current setting values. Source buttons open on tap. Local commands remain available offline. Turning the toggle off, tapping Stop or leaving the screen cancels pending responses.
 
 ## Settings backup
 
