@@ -52,8 +52,16 @@ public final class Polish074Smoke {
         main(()->find(lookControls,v->android.text.TextUtils.equals("Folder icon shape",v.getContentDescription())).performClick());idle(250);
         check("choice:folder_shape".equals(((SettingsStudio)field(activity,"settingsStudio")).page()),"Context option opened the wrong settings page");
         click("Rounded square");check(store().preferences.getInt("folder_shape",-1)==1,"Folder contextual choice was not applied");
-        invoke("showFolder",new Class[]{LauncherStore.Item.class},folder);click("Folder settings menu");dialog=(android.app.AlertDialog)field(activity,"areaMenu");View folderControls=dialog.getWindow().getDecorView();main(()->find(folderControls,v->android.text.TextUtils.equals("Folder columns",v.getContentDescription())).performClick());idle(300);
-        check(find(v->v instanceof android.widget.SeekBar&&android.text.TextUtils.equals("Folder columns",v.getContentDescription()))!=null,"Folder slider was not focused");View focused=find(v->v instanceof android.widget.SeekBar&&android.text.TextUtils.equals("Folder columns",v.getContentDescription()));android.graphics.Rect visible=new android.graphics.Rect();check(focused.getGlobalVisibleRect(visible)&&visible.height()>0,"Context slider remained outside the visible settings area");
+        invoke("showFolder",new Class[]{LauncherStore.Item.class},folder);click("Folder settings menu");dialog=(android.app.AlertDialog)field(activity,"areaMenu");View folderControls=dialog.getWindow().getDecorView();main(()->find(folderControls,v->android.text.TextUtils.equals("Folder columns",v.getContentDescription())).performClick());
+        // The context panel and its scroll target lay out asynchronously.
+        // Evaluate both lookup and screen bounds together on the UI thread.
+        await(()->{
+            View focused=find(v->v instanceof android.widget.SeekBar
+                    && android.text.TextUtils.equals("Folder columns",v.getContentDescription()));
+            android.graphics.Rect visible=new android.graphics.Rect();
+            return focused!=null && focused.isShown() && focused.getGlobalVisibleRect(visible)
+                    && visible.width()>0 && visible.height()>0;
+        },"Folder columns slider did not become visible after opening its context setting");
         invoke("showSettings",new Class[]{String.class},"look");click("Look & feel settings menu");dialog=(android.app.AlertDialog)field(activity,"areaMenu");View appearance=dialog.getWindow().getDecorView();main(()->find(appearance,v->android.text.TextUtils.equals("Menu opening animation",v.getContentDescription())).performClick());idle(250);
         check("choice:menu_animation".equals(((SettingsStudio)field(activity,"settingsStudio")).page()),"Advanced menu setting did not open directly");
         invoke("showStart",new Class[]{});click("App drawer settings menu");dialog=(android.app.AlertDialog)field(activity,"areaMenu");View drawer=dialog.getWindow().getDecorView();check(find(drawer,v->android.text.TextUtils.equals("Search folders",v.getContentDescription()))!=null,"Drawer omitted its search settings");
