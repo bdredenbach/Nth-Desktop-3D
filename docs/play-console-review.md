@@ -30,3 +30,28 @@ Use a clean test profile on the final build. Open the launcher, show the setup a
 - On a test device, check the non-debuggable release with the Google overlay unavailable. Test both fallbacks. Check the drawer, folder moves, card and widget resize, scene lighting and rotation. Preserve the owner’s existing install and backup.
 - Record the final commit, version code, unsigned bundle SHA-256 and validation result. Confirm the package and the intended Play upload certificate fingerprint with the owner. Keep R2 test updates separate. The existing signed APK workflow publishes a GitHub release and is unsuitable for this step.
 - After authorized private signing, validate the signed AAB with bundletool and verify its JAR signature, payload and signer against the reviewed unsigned bundle and approved upload certificate. Record the new SHA-256. Google Play’s app signing certificate for installed APKs may differ. See [Play App Signing](https://developer.android.com/studio/publish/app-signing). Publishing requires separate approval.
+
+## 1.0.0 review draft
+
+Use package `com.nth.desktop3d`, version code 10189, Tools category and the
+[public privacy policy](https://bdredenbach.github.io/Nth-Desktop-3D/privacy.html).
+The application targets API 36. Confirm the paid price and distribution regions
+separately before rollout. These notes do not submit any Play Console forms.
+
+- **App access.** No login, subscription or demo credentials are required. Choose Next on each optional setup page, then Finish. Select Home in Android to check the full gesture experience.
+- **Advertising.** No ad SDK or advertising ID permission is included. Opened publisher pages and Google content are external.
+- **Accessibility.** Declare the service and its optional global actions. The service is not an accessibility tool. Record the walkthrough above and show the entire disclosure before the Android settings screen.
+- **Sensitive access.** Include the optional approximate weather location, calendar and media access in the review. Uninstall uses Android confirmation. The launcher queries launchable apps and widget providers, without QUERY_ALL_PACKAGES. Review the merged manifest for changes.
+- **AI responses.** Show the in-app Report action, reason selection and editable excerpt. A synthetic report was received once and matched its receipt. Do not reuse that submission for a new test. Review provider terms and complete the content rating questionnaire for web content, optional generated answers and third-party links.
+- **Audience.** Confirm the actual intended ages and territories before selecting Play restrictions. Check the [Gemini terms](https://ai.google.dev/gemini-api/terms) and the other providers against that choice.
+- **Data safety.** Review the table above against actual contracts and enabled endpoints. Avoid claims of ephemeral processing or no sharing until verified. Users can delete local chats, clear app storage and contact support for submitted reports.
+
+### Build and release checks
+
+The two [0.10.73 code](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49044028362)
+and [final test](https://github.com/bdredenbach/Nth-Desktop-3D/actions/runs/49044553401)
+runs passed all 28 jobs. The additional Play device job installs an APK generated
+from the candidate AAB with a disposable emulator certificate. Check its images
+on a clean device profile, then test the Google overlay and fallback on a real
+phone. Preserve the existing phone installation and backup. Upload signing and
+the Play distribution certificate are separate from the R2 test series.
