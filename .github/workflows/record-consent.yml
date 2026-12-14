@@ -1,0 +1,50 @@
+name: Record gesture consent on clean Android
+on:
+  push:
+    branches: [test/gesture-consent-recording]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nth-Desktop-3D-e3d3ae38b763ccc7ab2a35500274cea4e7834f10-unsigned-play-bundle
+          github-token: ${{ github.token }}
+          run-id: 49123093768
+      - name: Generate installable release with a disposable emulator certificate
+        run: |
+          set -euo pipefail
+          grep -E '^[0-9a-f]{64}  app-release.aab$' verification.txt | sha256sum --check
+          curl -fsSL --retry 2 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$RUNNER_TEMP/bundletool.jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          keytool -genkeypair -alias emulator -keyalg RSA -keystore "$RUNNER_TEMP/test.p12" -storepass emulator -dname "CN=Disposable CI" -validity 1
+          java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --bundle=app-release.aab --output=test.apks --mode=universal --ks="$RUNNER_TEMP/test.p12" --ks-key-alias=emulator --ks-pass=pass:emulator --key-pass=pass:emulator
+          rm -f "$RUNNER_TEMP/test.p12"
+          unzip -q test.apks universal.apk
+      - name: Enable KVM and software graphics
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          bash tools/ci-mesa.sh
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 3072M
+          emulator-options: -skin 720x1600 -dpi-device 280 -no-window -gpu host -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          script: python3 -u tools/record-consent.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Nth-Desktop-3D-consent-recording
+          path: recording/
+          retention-days: 14
