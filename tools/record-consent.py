@@ -82,56 +82,21 @@ def run():
     capture('04-prompt-again')
     press('Agree & continue')
     time.sleep(1)
-    ns=ui()
-    if not any(matches(n,'Use Nth gesture actions') for n in ns):
-        press('Nth gesture actions')
-    press('Use Nth gesture actions')
-    time.sleep(1.8)
-    capture('05-android-prompt')
-    ns=ui()
-    allow=next(n for n in ns if n['text'].strip().lower()=='allow' and n['package']!='com.nth.desktop3d')
-    l,t,r,b=map(int,re.findall(r'\d+',allow['bounds']))
-    mark('Tap Android Allow')
-    sh('input','tap',(l+r)//2,(t+b)//2)
-    time.sleep(1.6)
-    assert p in sh('settings','get','secure','enabled_accessibility_services')
-    capture('06-granted')
-    for i in range(3):
-        back()
-        if any(matches(n,'Step 3 of 6') for n in ui()): break
-    for i in range(3): press('Next')
-    press('Finish')
-    time.sleep(2)
-    capture('07-home')
-    mark('Open device controls')
-    swipe(.44,.72,320)
-    press('3D settings')
-    press('Gestures',True)
-    press('Swipe down',True)
-    press('Expand notifications',True)
-    time.sleep(.9)
-    back()
-    capture('08-assignment')
-    back()
-    back()
-    time.sleep(1)
-    capture('09-desktop')
-    mark('Swipe down in center of desktop')
-    swipe(.44,.72,320)
-    time.sleep(2)
-    capture('10-result')
-    time.sleep(1)
+    capture('accepted-before-clear')
+    assert p not in sh('settings','get','secure','enabled_accessibility_services')
 time.sleep(2)
 start=time.monotonic()
 record=sp.Popen(['adb','shell','screenrecord','--bit-rate','4000000','--time-limit','175','/sdcard/consent.mp4'])
 time.sleep(1.5)
 if record.poll() is not None:
     print(adb('emu','screenrecord','start','--time-limit','170',str((out/'consent.webm').resolve())))
+primary_error=None
 try:
     run()
-except Exception:
+except Exception as exc:
     capture('last-screen')
     raise
+    print("First recording error",repr(exc))
 finally:
     if record.poll() is None:
         sh('killall','-2','screenrecord')
@@ -140,3 +105,34 @@ finally:
         sp.run(['adb','emu','screenrecord','stop'])
     sp.run(['adb','pull','/sdcard/consent.mp4',str(out/'consent.mp4')])
     print([(a.name,a.stat().st_size) for a in out.iterdir()])
+
+# Repeat the exact same step after consent was recorded and app storage cleared.
+# This is restricted to the disposable emulator verified at the top of this file.
+assert sh('getprop','ro.kernel.qemu')=='1'
+sh('input','keyevent','HOME')
+assert sh('pm','clear',p)=='Success'
+time.sleep(1)
+start=time.monotonic()
+mark('Cleared emulator app storage after prior consent')
+record=sp.Popen(['adb','shell','screenrecord','--bit-rate','4000000','--time-limit','65','/sdcard/reset.mp4'])
+time.sleep(1.5)
+try:
+    print(sh('am','start','-W','-n',p+'/.MainActivity'))
+    time.sleep(1.3)
+    press('Next')
+    press('Next')
+    press('Enable system gesture access')
+    ns,x,y=find('Not now')
+    assert any(matches(n,'Agree & continue') for n in ns)
+    capture('reset-disclosure')
+    time.sleep(5)
+    mark('Tap Not now after clearing app storage')
+    sh('input','tap',x,y)
+    time.sleep(2)
+    capture('reset-declined')
+finally:
+    if record.poll() is None:
+        sh('killall','-2','screenrecord')
+        record.wait(timeout=15)
+    sp.run(['adb','pull','/sdcard/reset.mp4',str(out/'reset.mp4')])
+
